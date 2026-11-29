@@ -745,6 +745,44 @@ thead th .gtag{display:block;font-size:11px;line-height:1.1;margin:1px 0 0}
 .acc.welcome{text-align:center;align-items:stretch;padding-top:8px}
 .acc.welcome .wdice{font-size:56px;line-height:1;margin:0 0 6px}
 /* ---------- saison de Noël : le Faux Père Noël ---------- */
+/* présentation Christmas : la scène du vol (≈ 4 s), puis le texte */
+.sov.xmas{background:linear-gradient(rgba(10,14,36,.55),rgba(10,14,36,.92) 55%),url(story/noel_stage.png) center top/cover;image-rendering:pixelated}
+.sov.xmas .in *{image-rendering:auto}
+.xscene{position:relative;width:100%;height:178px;margin:14px 0 6px;overflow:hidden}
+.xscene .xs{position:absolute;bottom:6px;height:120px;width:auto;image-rendering:pixelated;filter:drop-shadow(0 5px 0 rgba(0,0,0,.35))}
+.xs-vrai{left:10%;animation:xVrai 2s steps(2) both}
+@keyframes xVrai{0%,30%,60%{transform:translateY(0)}15%,45%,75%{transform:translateY(-3px)}99%{opacity:1}100%{opacity:0}}
+.xs-ko{left:0;opacity:0;transform-origin:50% 92%;animation:xKo .5s 2s cubic-bezier(.5,0,.8,.6) forwards}
+@keyframes xKo{0%{opacity:1;transform:rotate(0)}100%{opacity:1;transform:translate(0,-4px) rotate(90deg)}}
+.xs-stars{position:absolute;left:26%;bottom:46px;color:#ffd969;font-size:20px;letter-spacing:2px;opacity:0;animation:xStars 1.6s 2.4s linear 2}
+@keyframes xStars{0%{opacity:1;transform:rotate(0) translateX(0)}50%{transform:translateX(8px)}100%{opacity:1;transform:translateX(0)}}
+.xs-vol{left:50%;transform:translateX(260px);animation:xIn 1s .6s steps(5) forwards,xOut .01s 3.1s forwards}
+@keyframes xIn{to{transform:translateX(0)}}@keyframes xOut{to{opacity:0}}
+.xs-pan{position:absolute;left:calc(50% - 30px);bottom:62px;height:36px;width:auto;image-rendering:pixelated;transform-origin:95% 50%;transform:translateX(260px);
+  animation:xIn 1s .6s steps(5) forwards,xSwing .45s 1.6s ease-in forwards,xOut .01s 3.1s forwards}
+@keyframes xSwing{0%{transform:rotate(0)}55%{transform:rotate(70deg)}80%{transform:rotate(-55deg)}100%{transform:rotate(-30deg)}}
+.xs-bonk{position:absolute;left:24%;top:34px;font:400 30px/1 "Bungee","Barlow Condensed",sans-serif;color:#ffd969;text-shadow:3px 3px 0 #c62828,0 0 12px rgba(0,0,0,.5);opacity:0;transform:rotate(-12deg) scale(.4);animation:xBonk .7s 1.95s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes xBonk{0%{opacity:1;transform:rotate(-12deg) scale(.4)}60%{opacity:1;transform:rotate(-12deg) scale(1.15)}100%{opacity:0;transform:rotate(-12deg) scale(1)}}
+.xs-cost{position:absolute;left:14%;bottom:70px;height:44px;width:auto;image-rendering:pixelated;opacity:0;animation:xCost .65s 2.45s ease-in-out forwards}
+@keyframes xCost{0%{opacity:1;transform:translate(0,0) rotate(0)}50%{transform:translate(90px,-60px) rotate(200deg)}99%{opacity:1}100%{opacity:0;transform:translate(170px,-6px) rotate(360deg)}}
+.xs-puff{position:absolute;left:calc(50% + 4px);bottom:30px;width:110px;height:110px;opacity:0;animation:xPuff .7s 3s ease-out forwards}
+.xs-puff i{position:absolute;border-radius:50%;background:#f4f1e8}
+.xs-puff i:nth-child(1){left:10px;top:30px;width:56px;height:56px}.xs-puff i:nth-child(2){left:44px;top:12px;width:60px;height:60px}.xs-puff i:nth-child(3){left:30px;top:58px;width:50px;height:46px}
+@keyframes xPuff{0%{opacity:0;transform:scale(.3)}25%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:scale(1.4)}}
+.xs-faux{left:50%;opacity:0;animation:xFaux .5s 3.12s cubic-bezier(.2,1.6,.4,1) forwards,xWob 1s 3.7s steps(2) infinite}
+@keyframes xFaux{0%{opacity:1;transform:scale(.8) translateY(10px)}100%{opacity:1;transform:none}}
+@keyframes xWob{50%{transform:translateY(-3px) rotate(-1.5deg)}}
+.xs-ho{position:absolute;right:2%;top:16px;padding:6px 10px;border-radius:12px;background:#f4f1e8;color:#3a2a1a;font:700 16px/1 "Barlow Condensed",sans-serif;opacity:0;animation:xHo .4s 3.5s ease-out forwards}
+.xs-ho::after{content:"";position:absolute;left:18px;bottom:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#f4f1e8}
+@keyframes xHo{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.s-u0{animation:s-up .5s .1s both}
+.x-u1{animation:s-up .5s 3.9s both}.x-u2{animation:s-up .5s 4.1s both}.x-u3{animation:s-up .5s 4.6s both}.x-u4{animation:s-up .5s 4.8s both}
+.x-p1{animation:s-pop .45s 4.3s both}.x-p2{animation:s-pop .45s 4.4s both}.x-p3{animation:s-pop .45s 4.5s both}
+.sov.xmas .cd b.g{color:#ff6b5b}
+.sov.xmas .go{background:#c62828;color:#fff}
+.sov.xmas .tip .emo{font-size:22px}
+@media (prefers-reduced-motion:reduce){.xs-vrai,.xs-vol,.xs-pan,.xs-cost,.xs-puff,.xs-bonk,.xs-stars{display:none}.xs-ko{opacity:1;transform:rotate(90deg)}.xs-faux,.xs-ho{opacity:1}}
+
 /* entrée : fond rouge façon laine tricotée sous le tapis */
 html.noeldeco .splash{background:
   radial-gradient(ellipse 75% 55% at 50% 38%,rgba(255,240,230,.10),transparent 70%),
@@ -1578,7 +1616,7 @@ function overlay(html){const o=document.createElement("div");o.className="sov";o
 function closeOverlay(o){o.classList.add("hide");unlockPage();setTimeout(()=>o.remove(),350)}
 const SDICE=`<svg class="s-d1" width="54" height="54" viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" rx="10" fill="#FFFFFF" stroke="#1B2620" stroke-width="2.5"/><g fill="#C2362F"><circle cx="14" cy="14" r="4"/><circle cx="34" cy="34" r="4"/></g></svg><svg class="s-d2" width="64" height="64" viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" rx="10" fill="#E9B949" stroke="#1B2620" stroke-width="2.5"/><g fill="#1B2620"><circle cx="14" cy="13" r="4"/><circle cx="34" cy="13" r="4"/><circle cx="14" cy="24" r="4"/><circle cx="34" cy="24" r="4"/><circle cx="14" cy="35" r="4"/><circle cx="34" cy="35" r="4"/></g></svg><svg class="s-d3" width="54" height="54" viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" rx="10" fill="#FFFFFF" stroke="#1B2620" stroke-width="2.5"/><g fill="#C2362F"><circle cx="14" cy="14" r="4"/><circle cx="24" cy="24" r="4"/><circle cx="34" cy="34" r="4"/></g></svg>`;
 /* écran de lancement de la saison */
-function showIntro(){return new Promise(done=>{
+function showIntro(){if(SEASON.th.img)return showXmas(SEASON);return new Promise(done=>{
   const s=SEASON,th=s.th,l=leftParts(s);
   const o=overlay(`<div class="in"><p class="kick s-u1">Nouvelle saison · ${esc(s.label)}</p>
     <div class="sdice" aria-hidden="true">${SDICE}</div>
@@ -1597,6 +1635,35 @@ function showIntro(){return new Promise(done=>{
   o.querySelector("#introAgain").onclick=()=>{clearInterval(tick);o.remove();unlockPage();showIntro().then(done)};
   o.querySelector("#introGo").focus({preventScroll:true});
   if(window.gtag)gtag("event","saison_presentation",{saison:s.key});
+})}
+/* présentation de la saison Christmas : le voleur assomme le Père Noël à coups de poêle et lui pique son costume */
+function noelLeft(){const ms=Math.max(0,Date.UTC(2026,11,24,23)-Date.now()),mins=Math.floor(ms/60000);return{d:Math.floor(mins/1440),h:Math.floor(mins/60)%24,m:mins%60}}
+function showXmas(s,preview){return new Promise(done=>{
+  const th=s.th,l=noelLeft(),PV=window.Noel?Noel.PV.toLocaleString("fr-FR"):"250 000";
+  const o=overlay(`<div class="in"><p class="kick s-u0">${preview?"Aperçu · ":""}Nouvelle saison · ${esc(s.label)}</p>
+    <div class="xscene" aria-hidden="true">
+      <img class="xs xs-vrai" src="story/intro_vrai.png" alt=""><img class="xs xs-ko" src="story/intro_ko.png" alt="">
+      <span class="xs-stars">✦ ✧ ✦</span>
+      <img class="xs xs-vol" src="story/intro_voleur.png" alt=""><img class="xs-pan" src="story/intro_poele.png" alt="">
+      <b class="xs-bonk">BONK !</b>
+      <img class="xs-cost" src="story/intro_costume.png" alt=""><span class="xs-puff"><i></i><i></i><i></i></span>
+      <img class="xs xs-faux" src="story/noel_sprite.png" alt=""><span class="xs-ho">Ho ho ho !</span>
+    </div>
+    <h1 class="x-u1">Saison<br>${esc(th.n)}</h1>
+    <p class="lead x-u2">Un imposteur a assommé le Père Noël et lui a volé son costume&nbsp;! Tout le club l'affronte&nbsp;: chaque partie lui enlève des points de vie. Faites-lui perdre ses <b>${PV}&nbsp;PV</b> avant le 24 au soir pour sauver Noël.</p>
+    <p class="cdl x-u2">Pour sauver Noël, il reste</p>
+    <div class="cd" id="introCd"><div class="x-p1"><b class="g">${l.d}</b><small>jour${l.d>1?"s":""}</small></div><div class="x-p2"><b>${p2(l.h)}</b><small>heures</small></div><div class="x-p3"><b>${p2(l.m)}</b><small>minutes</small></div></div>
+    <div class="tip x-u3"><span class="emo" aria-hidden="true">🎁</span><span>Calendrier de l'Avent&nbsp;: chaque jour un bonus de dégâts. Et le classement du mois continue, le leader porte le bonnet.</span></div>
+    <div class="grow"></div>
+    <button class="go x-u4" id="introGo">Sauver Noël</button>
+    <button class="again x-u4" id="introAgain">Revoir l’animation</button></div>`);
+  o.classList.add("xmas");
+  const tick=setInterval(()=>{const x=noelLeft(),b=o.querySelectorAll("#introCd b");if(b.length===3){b[0].textContent=x.d;b[1].textContent=p2(x.h);b[2].textContent=p2(x.m)}},30000);
+  if(!preview)try{localStorage.setItem(SEEN_KEY,s.key)}catch(e){}
+  o.querySelector("#introGo").onclick=()=>{clearInterval(tick);closeOverlay(o);done()};
+  o.querySelector("#introAgain").onclick=()=>{clearInterval(tick);o.remove();unlockPage();showXmas(s,preview).then(done)};
+  o.querySelector("#introGo").focus({preventScroll:true});
+  if(window.gtag)gtag("event","saison_presentation",{saison:s.key,apercu:preview?"oui":"non"});
 })}
 /* podium de fin de saison */
 const CONF_COLORS=["#E9B949","#FFFFFF","#C2362F","#8EA8FF","#E9B949","#7ED1A6"];
@@ -1626,6 +1693,9 @@ async function seasonFlow(){
       if(res.r.length){if(typeof avNeed==="function")await Promise.race([avNeed(res.r.slice(0,3).map(x=>x.n)),new Promise(t=>setTimeout(t,1500))]);await showPodium(res.s,res.r)}}
   }
   let seen=null;try{seen=localStorage.getItem(SEEN_KEY)}catch(e){}
+  /* aperçu de Noël débloqué avant le 1er décembre (5 taps sur le post-it) : la présentation de la saison Christmas, une fois */
+  let xp=null;try{xp=localStorage.getItem("yams_noel_intro_apercu")}catch(e){}
+  if(window.YAMS_NOEL&&SEASON.key!=="2026-12"&&!xp){try{localStorage.setItem("yams_noel_intro_apercu","1")}catch(e){}await showXmas(seasonOf(new Date(2026,11,1)),true)}
   if(seen!==SEASON.key)await showIntro();
 }
 
