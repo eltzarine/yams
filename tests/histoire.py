@@ -10,6 +10,9 @@ ESPION="""window.__partages=[];window.__reparations=0;
 Object.defineProperty(navigator,'share',{configurable:true,writable:true,value:async d=>{__partages.push(d)}});
 Object.defineProperty(window,'__yamsApresPartage',{configurable:true,get(){return()=>{__reparations++}},set(f){}});
 localStorage.setItem('yamsSon','0');localStorage.setItem('yamsMusique','0');
+/* combat de 13 tours avec les dés classiques (les flammes animées des dés de Nico sont très lentes sans carte graphique) ;
+   les dés du boss sont essayés plus bas, pendant la revanche */
+if(!sessionStorage.getItem('desBoss'))localStorage.setItem('yamsDesBoss','0');localStorage.setItem('yamsDesBossVu','{"nico":1,"bruno":1}');
 /* test plus rapide : les pauses du jeu (annonces, tour de Nico) durent 4 fois moins ; la physique des dés ne change pas */
 const _st=window.setTimeout;window.setTimeout=(f,ms,...a)=>_st(f,ms>=300?ms/4:ms,...a);"""
 def attend(pg,js,ms=30000):
@@ -60,10 +63,20 @@ with sync_playwright() as p:
     d,st=rq("GET","classement_nico/uL");f=fields(d) if st==200 else {}
     ok(st==200 and f.get("pseudo")=="Léo" and f.get("record")==me,"Léo au classement contre Nico avec "+str(f.get("record")))
     # ---------- revanche, puis retour au club ----------
+    pg.evaluate("sessionStorage.setItem('desBoss','1');localStorage.setItem('yamsDesBoss','1')")  # dés de Nico (flammes) pour la revanche
     pg.click("#sAgain");pg.wait_for_timeout(1200)
     ok(pg.inner_text("#sTour")=="1" and pg.inner_text("#sScMe")=="0" and pg.locator("#sModal[hidden]").count()==1,"revanche : nouveau combat, tour 1, 0 point")
-    pg.click("#sQuit");pg.wait_for_timeout(1200)
-    ok(pg.locator("#story[hidden]").count()==1 and pg.locator("#storyGo").count()==1,"quitter avant de lancer : retour direct au club")
+    pg.evaluate("document.getElementById('sVs').click()")
+    attend(pg,"/Tape 2 fois pour lancer/.test(document.getElementById('sHint').textContent)",30000)
+    for essai in range(5):
+        x,y=coin_libre(pg,"#sZone");double_tap(pg,x,y)
+        attend(pg,"!document.querySelector('#sGrid .sc.wait')",20000)
+        if not pg.locator("#sGrid .sc.wait").count():break
+    ok(not pg.locator("#sGrid .sc.wait").count() and len(des(pg))==5,"dés de Nico (flammes) : lancer joué normalement")
+    pg.click("#sQuit");pg.wait_for_timeout(800)
+    ok(pg.locator("#sModal:not([hidden]) #sLeave").count()==1,"quitter en plein combat : confirmation demandée")
+    pg.click("#sLeave");pg.wait_for_timeout(1200)
+    ok(pg.locator("#story[hidden]").count()==1 and pg.locator("#storyGo").count()==1,"combat abandonné : retour au club")
     ok(str(me) in pg.inner_text("#storyBox"),"accueil : record de "+str(me)+" affiché sur le bloc Nico")
     ok(not pg.errs,"mode histoire : aucune erreur JavaScript")
     br.close()
