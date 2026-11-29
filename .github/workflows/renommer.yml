@@ -22,4 +22,8 @@ jobs:
         env: { UID_IN: "${{ inputs.uid }}", PSEUDO_IN: "${{ inputs.pseudo }}" }
         run: node scripts/renommer.mjs "$UID_IN" "$PSEUDO_IN"
       - name: Base D1
-        run: npx wrangler d1 execute yams-auth --remote --file /tmp/renommer.sql
+        run: |
+          ID=$(npx wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s||"[]").find(x=>x.name==="yams-auth");process.stdout.write(d?d.uuid:"")})')
+          [ -n "$ID" ] || { echo "::error::Base D1 introuvable"; exit 1; }
+          sed -i "s/__D1_ID__/$ID/" wrangler.toml
+          npx wrangler d1 execute yams-auth --remote --file /tmp/renommer.sql
