@@ -199,7 +199,9 @@ async function pseudoSet(env, req, body) {
 async function me(env, req) {
   const user = await requireUser(env, req);
   const pk = await env.DB.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE uid=?").bind(user.uid).first();
-  return { ok: true, uid: user.uid, email: user.email, pseudo: user.pseudo, passkeys: pk ? pk.n : 0 };
+  // jeton neuf joint : si le pseudo a changé côté serveur (renommage), le téléphone rouvre sa session avec le bon pseudo
+  return { ok: true, uid: user.uid, email: user.email, pseudo: user.pseudo, passkeys: pk ? pk.n : 0,
+    token: user.pseudo ? await customToken(env, user.uid, user.pseudo) : undefined };
 }
 
 /* --- Face ID / empreinte (passkeys) --- */

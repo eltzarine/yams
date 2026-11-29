@@ -2701,7 +2701,12 @@ function saveProfile(){if(!DB||!Acc.user||!Acc.pseudo)return;
   DB.collection("joueurs").doc(Acc.user.uid).set({pseudo:Acc.pseudo,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{})}
 
 async function refreshMe(){
-  try{const d=await api("/me",undefined,true);Acc.pseudo=d.pseudo;Acc.email=d.email;Acc.passkeys=d.passkeys}
+  try{const d=await api("/me",undefined,true);
+    /* pseudo renommé côté serveur : on rouvre la session avec le nouveau pseudo et on met à jour le profil public */
+    let claim=null;try{claim=(await Acc.user.getIdTokenResult()).claims.pseudo||null}catch(e){}
+    if(d.pseudo&&d.token&&claim!==d.pseudo){try{await signInToken(d.token);Acc.user=fbAuth().currentUser;Acc.pseudo=d.pseudo;saveProfile()}catch(e){}}
+    else if(d.pseudo&&Acc.user){Acc.pseudo=d.pseudo}
+    Acc.email=d.email;Acc.passkeys=d.passkeys}
   catch(e){if(e.code==="compte"){const a=fbAuth();if(a)await a.signOut().catch(()=>{})}}
   acctUI();
 }
