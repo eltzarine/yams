@@ -264,6 +264,9 @@ const geo=d=>{const p=peek(),m=p.scene.getTransformMatrix().m,cv=p.canvas,W=cv.c
    Même tapis et même thème « yams » que l'accueil : on remplace seulement l'image des faces (et le relief pour les croix)
    des matériaux yams_light / yams_dark, image après image ; tout est remis comme avant en quittant le combat.
    Images : dice/assets/themes/yams/nico (12 images, 12/s) et dice/assets/themes/yams/bruno (16 images, 14/s + relief des croix). */
+const DKEY="yamsDesBoss"; /* « 0 » = dés classiques (réglage « Dés du boss ») */
+const bossDiceOn=()=>{try{return localStorage.getItem(DKEY)!=="0"}catch(e){return true}};
+const NKEY="yamsDesBossVu"; /* bulle « Nouveau » déjà vue, par boss : {"nico":1,"bruno":1} */
 const SKIN={nico:{n:12,fps:12,deco:true},bruno:{n:16,fps:14,bump:"relief.png"}};
 /* Nico : sur un dé teinté (gardé, gagnant, cassé…), les flammes gardent leurs couleurs (juste teintées) et seuls les points
    (noirs, peu colorés) prennent la couleur foncée du dé. Copie du matériau avec ce réglage, posée sur le dé le temps du combat. */
@@ -273,7 +276,7 @@ const DECO=`float yTint=step(0.03,distance(vColor,vec3(0.984,0.973,0.945)));
 const skin={id:null,orig:null,tex:{},raf:0,i:0,last:0};
 function skinTex(o,url,scene){const t=new o.constructor(url,scene,false,o.invertY!=null?o.invertY:o._invertY);
   t.hasAlpha=o.hasAlpha;t.wrapU=o.wrapU;t.wrapV=o.wrapV;return t}
-function skinOn(id){const cfg=SKIN[id],p=peek();if(!cfg||!p){skinOff();return}
+function skinOn(id){const cfg=SKIN[id],p=peek();if(!cfg||!p||!bossDiceOn()){skinOff();return}
   let mats=p.scene.materials.filter(m=>/^yams_(light|dark)$/.test(m.name)&&m.diffuseTexture);if(!mats.length)return;
   if(skin.id)skinOff();
   skin.orig=mats.map(m=>[m,m.diffuseTexture,m.bumpTexture]);skin.id=id;skin.meshes=[];
@@ -448,12 +451,25 @@ function hit(k,p,mine){if(!p){if(mine)sfx.miss();return}let lvl="tap";
   if(lvl==="super")setTimeout(()=>ko(mine?"Super combo":B().court,"Yam's !"),300);
   else if(lvl==="heavy"&&mine)setTimeout(()=>ko(SAY[k],"Combo !"),250)}
 
+/* ---------- première fois avec les dés d'un boss : halo doré sur la roue des réglages + bulle, une fois par boss ----------
+   Au « À toi ! » du round 1, avant le premier conseil du boss ; part au premier toucher ou après 6 s, puis le conseil s'affiche. */
+function newDice(then){const id=B().id,g=$("#sGear");let seen={};try{seen=JSON.parse(localStorage.getItem(NKEY)||"{}")||{}}catch(e){}
+  if(!SKIN[id]||!bossDiceOn()||seen[id]||!g){then();return}
+  seen[id]=1;try{localStorage.setItem(NKEY,JSON.stringify(seen))}catch(e){}ga("histoire_des_boss_bulle",{boss:id});
+  const r=g.getBoundingClientRect(),t=document.createElement("div");t.className="snew";t.setAttribute("role","status");
+  t.innerHTML="<b>Nouveau</b> : les dés aux couleurs du boss. Tu préfères les classiques ? C'est ici.";
+  const R=Math.max(8,innerWidth-r.right-40);t.style.top=(r.bottom+10)+"px";t.style.right=R+"px";
+  t.style.setProperty("--ax",Math.max(8,innerWidth-R-(r.left+r.width/2)-7)+"px"); /* pointe de la bulle sous la roue */
+  root.appendChild(t);g.classList.add("glow");let done=false;
+  const end=()=>{if(done)return;done=true;clearTimeout(tm);removeEventListener("pointerdown",end,true);g.classList.remove("glow");t.classList.add("off");setTimeout(()=>t.remove(),300);if(G.phase!=="off")then()};
+  const tm=setTimeout(end,6000);setTimeout(()=>addEventListener("pointerdown",end,true),200)}
+
 /* ---------- tour du joueur ---------- */
 function startMyTurn(){G.phase="me";G.throws=0;G.vals=[];G.locked.clear();G.broken.clear();G.pending=null;unfreeze();G.extra=false;G.dbl=false;G.atk=false;G.hold=false;paintDice();paintHud();grid();hud();paintPow();
   if(CH===2){hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !");
-    if(G.turn===1)setTimeout(()=>say("Bienvenue dans la maison du Seigneur ! Ici on joue au <b>Yam's des dieux</b> : un full, une suite ou un Yam's te donnent un <b>pouvoir</b>.",4200,true),900);return}
+    if(G.turn===1)setTimeout(()=>newDice(()=>say("Bienvenue dans la maison du Seigneur ! Ici on joue au <b>Yam's des dieux</b> : un full, une suite ou un Yam's te donnent un <b>pouvoir</b>.",4200,true)),900);return}
   hint("Tape 2 fois pour lancer");
-  if(G.turn===1){ko("Tuto · Round 1","À toi !");setTimeout(()=>say("Bienvenue au <b>Parvis</b>, le bleu ! Tape 2 fois sur le tapis pour lancer les dés."),900)}
+  if(G.turn===1){ko("Tuto · Round 1","À toi !");setTimeout(()=>newDice(()=>{if(G.phase==="me"&&G.turn===1&&!G.throws)say("Bienvenue au <b>Parvis</b>, le bleu ! Tape 2 fois sur le tapis pour lancer les dés.")}),900)}
   else{ko("Round "+G.turn,"À toi !");
     if(G.turn===2)say("À toi. Garde les dés qui t'arrangent et vise une case libre.");
     else if(G.turn===3)say("Les cases du haut : fais au moins <b>63</b> en tout sur 1 à 6 et tu touches <b>+37</b> de prime.");
@@ -576,11 +592,14 @@ function gear(){modal(`<h3 class="sark">Réglages</h3>
   <label class="stog">Conseils de Nico<input type="checkbox" id="sTips" ${tipsOn()?"checked":""}></label>
   <label class="stog">Musique<input type="checkbox" id="sMus" ${musicOn()?"checked":""}></label>
   <label class="stog">Son des dés et bruitages<input type="checkbox" id="sSnd" ${soundOn()?"checked":""}></label>
+  <label class="stog">Dés du boss<input type="checkbox" id="sDes" ${bossDiceOn()?"checked":""}></label>
   <ul class="srules"><li>13 tours chacun, 3 lancers maximum par tour.</li><li>Touche un dé pour le garder, tape 2 fois sur le tapis pour lancer.</li><li>Prime de ${ST.prime} si tu fais ${ST.seuil} ou plus sur les cases 1 à 6.</li><li>Full ${ST.fullFixe}, petite suite ${ST.petite}, grande suite ${ST.grande}, Yam's ${ST.yams}.</li>${CH===2?`<li><b>Pouvoirs</b> : fais la combinaison pendant ton tour (pas besoin de l'inscrire), un seul de chaque à la fois. Full = geler un dé de Bruno, petite suite = relancer un de ses dés, grande suite = 4e lancer, Yam's = double garanti au prochain lancer.</li><li>Les attaques (rouge) se jouent au tour de Bruno, juste après un de ses lancers, sur un dé qu'il n'a pas gardé.</li>`:""}</ul>
   <button class="sbtn gold" id="sOk" type="button">OK</button>`,
   m=>{m.querySelector("#sMus").onchange=e=>{try{localStorage.setItem(MKEY,e.target.checked?"1":"0")}catch(_){}
     if(!e.target.checked){mus.pauseAt();mus.stop(.3)}else if(G.phase==="me"||G.phase==="bot"){mus.play("match",.8)}};
-    m.querySelector("#sSnd").onchange=e=>{try{localStorage.setItem(SKEY,e.target.checked?"1":"0")}catch(_){}if(e.target.checked)sfx.light()};m.querySelector("#sTips").onchange=e=>{try{localStorage.setItem(TKEY,e.target.checked?"1":"0")}catch(_){}if(!e.target.checked)say("")};m.querySelector("#sOk").onclick=()=>{$("#sModal").hidden=true}})}
+    m.querySelector("#sSnd").onchange=e=>{try{localStorage.setItem(SKEY,e.target.checked?"1":"0")}catch(_){}if(e.target.checked)sfx.light()};m.querySelector("#sTips").onchange=e=>{try{localStorage.setItem(TKEY,e.target.checked?"1":"0")}catch(_){}if(!e.target.checked)say("")};m.querySelector("#sDes").onchange=e=>{try{localStorage.setItem(DKEY,e.target.checked?"1":"0")}catch(_){}ga("histoire_des_boss",{actif:e.target.checked?"oui":"non"});
+      if(e.target.checked&&G.phase!=="off")skinOn(B().id);else skinOff();paintDice()};
+    m.querySelector("#sOk").onclick=()=>{$("#sModal").hidden=true}})}
 /* ---------- chapitre 2 : pouvoirs du Yam's des dieux ----------
    On gagne un pouvoir en faisant la combinaison pendant son tour (sans avoir à l'inscrire), un seul de chaque à la fois : full = geler un dé adverse, petite suite = relancer un dé adverse,
    grande suite = 4e lancer, Yam's = au moins un double au prochain lancer. Attaques (rouge) : au tour de l'adversaire, juste après un

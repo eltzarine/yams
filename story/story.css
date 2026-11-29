@@ -246,3 +246,13 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 @keyframes stick{50%{transform:skewX(-10deg) scale(1.08)}}
 .story.tstop .sdice{z-index:6}
 .story.tstop .sfx,.story.tstop .spow{z-index:6}
+
+/* dés du boss : halo doré sur la roue des réglages + bulle « Nouveau » (première fois par boss) */
+.story .sib.glow{border-color:#E9B949;animation:sGlow 1.2s ease-in-out infinite}
+@keyframes sGlow{0%,100%{box-shadow:0 0 0 2px #E9B949,0 0 12px 3px rgba(233,185,73,.75)}50%{box-shadow:0 0 0 2px #E9B949,0 0 22px 8px rgba(233,185,73,.35)}}
+.story .snew{position:fixed;z-index:30;max-width:min(240px,70vw);background:#F4EFE3;color:#3a2a1a;font:600 15px/1.2 "Barlow Condensed",sans-serif;padding:8px 11px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.4);pointer-events:none;animation:sNew .35s ease-out;transition:opacity .3s}
+.story .snew b{color:#B8860B}
+.story .snew::before{content:"";position:absolute;top:-7px;right:var(--ax,14px);border:7px solid transparent;border-top:0;border-bottom-color:#F4EFE3}
+.story .snew.off{opacity:0}
+@keyframes sNew{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.story .sib.glow{animation:none;box-shadow:0 0 0 2px #E9B949,0 0 12px 3px rgba(233,185,73,.75)}.story .snew{animation:none}}
