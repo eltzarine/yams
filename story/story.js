@@ -159,7 +159,7 @@ function build(){
   </section>
   <section class="nchips" id="sChips" hidden aria-label="Joueurs"></section>
   <section class="szone" id="sZone" aria-label="Piste de dés">
-    <div class="ntime" id="sNetT" hidden><i></i><b></b></div><div class="nflat" id="sFlat" hidden aria-hidden="true"></div>
+    <div class="ntime" id="sNetT" hidden><i></i><b></b></div>
     <button class="nback" id="sBackNet" type="button" hidden>Le robot joue pour toi · <b>Reprendre la main</b></button>
     <div class="sfelt"></div><img class="swm" src="logo-yams-club.webp" alt="" aria-hidden="true"><div class="spiste"></div>
     <div class="sdice" id="sdice"></div>
@@ -187,7 +187,7 @@ function build(){
 
 function open(ch){
   if(!root)build();
-  if(NET.open)netClose();root.classList.remove("net","multi");$("#sVs").className="svs off";$("#sdice").style.visibility="";$("#sFlat").hidden=true;
+  if(NET.open)netClose();root.classList.remove("net","multi");$("#sVs").className="svs off";$("#sdice").style.visibility="";
   if(ch)CH=ch;const b=B();
   if(b.stage)root.style.setProperty("--stage",`url("${new URL(b.stage,location.href).href}")`);else root.style.removeProperty("--stage");
   $("#sNmB").textContent=b.court;const hi=$("#sPfB img");hi.src=b.head;hi.alt=b.nom;
@@ -350,7 +350,7 @@ function noDice(){const z=$("#sZone");if(z.querySelector(".snod3"))return;const 
 let inflight=Promise.resolve();
 async function toss(ids){if(G.busy)return null;G.busy=true;const gen=G.gen,prev=inflight;let fin;inflight=new Promise(r=>fin=r);
   try{await prev}catch(e){}if(gen!==G.gen){fin();G.busy=false;return null}
-  const b=await initDice();if(!b){fin();G.busy=false;return null}cancelAnimationFrame(rq);const tR=performance.now();G.broken.clear();rattle();hookImpacts();
+  const b=await initDice();if(!b){fin();G.busy=false;return null}cancelAnimationFrame(rq);const tR=performance.now();G.broken.clear();rattle();hookImpacts();recStart();
   try{const rs=b.getRollResults()[0];
     /* toujours 5 dés sur le tapis : si un lancer a été interrompu (appli quittée, erreur), on vide le tapis avant de relancer les 5 */
     if(rs&&rs.rolls.length===5&&live().length===5&&b.getRollResults().length===1)await b.reroll(rs.rolls.filter(r=>ids.includes(r.rollId)),{remove:true});
@@ -358,7 +358,7 @@ async function toss(ids){if(G.busy)return null;G.busy=true;const gen=G.gen,prev=
     if(gen!==G.gen)return null; /* combat quitté pendant le lancer */
     if(live().length!==5||rolls().length!==5){try{b.clear()}catch(e){}G.locked.clear();await b.roll("5dpip")} /* jamais plus de 5 dés */
     live().forEach(d=>{if(ids.includes(d.config.rollId)&&isBroken(d))G.broken.add(d.config.rollId)});
-    G.vals=rolls().map(r=>r.value);G.rollMs&&G.rollMs.push(Math.round(performance.now()-tR));if(G.broken.size){G.nBroken++;sfx.broken();if(navigator.vibrate)navigator.vibrate(60)}
+    G.vals=rolls().map(r=>r.value);if(CH===4)G.lastTr=recStop();G.rollMs&&G.rollMs.push(Math.round(performance.now()-tR));if(G.broken.size){G.nBroken++;sfx.broken();if(navigator.vibrate)navigator.vibrate(60)}
     return{v:G.vals,broken:G.broken.size>0}}catch(e){try{b.clear()}catch(_){}return null}finally{if(gen===G.gen)G.busy=false;fin()}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 /* Nico ne reste jamais bloqué : si un lancer échoue, il réessaie */
@@ -481,7 +481,9 @@ function newDice(then){const id=B().id,g=$("#sGear");let seen={};try{seen=JSON.p
 
 /* ---------- tour du joueur ---------- */
 function startMyTurn(){G.phase="me";G.throws=0;G.vals=[];G.locked.clear();G.broken.clear();G.pending=null;unfreeze();G.extra=false;G.dbl=false;G.atk=false;G.hold=false;paintDice();paintHud();grid();hud();paintPow();
-  if(CH===4){NET.resume=false;hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !");return}
+  if(CH===4){NET.resume=false;hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !");
+    /* on attend la fin du lancer de l'adversaire à l'écran, puis le tapis repart à vide pour mes vrais dés */
+    G.hold=true;RQ.then(()=>{if(G.phase!=="me")return;try{box&&box.clear()}catch(e){}NET.slots=null;G.hold=false});return}
   if(CH===2){hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !");
     if(G.turn===1)setTimeout(()=>newDice(()=>say("Bienvenue dans la maison du Seigneur ! Ici on joue au <b>Yam's des dieux</b> : un full, une suite ou un Yam's te donnent un <b>pouvoir</b>.",4200,true)),900);return}
   hint("Tape 2 fois pour lancer");
@@ -496,7 +498,6 @@ function startMyTurn(){G.phase="me";G.throws=0;G.vals=[];G.locked.clear();G.brok
     else say("")}}
 async function myThrow(){if(G.busy||G.hold||G.phase!=="me"||G.throws>=3&&!G.pending&&!G.extra)return;
   const xtra=G.throws>=3&&G.extra&&!G.pending;
-  if(CH===4&&NET.flat)flat(false);
   const ids=G.pending||(G.throws===0||NET.resume&&CH===4?(allIds().length===5?allIds():[0,1,2,3,4]):allIds().filter(id=>!G.locked.has(id)&&!G.frozen.has(id)));
   if(!ids.length){say("Tous tes dés sont gardés : choisis une case en bas.");return}
   hint("");if(G.throws===0)G.locked.clear();paintDice();paintPow();
@@ -891,7 +892,7 @@ function openNet(s){if(!root)build();CH=4;NET.open=true;NET.turnKey="";NET.flat=
     pw:{me:{},bot:{}},frozen:new Set(),extra:false,dbl:false,arm:null,react:false,hold:false,atk:false});G.locked.clear();G.broken.clear();
   NB.court=o?o.ps:"";paintHud();grid();say("");hint("");hud();chips();
   mus.pos=0;mus.load();
-  inflight=inflight.then(()=>{if(box)try{box.clear()}catch(e){}});initDice();
+  inflight=inflight.then(()=>{if(box)try{box.clear()}catch(e){}});NET.slots=null;play3d(()=>null); /* tapis prêt (5 dés) pour revoir les lancers des autres */
   clearInterval(NET.timer);NET.timer=setInterval(netTick,250);
   /* partie qui vient de démarrer : écran VS ; reprise en cours de partie : directement sur le plateau */
   const fresh=s.rd===1&&s.cur===0&&s.th===0&&Object.keys(s.p[0].sc).length===0&&s.dl-sNow()>TURN-1500;
@@ -909,24 +910,25 @@ function netGo(){G.phase="watch0";netTurn(true)}
 function netTurn(force){const s=NET.s;if(!s||!NET.open)return;if(s.ph==="end")return netEnd();
   const key=s.rd+":"+s.cur,pl=s.p[s.cur],fresh=key!==NET.turnKey;NET.turnKey=key;G.turn=s.rd;
   syncScores();
-  if(iAct(s)){NB.court=opp()?opp().ps:"";flat(false);
+  if(iAct(s)){NB.court=opp()?opp().ps:"";
     if(fresh||force||G.phase!=="me"){
-      if(s.th>0){G.phase="me";G.throws=s.th;G.vals=s.v.slice();G.locked.clear();G.pending=null;flat(true);ko("Round "+s.rd,"À toi !");hint("Choisis une case ou tape 2 fois pour tout relancer");grid();hud();paintHud()}
+      if(s.th>0){G.phase="me";G.throws=s.th;G.vals=s.v.slice();G.locked.clear();G.pending=null;NET.resume=true;G.hold=true;play3d(()=>jobBank(s.v,[])).then(()=>{G.hold=false});ko("Round "+s.rd,"À toi !");hint("Choisis une case ou tape 2 fois pour tout relancer");grid();hud();paintHud()}
       else startMyTurn()}}
   else{G.phase="bot";NB.court=pl.ps;G.throws=s.th;G.vals=s.v.slice();if(s.p.length>2||!opp())G.bot={...pl.sc};
     if(fresh||force){G.botLast=null;ko("Round "+s.rd,pl.bot?"Robot":s.cur===NET.me?"Le robot joue pour toi":"À "+pl.ps+" !");hint("")}
-    flat(true);grid();hud();paintHud()}
+    $("#sdice").style.visibility="";netTint();grid();hud();paintHud()}
   chips();backBar()}
 function syncScores(){const s=NET.s,o=opp();G.me={...s.p[NET.me].sc};if(o)G.bot={...o.sc}}
 function netEvent(prev,s){const ev=s.ev||{},pl=s.p[ev.p];
   if(G.phase==="vs"||G.phase==="ready"){syncScores();chips();return}
-  if(ev.k==="roll"&&ev.p!=null&&!(iAct(s)&&ev.p===NET.me)){G.throws=s.th;G.vals=s.v.slice();flat(true,true);
-    const bt=best(s.p[ev.p].sc,s.v);if(bt){pop(`${pl.ps} · ${SAY[bt.k]} ?`);setTimeout(()=>sfx.combo(bt.p),350)}grid();hud();chips();return}
-  if(ev.k==="hold"&&ev.p!==NET.me){flat(true);return}
+  if(ev.k==="roll"&&ev.p!=null&&!(iAct(s)&&ev.p===NET.me)){const v=s.v.slice(),h=(s.h||[]).slice(),sc={...s.p[ev.p].sc},th=s.th;
+    play3d(()=>ev.tr?jobHuman(ev.tr):jobBank(v,h)).then(()=>{if(!NET.open||NET.s.cur!==ev.p)return;G.throws=th;G.vals=v;
+      const bt=best(sc,v);if(bt){pop(`${pl.ps} · ${SAY[bt.k]} ?`);setTimeout(()=>sfx.combo(bt.p),350)}grid();hud();chips()});return}
+  if(ev.k==="hold"&&ev.p!==NET.me){netTint();return}
   if(ev.k==="pick"||(ev.k==="end"&&ev.last)){const e=ev.k==="pick"?ev:ev.last,who=s.p[e.p];
     if(e.p!==NET.me||!G.netPicked){G.vals=e.v;G.botLast=e.c;NB.court=who.ps;
       if(e.p===NET.me){G.me={...who.sc};G.phase="wait"}else{G.bot={...who.sc};G.phase="bot"}
-      hit(e.c,e.pts,e.p===NET.me);pop(e.pts?`${who.ps} +${e.pts} ${SAY[e.c]}`:`${who.ps} raye ${SAY[e.c]}`);flat(true);grid();paintHud()}
+      hit(e.c,e.pts,e.p===NET.me);pop(e.pts?`${who.ps} +${e.pts} ${SAY[e.c]}`:`${who.ps} raye ${SAY[e.c]}`);grid();paintHud()}
     G.netPicked=false;chips();
     clearTimeout(NET.nxT);NET.nxT=setTimeout(()=>netTurn(),ev.k==="end"?600:1300);return}
   if(ev.k==="absent"&&ev.p===NET.me&&prev&&!prev.p[NET.me].ab){if(G.phase==="me"){G.phase="wait";say("Trop tard : 30 s sont passées, le robot finit ton tour.",3000,true)}hint("");sfx.miss()}
@@ -934,20 +936,91 @@ function netEvent(prev,s){const ev=s.ev||{},pl=s.p[ev.p];
   netTurn()}
 /* mes coups partent au serveur */
 const heldVals=()=>rolls().filter(r=>G.locked.has(r.rollId)).map(r=>r.value);
-function netRoll(){flat(false);rsend({t:"roll",v:G.vals.slice(),h:heldVals()})}
+function netRoll(){const tr=G.lastTr;G.lastTr=null;if(G.throws===1)bankAdd(tr);rsend({t:"roll",v:G.vals.slice(),h:heldVals(),tr:tr||undefined})}
 function netHold(){rsend({t:"hold",h:heldVals()})}
 function netChoose(k){if(!iAct(NET.s))return;const p=pts(k,G.vals),had=upper(G.me)>=+ST.seuil;G.me[k]=p;G.netPicked=true;
   pop(p?`+${p} ${SAY[k]}`:`${SAY[k]} rayé`);hit(k,p,true);if(!had&&upper(G.me)>=+ST.seuil)setTimeout(()=>{ko("Cases 1 à 6","Prime +"+ST.prime);sfx.heavy()},500);
   G.phase="wait";grid();paintHud();hud();hint("");rsend({t:"pick",k});ga("enligne_case",{tour:G.turn,case:k,points:p})}
-/* dés des autres : à plat sur le tapis (le moteur 3D ne sait pas poser des faces imposées) */
-const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-function flat(on,anim){const z=$("#sFlat"),d=$("#sdice"),s=NET.s;NET.flat=on;
-  if(!on||!s||!s.v||s.v.length!==5){z.innerHTML="";z.hidden=true;d.style.visibility=on?"hidden":"";return}
-  d.style.visibility="hidden";z.hidden=false;
-  const held=s.h.slice(),cls=s.v.map(v=>{const i=held.indexOf(v);if(i>=0){held.splice(i,1);return"on"}return""});
-  const win=new Set();const bt=best(s.p[s.cur].sc,s.v);if(bt&&!iAct(s)){const u=UPPER.find(x=>x[0]===bt.k);s.v.forEach((v,i)=>{if(!u||v===u[2])win.add(i)})}
-  z.innerHTML=s.v.map((v,i)=>`<i class="fd ${cls[i]}${!cls[i]&&win.has(i)?" win":""}${anim&&!cls[i]?" roll":""}" style="--r:${(i*37%11)-5}deg;--d:${i*60}ms">${[0,1,2,3,4,5,6,7,8].map(k=>`<b${PIPS[v].includes(k)?' class="p"':""}></b>`).join("")}</i>`).join("");
-  if(anim){rattle();[180,330,470].forEach(t=>setTimeout(()=>clack(.5),t))}}
+/* ---------- dés des autres joueurs, en 3D ----------
+   Celui qui lance enregistre le trajet de ses 5 dés (position + rotation, ~25 images/s) et l'envoie avec son lancer :
+   chez les autres, les mêmes dés refont exactement le même lancer. Le robot (lancé par le serveur) n'a pas de téléphone :
+   on rejoue un vrai lancer enregistré (lancers.js, ou un des miens) en tournant chaque dé sur lui-même dès le départ
+   pour qu'il retombe sur la face tirée par le serveur. Les valeurs viennent toujours du hasard (dés physiques ou serveur).
+   Faces du dé du thème « yams » (repère du dé) : 1 = −Y, 6 = +Y, 2 = +Z, 5 = −Z, 3 = −X, 4 = +X. */
+const NORMAL={1:[0,-1,0],6:[0,1,0],2:[0,0,1],5:[0,0,-1],3:[-1,0,0],4:[1,0,0]};
+const qrot=(q,v)=>{const[x,y,z]=v,tx=2*(q[1]*z-q[2]*y),ty=2*(q[2]*x-q[0]*z),tz=2*(q[0]*y-q[1]*x);return[x+q[3]*tx+(q[1]*tz-q[2]*ty),y+q[3]*ty+(q[2]*tx-q[0]*tz),z+q[3]*tz+(q[0]*ty-q[1]*tx)]};
+const qmul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+const qnorm=q=>{const n=Math.hypot(...q)||1;return q.map(x=>x/n)};
+/* face du dessus d'un dé orienté par q */
+function upFace(q){let best=0,bv=-2;for(const f of[1,2,3,4,5,6]){const y=qrot(q,NORMAL[f])[1];if(y>bv){bv=y;best=f}}return best}
+/* rotation (dans le repère du dé) qui amène la normale u sur v (faces d'un cube : 0°, 90° ou 180°) */
+function qFromTo(u,v){const d=u[0]*v[0]+u[1]*v[1]+u[2]*v[2];if(d>.99)return[0,0,0,1];
+  if(d<-.99){const ax=Math.abs(u[0])<.5?[1,0,0]:[0,1,0];return[ax[0],ax[1],ax[2],0]}
+  const c=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],s=Math.SQRT1_2;return[c[0]*s,c[1]*s,c[2]*s,s]}
+const byId=(a,b)=>a.config.rollId-b.config.rollId;
+const dq=d=>{const q=d.mesh.rotationQuaternion;return[q.x,q.y,q.z,q.w]};
+/* taille du tapis en unités du monde 3D (les téléphones n'ont pas tous la même largeur) */
+function dims(){const p=peek();if(!p)return{};const m=p.scene.getTransformMatrix().m,cv=p.canvas,W=cv.clientWidth,H=cv.clientHeight;
+  const pr=(x,y,z)=>{const X=x*m[0]+y*m[4]+z*m[8]+m[12],Y=x*m[1]+y*m[5]+z*m[9]+m[13],w=x*m[3]+y*m[7]+z*m[11]+m[15];return[(X/w+1)/2*W,(1-Y/w)/2*H]};
+  const a=pr(0,0,0),b=pr(1,0,0);return{w:W,h:H,k:Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])*100)/100}}
+const half=d=>d&&d.k?[Math.max(1,(d.w/2-62)/d.k),Math.max(1,(d.h/2-62)/d.k)]:null;
+/* enregistrement de mon lancer */
+let REC=null;
+function recStart(){if(CH!==4)return;recStop();const p=peek();if(!p)return;REC={f:[],p,t0:performance.now()};REC.o=p.scene.onAfterRenderObservable.add(()=>recFrame(false))}
+function recFrame(force){const R=REC;if(!R)return;const t=Math.round(performance.now()-R.t0),L=R.f[R.f.length-1];
+  if(!force&&(t>6000||L&&t-L[0]<38))return;const ds=live().sort(byId);if(ds.length!==5)return;
+  const fr=[t];ds.forEach(d=>{const o=d.mesh.position,q=d.mesh.rotationQuaternion;fr.push(Math.round(o.x*100),Math.round(o.y*100),Math.round(o.z*100),Math.round(q.x*1e3),Math.round(q.y*1e3),Math.round(q.z*1e3),Math.round(q.w*1e3))});
+  if(L&&L[0]>=t)R.f.pop();R.f.push(fr)}
+function recStop(){const R=REC;if(!R)return null;try{R.p.scene.onAfterRenderObservable.remove(R.o)}catch(e){}recFrame(true);REC=null;
+  return R.f.length>1?{f:R.f,...dims()}:null}
+/* un lancer où les 5 dés sont partis sert ensuite de modèle pour le robot */
+const BANK=[];
+function bankAdd(tr){if(!tr||tr.f.length<3)return;const a=tr.f[0],z=tr.f[tr.f.length-1];
+  for(let j=0;j<5;j++){const o=1+7*j;if(Math.hypot(a[o]-z[o],a[o+2]-z[o+2])<30)return}BANK.push(tr);if(BANK.length>16)BANK.shift()}
+function bank(){const seed=window.YAMS_LANCERS||[];return BANK.length?BANK.concat(seed):seed}
+(function loadSeed(){if(window.YAMS_LANCERS||!netOn())return;const s=document.createElement("script");s.src="story/lancers.js";s.defer=true;document.head.appendChild(s)})();
+/* le tapis doit avoir ses 5 dés (premier lancer invisible si besoin) */
+let RQ=Promise.resolve();NET.slots=null;NET.still=[0,0,0,0,0];
+async function ready3d(){const b=await initDice();if(!b)return null;if(live().length===5)return b;
+  const d=$("#sdice");d.style.visibility="hidden";G.busy=true;try{try{b.clear()}catch(e){}await b.roll("5dpip")}catch(e){}finally{G.busy=false;d.style.visibility=""}
+  NET.slots=live().sort(byId).map(x=>upFace(dq(x)));NET.still=[0,0,0,0,0];return b}
+const play3d=mk=>(RQ=RQ.then(async()=>{const b=await ready3d();if(!b||!NET.open)return;const job=mk();if(job)await anim(job)}).catch(e=>console.warn("dés 3D",e)));
+function trackOf(tr,j){const o=1+7*j;return tr.f.map(fr=>[fr[0],fr[o]/100,fr[o+1]/100,fr[o+2]/100,fr[o+3]/1e3,fr[o+4]/1e3,fr[o+5]/1e3,fr[o+6]/1e3])}
+function scaleOf(tr){const a=half(tr),b=half(dims());return a&&b?[b[0]/a[0],b[1]/a[1]]:[1,1]}
+/* lancer d'un autre joueur : tel quel */
+function jobHuman(tr){const[sx,sz]=scaleOf(tr),tracks=[0,1,2,3,4].map(j=>({i:j,fr:trackOf(tr,j),R:null}));
+  return{tracks,sx,sz,after(){NET.slots=tracks.map(t=>upFace(qnorm(t.fr[t.fr.length-1].slice(4))));
+    NET.still=tracks.map(t=>{const a=t.fr[0],z=t.fr[t.fr.length-1];return Math.hypot(a[1]-z[1],a[3]-z[3])<.05?1:0})}}}
+/* lancer du robot (ou reprise) : un vrai lancer enregistré, chaque dé tourné pour finir sur la valeur tirée par le serveur */
+function jobBank(vals,held){const B=bank();const ms=live().sort(byId);if(!B.length||ms.length!==5)return null;
+  const slots=NET.slots||ms.map(d=>upFace(dq(d))),stat=[],used=new Set();
+  (held||[]).forEach(v=>{let i=slots.findIndex((x,k)=>x===v&&!used.has(k)&&NET.still[k]);if(i<0)i=slots.findIndex((x,k)=>x===v&&!used.has(k));if(i>=0){used.add(i);stat.push(i)}});
+  const movers=[0,1,2,3,4].filter(i=>!used.has(i)),left=vals.slice();stat.forEach(i=>{const k=left.indexOf(slots[i]);if(k>=0)left.splice(k,1)});
+  const sp=stat.map(i=>[ms[i].mesh.position.x,ms[i].mesh.position.z]);
+  /* le modèle et les dés du modèle qui passent le plus loin des dés gardés */
+  let pick=null;B.slice().sort(()=>Math.random()-.5).slice(0,10).forEach(tr=>{const[sx,sz]=scaleOf(tr),last=tr.f[tr.f.length-1];
+    const ds=[0,1,2,3,4].map(j=>{const o=1+7*j;let dmin=99;tr.f.forEach((fr,n)=>{if(n%2)return;sp.forEach(([x,z])=>{dmin=Math.min(dmin,Math.hypot(fr[o]/100*sx-x,fr[o+2]/100*sz-z))})});return{j,dmin}})
+      .sort((a,b)=>b.dmin-a.dmin).slice(0,movers.length);const sc=ds.length?Math.min(...ds.map(d=>d.dmin)):99;
+    if(!pick||sc>pick.sc)pick={tr,ds,sc,sx,sz}});
+  if(!pick)return null;
+  const tracks=movers.map((i,n)=>{const fr=trackOf(pick.tr,pick.ds[n].j),qf=qnorm(fr[fr.length-1].slice(4)),want=left[n]||1;
+    return{i,fr,R:qFromTo(NORMAL[want],NORMAL[upFace(qf)])}});
+  return{tracks,sx:pick.sx,sz:pick.sz,after(){const s2=slots.slice();tracks.forEach((t,n)=>{s2[t.i]=left[n]||1});NET.slots=s2;NET.still=[0,1,2,3,4].map(i=>used.has(i)?1:0)}}}
+/* lecture : on pose chaque dé image par image (interpolé), le moteur ne simule rien */
+function anim(job){const p=peek(),ms=live().sort(byId);if(!p||ms.length!==5)return Promise.resolve();
+  const dur=Math.max(...job.tracks.map(t=>t.fr[t.fr.length-1][0]));rattle();
+  return new Promise(res=>{const t0=performance.now();const step=()=>{const t=performance.now()-t0;
+    job.tracks.forEach(tr=>{const m=ms[tr.i].mesh,f=tr.fr;let a=0;while(a<f.length-2&&f[a+1][0]<=t)a++;const A=f[a],Bf=f[Math.min(a+1,f.length-1)],u=Bf[0]>A[0]?Math.min(1,Math.max(0,(t-A[0])/(Bf[0]-A[0]))):1;
+      const L=k=>A[k]+(Bf[k]-A[k])*u;m.position.set(L(1)*job.sx,L(2),L(3)*job.sz);
+      let q=[A[4],A[5],A[6],A[7]],q2=[Bf[4],Bf[5],Bf[6],Bf[7]];if(q[0]*q2[0]+q[1]*q2[1]+q[2]*q2[2]+q[3]*q2[3]<0)q2=q2.map(x=>-x);
+      q=qnorm(q.map((x,k)=>x+(q2[k]-x)*u));if(tr.R)q=qmul(q,tr.R);m.rotationQuaternion.set(q[0],q[1],q[2],q[3])});
+    try{p.scene.render()}catch(e){}
+    if(t<dur&&NET.open)requestAnimationFrame(step);else{job.after();netTint();res()}};step()})}
+/* teintes : dés gardés en bleu, combinaison en or (comme sur son téléphone) */
+function netTint(){const s=NET.s,ms=live().sort(byId);if(!s||ms.length!==5||iAct(s)&&G.phase==="me")return;const sl=NET.slots||[];
+  const held=new Set(),hv=(s.h||[]).slice();[1,0].forEach(pref=>{for(let i=0;i<5;i++){if(held.has(i)||!!NET.still[i]!==!!pref)continue;const k=hv.indexOf(sl[i]);if(k>=0){hv.splice(k,1);held.add(i)}}});
+  const win=new Set(),pl=s.p[s.cur],bt=s.th&&pl?best(pl.sc,s.v):null;if(bt){const u=UPPER.find(x=>x[0]===bt.k);for(let i=0;i<5;i++)if(!u||sl[i]===u[2])win.add(i)}
+  ms.forEach((d,i)=>tint(d,held.has(i)?"on":win.has(i)&&s.th?"win":"base"));const p=peek();let n=0;const f=()=>{try{p.scene.render()}catch(e){}if(++n<6)requestAnimationFrame(f)};f()}
 /* chrono du tour : fine barre en haut du tapis + secondes pour moi */
 function netTick(){const s=NET.s,bar=$("#sNetT");if(!s||s.ph!=="play"||G.phase==="vs"||G.phase==="ready"){bar.hidden=true;return}
   const pl=s.p[s.cur],left=Math.max(0,Math.min(TURN,s.dl-sNow()));
@@ -961,7 +1034,7 @@ function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;if(!s||s.p.le
     <span class="nh">${avSvg(p.av,34,p.ps)}<i></i></span><span class="nt"><b>${E(i===NET.me?"Toi":p.ps)}</b><em class="sark">${p.tot}</em></span>${p.ab&&!p.bot?'<small>robot</small>':p.on?"":'<small>hors ligne</small>'}</div>`).join("")}
 /* revenu après une absence : bouton pour reprendre la main */
 function backBar(){const b=$("#sBackNet"),s=NET.s,pl=s&&s.p[NET.me];const show=!!(pl&&pl.ab&&!pl.left&&s.ph==="play");b.hidden=!show}
-function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);$("#sNetT").hidden=true;flat(false);
+function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);$("#sNetT").hidden=true;
   const s=NET.s,rank=(s.ev&&s.ev.rank&&s.ev.rank.length?s.ev.rank:s.p.map((_,i)=>i).sort((a,b)=>s.p[b].tot-s.p[a].tot)),place=rank.indexOf(NET.me),won=place===0&&(s.p.length<2||s.p[rank[0]].tot>s.p[rank[1]].tot);
   saveRoom(null);busy();paintHud();chips();hud();hint("");say("");
   ga("enligne_partie_fin",{joueurs:s.p.length,place:place+1,score:s.p[NET.me].tot,abandon:s.ev&&s.ev.abandon?"oui":"non"});
@@ -973,7 +1046,9 @@ function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.time
     <button class="sbtn gold" id="nAgain" type="button">Rejouer en ligne</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
     m=>{m.querySelector("#nAgain").onclick=()=>{ga("enligne_rejouer");$("#sModal").hidden=true;netClose();close();setTimeout(quick,300)};m.querySelector("#sBack").onclick=()=>{netClose();close()}})},1800)}
 function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
-  if(root){root.classList.remove("net","multi");flat(false);$("#sChips").hidden=true;$("#sNetT").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
+  if(root){root.classList.remove("net","multi");$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetT").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
+/* lecture seule pour les tests automatiques : dernier état reçu du serveur */
+try{Object.defineProperty(window,"__yamsNet",{get:()=>NET.s?JSON.parse(JSON.stringify({v:NET.s.v,cur:NET.s.cur,me:NET.me,ev:NET.s.ev&&{k:NET.s.ev.k,v:NET.s.ev.v}})):null})}catch(e){}
 function netQuit(){modal(`<h3 class="sark">Quitter ?</h3><p>Le robot jouera à ta place jusqu'à la fin de la partie.</p>
   <button class="sbtn gold" id="sStay" type="button">Continuer la partie</button><button class="sbtn" id="sLeave" type="button">Quitter</button>`,
   m=>{m.querySelector("#sStay").onclick=()=>{$("#sModal").hidden=true};m.querySelector("#sLeave").onclick=()=>{ga("enligne_abandon",{tour:G.turn});rsend({t:"leave"});setTimeout(()=>{netClose();close()},150)}})}

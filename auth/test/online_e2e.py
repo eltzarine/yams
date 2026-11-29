@@ -87,6 +87,13 @@ def entrer(pg):
     if pg.locator("#btnPlay").count(): pg.click("#btnPlay")
     attend(pg, "!!document.getElementById('netGo')", 15000)
 from commun import coin_libre, double_tap
+# faces du dessus des 5 dés 3D du tapis (repère du dé : 1=−Y 6=+Y 2=+Z 5=−Z 3=−X 4=+X), triées
+FACES = """(()=>{const p=yamsDice.peek();if(!p)return '';const N={1:[0,-1,0],6:[0,1,0],2:[0,0,1],5:[0,0,-1],3:[-1,0,0],4:[1,0,0]};
+  return Object.values(p.dice).filter(d=>d.mesh&&d.mesh.rotationQuaternion&&d.config&&d.config.rollId!=null).map(d=>{const q=d.mesh.rotationQuaternion;let b=0,bv=-2;
+    for(const f in N){const[x,y,z]=N[f],ty=2*(q.z*x-q.x*z);const Y=y+q.w*ty+(q.z*(2*(q.y*z-q.z*y))-q.x*(2*(q.x*y-q.y*x)));if(Y>bv){bv=Y;b=+f}}return b}).sort().join()})()"""
+POS = "(()=>{const p=yamsDice.peek();return p?Object.values(p.dice).filter(d=>d.mesh&&d.mesh.rotationQuaternion).map(d=>d.mesh.position.x.toFixed(2)+','+d.mesh.position.z.toFixed(2)).join('|'):''})()"
+def bouge(pg):
+    a = pg.evaluate(POS); pg.wait_for_timeout(150); b = pg.evaluate(POS); return a != b
 
 try:
     us = [member("Alice", 0), member("Bruno", 1), member("Chloe", 2)]
@@ -127,11 +134,16 @@ try:
             attend(A, "!document.querySelector('#sGrid .sc.wait')||/relancer/.test(document.getElementById('sHint').textContent)", 20000)
             if not A.locator("#sGrid .sc.wait").count(): break
             A.wait_for_timeout(300)
-        ok(attend(Bp, "document.querySelectorAll('#sFlat .fd').length===5", 6000), "Bruno voit les dés d'Alice à plat sur son tapis")
-        vA = A.evaluate("yamsDice.ready().then(b=>b.getRollResults()[0].rolls.map(r=>r.value).sort().join())")
-        vB = Bp.evaluate("[...document.querySelectorAll('#sFlat .fd')].map(d=>d.querySelectorAll('b.p').length).sort().join()")
-        ok(vA == vB, f"mêmes valeurs chez Bruno ({vB}) que sur le tapis d'Alice ({vA})")
-        Bp.wait_for_timeout(700); Bp.screenshot(path=SHOT + "/05-bruno-regarde.png"); A.screenshot(path=SHOT + "/05-alice-joue.png")
+        vA = A.evaluate(FACES)
+        roule = False
+        for i in range(30):
+            if bouge(Bp): roule = True; break
+            Bp.wait_for_timeout(100)
+        ok(roule, "chez Bruno, les dés d'Alice roulent en 3D")
+        ok(attend(Bp, "getComputedStyle(document.getElementById('sdice')).visibility==='visible'", 3000), "tapis 3D visible chez Bruno")
+        Bp.wait_for_timeout(3500); vB = Bp.evaluate(FACES); vC = C.evaluate(FACES)
+        ok(vA == vB == vC, f"mêmes faces en 3D chez Bruno ({vB}) et Chloé ({vC}) que chez Alice ({vA})")
+        Bp.screenshot(path=SHOT + "/05-bruno-regarde.png"); A.screenshot(path=SHOT + "/05-alice-joue.png")
         c = A.locator("#sGrid .sc.hot");
         if not c.count(): c = A.locator("#sGrid .sc:not(.done)")
         k = c.first.get_attribute("data-k"); c.first.click()
@@ -141,7 +153,19 @@ try:
         Bp.wait_for_timeout(2500); Bp.screenshot(path=SHOT + "/06-tour-bruno-chrono.png")
         ok(attend(Bp, "!document.getElementById('sBackNet').hidden", 40000), "30 s sans jouer : Bruno passe absent, bouton « Reprendre la main »")
         ok(attend(A, "document.querySelector('#sChips .nchip.ab small')", 3000), "Alice voit « robot » sur la vignette de Bruno")
-        Bp.wait_for_timeout(1500); Bp.screenshot(path=SHOT + "/07-absent.png"); A.screenshot(path=SHOT + "/07-alice-voit-robot.png")
+        roule = False
+        for i in range(60):
+            if bouge(A): roule = True; break
+            A.wait_for_timeout(100)
+        ok(roule, "le robot lance pour Bruno : ses dés roulent en 3D chez Alice")
+        # fin du tour du robot (il inscrit une case) : une fois ses lancers rejoués, mêmes dés chez Alice et chez Bruno
+        attend(A, "/Chloe/.test(document.querySelector('#sChips .nchip.cur').textContent)", 20000); A.wait_for_timeout(6000)
+        fA, fB = A.evaluate(FACES), Bp.evaluate(FACES)
+        ok(fA == fB and len(fA) == 9, f"mêmes faces du robot chez Alice ({fA}) et Bruno ({fB})")
+        ev = A.evaluate("__yamsNet.ev")
+        srv_v = ",".join(str(x) for x in sorted(ev["v"] or [])) if ev and ev["k"] == "pick" else "?"
+        ok(srv_v == fA, f"dés 3D du robot = valeurs tirées par le serveur ({fA} / {srv_v})")
+        Bp.wait_for_timeout(300); Bp.screenshot(path=SHOT + "/07-absent.png"); A.screenshot(path=SHOT + "/07-alice-voit-robot.png")
         Bp.click("#sBackNet")
         ok(attend(Bp, "document.getElementById('sBackNet').hidden", 5000), "Bruno reprend la main")
         # Chloé ferme l'appli et revient : elle retrouve sa partie
@@ -167,7 +191,13 @@ try:
         c = A.locator("#sGrid .sc.hot");
         if not c.count(): c = A.locator("#sGrid .sc:not(.done)")
         c.first.click()
-        ok(attend(A, "document.querySelectorAll('#sFlat .fd').length===5", 12000), "le robot lance : ses dés à plat sur le tapis")
+        roule = False
+        for i in range(120):
+            if bouge(A): roule = True; break
+            A.wait_for_timeout(100)
+        ok(roule, "partie contre le robot : ses dés roulent en 3D")
+        ok(attend(A, "__yamsNet&&__yamsNet.cur===__yamsNet.me&&__yamsNet.ev&&__yamsNet.ev.k==='pick'", 20000), "le robot inscrit sa case")
+
         A.wait_for_timeout(600); A.screenshot(path=SHOT + "/12-robot-joue.png")
         br.close()
 finally:

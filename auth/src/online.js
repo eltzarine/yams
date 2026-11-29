@@ -11,7 +11,7 @@ export const TURN_MS = 30000;   // durée d'un tour
 export const WAIT_MS = 30000;   // salle d'attente
 export const VS_MS = 8000;      // écran VS + « Ready ? Fight ! » avant le premier tour
 export const NEXT_MS = 1800;    // pause après une case inscrite (le coup s'affiche chez tout le monde)
-export const BOT_MS = 1500;     // entre deux lancers du robot
+export const BOT_MS = 3200;     // entre deux lancers du robot (le temps de voir ses dés rouler chez tout le monde)
 export const SEUL_MS = 120000;  // seul après 30 s : la salle reste ouverte 2 min (robot ou relance)
 export const MAX_P = 4, ROUNDS = 13;
 const STAGES = ["parvis", "eglise", "noel"];
@@ -24,7 +24,11 @@ export const roomId = () => { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = 
 const okVals = v => Array.isArray(v) && v.length === 5 && v.every(x => Number.isInteger(x) && x >= 1 && x <= 6);
 const okHeld = h => Array.isArray(h) && h.length <= 5 && h.every(x => Number.isInteger(x) && x >= 1 && x <= 6);
 const send = (ws, o) => { try { ws.send(JSON.stringify(o)); } catch (e) { } };
-const parse = m => { try { return typeof m === "string" && m.length < 2000 ? JSON.parse(m) : null; } catch (e) { return null; } };
+const parse = m => { try { return typeof m === "string" && m.length < 60000 ? JSON.parse(m) : null; } catch (e) { return null; } };
+/* trajet des dés 3D d'un lancer (pour le revoir chez les autres) : images [t, puis x,y,z,qx,qy,qz,qw × 5 dés], entiers */
+const okTr = tr => !!tr && typeof tr === "object" && Array.isArray(tr.f) && tr.f.length >= 2 && tr.f.length <= 240
+  && tr.f.every(fr => Array.isArray(fr) && fr.length === 36 && fr.every(x => Number.isInteger(x) && Math.abs(x) < 100000))
+  && ["w", "h", "k"].every(k => tr[k] == null || (typeof tr[k] === "number" && tr[k] >= 0 && tr[k] < 10000));
 const accept101 = client => new Response(null, { status: 101, webSocket: client, headers: { "sec-websocket-protocol": "yams" } });
 const dec = x => { try { return x ? decodeURIComponent(x) : null; } catch (e) { return null; } };
 const who = req => ({ uid: req.headers.get("x-uid") || null, ps: dec(req.headers.get("x-pseudo")), av: req.headers.get("x-av") || null });
@@ -180,7 +184,7 @@ export class Room extends DurableObject {
     const rank = s.p.map((x, i) => ({ i, t: total(x.sc) })).sort((a, b) => b.t - a.t);
     s.ev = { k: "end", rank: rank.map(r => r.i), abandon: !!abandon, last: s.ev && s.ev.k === "pick" ? s.ev : null };
   }
-  roll(v, h) { const s = this.s; s.v = v; s.h = h; s.th++; s.ev = { k: "roll", p: s.cur, th: s.th }; }
+  roll(v, h, tr) { const s = this.s; s.v = v; s.h = h; s.th++; s.ev = { k: "roll", p: s.cur, th: s.th }; if (tr) s.ev.tr = { f: tr.f, w: tr.w, h: tr.h, k: tr.k }; }
   pick(k) {
     const s = this.s, pl = s.p[s.cur], p = pts(k, s.v);
     pl.sc[k] = p; s.ev = { k: "pick", p: s.cur, c: k, pts: p, v: s.v.slice() };
@@ -225,7 +229,7 @@ export class Room extends DurableObject {
         const h = s.th === 0 ? [] : m.h;
         if (s.th > 0 && !within(h, s.v)) return this.nack(ws);   // un dé gardé ne change pas
         if (!within(h, m.v)) return this.nack(ws);
-        this.roll(m.v, h); return this.commit();
+        this.roll(m.v, h, okTr(m.tr) ? m.tr : null); return this.commit();
       }
       case "hold": {
         if (!mine || !s.th || !okHeld(m.h) || !within(m.h, s.v)) return;
