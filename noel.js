@@ -20,7 +20,9 @@ const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const fmt=n=>Math.max(0,Math.round(n)).toLocaleString("fr-FR");
 
 /* ---------- date de Paris (yams_noel_test = "2026-12-05" pour essayer avant l'heure, sans rien écrire) ---------- */
-const TEST=()=>{try{const t=localStorage.getItem("yams_noel_test");return/^\d{4}-\d{2}-\d{2}$/.test(t||"")?t:null}catch(e){return null}};
+/* aperçu avant l'ouverture (5 taps sur le post-it de l'accueil) : ignoré dès que décembre est vraiment là */
+const REAL=()=>{try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}catch(e){return""}};
+const TEST=()=>{try{const t=localStorage.getItem("yams_noel_test");return/^\d{4}-\d{2}-\d{2}$/.test(t||"")&&REAL()<"2026-12-01"?t:null}catch(e){return null}};
 function paris(){const t=TEST();if(t){const[y,m,d]=t.split("-").map(Number);return{y,m,d}}
   try{const s=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const[y,m,d]=s.split("-").map(Number);return{y,m,d}}
   catch(e){const n=new Date();return{y:n.getFullYear(),m:n.getMonth()+1,d:n.getDate()}}}
@@ -120,6 +122,7 @@ async function flush(){if(!active()||TEST()||typeof DB==="undefined"||!DB||navig
   load(true)}
 function done(id){wr(K_Q,queue().filter(x=>x.id!==id))}
 function hit(id,type,h){if(!active()||!h.degats)return null;
+  if(TEST())return h; /* aperçu : on montre le coup, rien n'est enregistré */
   if(!addMine(id,h.degats))return null;
   const q=queue();q.push({id,type,jour:day(),degats:Math.min(type==="combat"?8000:100000,h.degats)});wr(K_Q,q.slice(-50));
   paint();flush();ga("noel_coup",{type,degats:h.degats,jour:day()});return h}
@@ -146,7 +149,8 @@ function boxHTML(){if(!visible())return"";load();
     :!active()?`<p class="nmsg">Il a tenu jusqu'au bout… il reste ${fmt(left)} PV. Les cadeaux sont dans sa hotte. Rendez-vous l'an prochain !</p>`
     :`<p class="nmsg">Un imposteur a volé le costume. Faites-lui perdre tous ses PV avant le <b>24 au soir</b> pour sauver Noël !</p>`;
   const hl=hoursLeft(),j=Math.floor(hl/24);
-  return`<div class="noelbox${dead?" dead":""}" id="noelBox">
+  const pre=TEST()?`<p class="npre">Aperçu avant l'ouverture : tes coups compteront pour de vrai à partir du 1er décembre.</p>`:"";
+  return`<div class="noelbox${dead?" dead":""}" id="noelBox">${pre}
     <img class="nsprite" src="${SPRITE}" alt="" aria-hidden="true">
     <small>Saison de Noël · boss du club</small><h2>Le Faux Père Noël</h2>${st}
     <div class="nhp" id="noelHp" role="img" aria-label="Points de vie : ${fmt(left)} sur ${fmt(PV)}"><i style="width:${pct.toFixed(2)}%"></i><b>${fmt(left)} <small>/ ${fmt(PV)} PV</small></b></div>
