@@ -740,6 +740,25 @@ thead th .gtag{display:block;font-size:11px;line-height:1.1;margin:1px 0 0}
 .acc.welcome{text-align:center;align-items:stretch;padding-top:8px}
 .acc.welcome .wdice{font-size:56px;line-height:1;margin:0 0 6px}
 /* ---------- saison de Noël : le Faux Père Noël ---------- */
+/* entrée : fond rouge façon laine tricotée sous le tapis */
+html.noel .splash{background:
+  radial-gradient(ellipse 75% 55% at 50% 38%,rgba(255,240,230,.10),transparent 70%),
+  radial-gradient(ellipse 120% 90% at 50% 45%,transparent 55%,rgba(40,0,0,.6) 100%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='16'%3E%3Cg fill='none' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M3.5 2 L7 13' stroke='%23ffffff' stroke-opacity='.10'/%3E%3Cpath d='M10.5 2 L7 13' stroke='%23000000' stroke-opacity='.16'/%3E%3C/g%3E%3C/svg%3E"),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .45 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+  #a3161f}
+/* le tapis lui-même reste vert (le cuir de la piste n'a pas de fond : on y remet le feutre) */
+html.noel .splash .piste{background:radial-gradient(ellipse 75% 55% at 50% 40%,rgba(255,255,240,.10),transparent 70%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+  linear-gradient(var(--tapis),var(--tapis));background-clip:border-box;background-origin:border-box;background-repeat:no-repeat;
+  background-position:center;background-size:calc(100% - 2 * 130px * var(--s) * .62) calc(100% - 2 * 130px * var(--s) * .62)}
+/* boutons d'action : rouge Noël */
+html.noel .primary{background-color:#c62828;color:#fff}
+html.noel .primary:disabled{background-color:#b85a5a}
+/* bandeau de saison : « Christmas » avec la tête du Faux Père Noël, même fond que sa vignette */
+html.noel .sbar{background:linear-gradient(90deg,rgba(12,16,40,.92),rgba(12,16,40,.62)),url(story/noel_stage.png) 20% 70%/cover;color:#fff}
+html.noel .sbar .j{background:#c62828;color:#fff}
+.sbar .mkimg{width:34px;height:34px;image-rendering:pixelated;margin:-6px 0 -6px -4px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
 .splash .postnoel{position:absolute;right:-26px;top:-30px;width:46px;height:46px;image-rendering:pixelated;transform:rotate(10deg);filter:drop-shadow(0 2px 0 rgba(0,0,0,.35));pointer-events:none}
 .noelbox{position:relative;margin:0 0 16px;padding:14px 14px 12px 112px;border-radius:16px;min-height:170px;overflow:hidden;color:#fff;
   background:linear-gradient(90deg,rgba(12,16,40,.94),rgba(12,16,40,.7)),url(story/noel_stage.png) 20% 70%/cover;image-rendering:pixelated;box-shadow:0 6px 18px rgba(0,0,0,.25)}
@@ -1474,7 +1493,7 @@ const THEMES=[
   {n:"Rentrée",e:"🎒",tip:"Le leader porte le cartable tout le mois."},
   {n:"Halloween",e:"🎃",tip:"Le leader porte la citrouille tout le mois."},
   {n:"Movember",st:true,tip:"Le leader du classement porte la moustache tout le mois."},
-  {n:"Noël",e:"🎅",tip:"Le leader porte le bonnet. Et tout le club affronte le Faux Père Noël : faites-lui perdre ses PV avant le 24 au soir pour sauver Noël !"}
+  {n:"Christmas",e:"🎅",img:"story/noel_head_sprite.png",tip:"Le leader porte le bonnet. Et tout le club affronte le Faux Père Noël : faites-lui perdre ses PV avant le 24 au soir pour sauver Noël !"}
 ];
 function markHTML(th,color,w,h,lbl){return th.st?STACHE(color,w,h,lbl):`<span style="font-size:${Math.round(h*1.7)}px;line-height:1" ${lbl?`role="img" aria-label="${lbl}"`:`aria-hidden="true"`}>${th.e}</span>`}
 function seasonOf(d){d=d||new Date();const y=d.getFullYear(),m=d.getMonth(),start=new Date(y,m,1),end=new Date(y,m+1,1);
@@ -1508,7 +1527,7 @@ function leaderKey(){const r=seasonRank(HIST);return r[0]?pkey(r[0].n):null}
 function seasonBarHTML(){
   const s=SEASON,th=s.th,l=leftParts(s),lead=seasonRank(HIST)[0];
   if(l.d===0)return`<button class="sbar last" id="seasonBar" data-season><span class="dot" aria-hidden="true"></span><span class="nm"><b>Dernier jour !</b> <small>${lead?`· à battre : ${lead.t}`:`· ${esc(th.n)}`}</small></span><span class="j" aria-label="Fin dans ${l.h} heures ${l.m} minutes">${p2(l.h)}:${p2(l.m)}</span></button>`;
-  return`<button class="sbar" id="seasonBar" data-season><span class="mk">${markHTML(th,"#E9B949",34,12)}</span><span class="nm"><b>${esc(th.n)}</b> <small>${lead?`· ${nm(lead.n)} ${lead.t}`:"· à toi d’ouvrir le bal"}</small></span><span class="j" aria-label="Fin dans ${l.d} jour${l.d>1?"s":""}">J-${l.d}</span></button>`;
+  return`<button class="sbar" id="seasonBar" data-season><span class="mk">${th.img?`<img class="mkimg" src="${th.img}" alt="" aria-hidden="true">`:markHTML(th,"#E9B949",34,12)}</span><span class="nm"><b>${esc(th.n)}</b> <small>${lead?`· ${nm(lead.n)} ${lead.t}`:"· à toi d’ouvrir le bal"}</small></span><span class="j" aria-label="Fin dans ${l.d} jour${l.d>1?"s":""}">J-${l.d}</span></button>`;
 }
 function refreshBar(){const b=document.getElementById("seasonBar");if(b)b.outerHTML=seasonBarHTML()}
 /* nouvelles données de saison : bandeau et moustache du leader à jour */
