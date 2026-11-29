@@ -143,8 +143,9 @@ service cloud.firestore {
       }
       allow read: if monCompte();
       allow create, update: if monCompte()
-        && request.resource.data.keys().hasOnly(['nico', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['nico', 'bruno', 'updatedAt'])
         && bossValide(request.resource.data.nico)
+        && (!('bruno' in request.resource.data) || bossValide(request.resource.data.bruno))
         && request.resource.data.updatedAt == request.time;
       allow delete: if monCompte();
     }
@@ -153,6 +154,32 @@ service cloud.firestore {
     // « at » = moment du record (départage les égalités : le premier arrivé passe devant) ;
     // il ne bouge que si le record change.
     match /classement_nico/{uid} {
+      function ligneValide(d) {
+        return d.keys().hasOnly(['pseudo', 'record', 'battu', 'at', 'updatedAt'])
+          && d.pseudo is string && d.pseudo == request.auth.token.pseudo
+          && d.record is int && d.record >= 0 && d.record <= 1200
+          && d.battu is bool
+          && d.at is timestamp
+          && d.updatedAt == request.time;
+      }
+      function monCompte() {
+        return request.auth != null && request.auth.uid == uid && request.auth.token.pseudo is string;
+      }
+      allow read: if true;
+      allow create: if monCompte() && ligneValide(request.resource.data)
+        && request.resource.data.at == request.time;
+      allow update: if monCompte() && ligneValide(request.resource.data)
+        && request.resource.data.record >= resource.data.record
+        && (request.resource.data.record == resource.data.record
+              ? request.resource.data.at == resource.data.at
+              : request.resource.data.at == request.time);
+      allow delete: if monCompte();
+    }
+    // Classement public contre le Père Bruno (chapitre 2), mêmes règles que Nico : une ligne par compte (meilleur score, défaites comprises).
+    // Lisible par tous ; chacun n'écrit que la sienne, sous son pseudo validé par le mini-serveur.
+    // « at » = moment du record (départage les égalités : le premier arrivé passe devant) ;
+    // il ne bouge que si le record change.
+    match /classement_bruno/{uid} {
       function ligneValide(d) {
         return d.keys().hasOnly(['pseudo', 'record', 'battu', 'at', 'updatedAt'])
           && d.pseudo is string && d.pseudo == request.auth.token.pseudo

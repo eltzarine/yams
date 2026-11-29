@@ -61,8 +61,14 @@ with sync_playwright() as p:
     for i,(u,ps,r,b) in enumerate([("u1","Julie",241,True),("u2","Marco",198,True),("u3","Bob",198,False),("u4","Zoé",160,False)]):
         rq("PATCH","classement_nico/"+u,{"fields":{"pseudo":sval(ps),"record":{"integerValue":str(r)},"battu":{"booleanValue":b},"at":T(1.7e12+i*1000),"updatedAt":T(1.7e12)}})
     nico={"mapValue":{"fields":{"battu":{"booleanValue":False},"record":{"integerValue":"150"},"parties":{"integerValue":"2"},"victoires":{"integerValue":"0"},"dernieres":{"arrayValue":{}}}}}
-    rq("PATCH","histoire/uT",{"fields":{"nico":nico}})
-    pg=mk("Tom");pg.goto(APP);pg.evaluate(SEEN);pg.reload();pg.wait_for_timeout(1500)
+    for i,(u,ps,r,b) in enumerate([("u1","Julie",300,True),("u2","Marco",210,False)]):
+        rq("PATCH","classement_bruno/"+u,{"fields":{"pseudo":sval(ps),"record":{"integerValue":str(r)},"battu":{"booleanValue":b},"at":T(1.7e12+i*1000),"updatedAt":T(1.7e12)}})
+    bruno={"mapValue":{"fields":{"battu":{"booleanValue":False},"record":{"integerValue":"120"},"parties":{"integerValue":"1"},"victoires":{"integerValue":"0"},"dernieres":{"arrayValue":{}}}}}
+    rq("PATCH","histoire/uT",{"fields":{"nico":nico,"bruno":bruno}})
+    pg=mk("Tom");pg.goto(APP);pg.evaluate(SEEN)
+    # chapitre 2 ouvert, et un combat contre Bruno (180 à 200) qui attend dans la file du téléphone
+    pg.evaluate("""localStorage.setItem('yams_chapitre2','1');localStorage.setItem('yams_histoire_q_uT',JSON.stringify([{id:'hb1',d:'2026-11-29T21:00:00Z',s:180,n:200,b:'bruno'}]))""")
+    pg.reload();pg.wait_for_timeout(1500)
     pg.evaluate("__login('uT','Tom')");pg.wait_for_timeout(1500)
     pg.click("#btnPlay");pg.wait_for_timeout(3500)
     d,st=rq("GET","classement_nico/uT");f=fields(d) if st==200 else {}
@@ -77,6 +83,19 @@ with sync_playwright() as p:
     pg.click("#storyRank");pg.wait_for_timeout(1200)
     ok(pg.locator("#sheet #nicoRank").count()==1 and pg.locator("#sheet .rank li").count()==5,"classement complet ouvert (5 joueurs)")
     pg.screenshot(path="/tmp/classement_complet.png")
+    # ---- chapitre 2 : fiche, classement et bloc du Père Bruno ----
+    d,st=rq("GET","histoire/uT");f=fields(d) if st==200 else {}
+    ok(f.get("bruno",{}).get("record")==180 and f.get("bruno",{}).get("parties")==2 and f.get("nico",{}).get("record")==150 and f.get("nico",{}).get("parties")==2,"combat contre Bruno rangé dans sa fiche, Nico intact "+str(f))
+    d,st=rq("GET","classement_bruno/uT");f=fields(d) if st==200 else {}
+    ok(st==200 and f.get("pseudo")=="Tom" and f.get("record")==180,"record de Tom publié au classement Bruno "+str(f))
+    pg.evaluate("closeSheet()");pg.wait_for_timeout(600)
+    pg.wait_for_selector("#storyRank2",timeout=8000)
+    rows2=pg.eval_on_selector_all("#storyRank2 li","e=>e.map(x=>x.innerText.replace(/\\s+/g,' ').trim())")
+    ok(len(rows2)==3 and "Julie" in rows2[0] and "Marco" in rows2[1] and "Tom" in rows2[2],"bloc Bruno : top 3 "+str(rows2))
+    ok("Record 180" in pg.inner_text("#storyBox .storybox.ch2"),"bloc Bruno : record affiché")
+    pg.locator("#storyRank2").scroll_into_view_if_needed();pg.screenshot(path="/tmp/classement_bruno.png")
+    pg.click("#storyRank2");pg.wait_for_timeout(1200)
+    ok(pg.locator("#sheet #brunoRank").count()==1 and pg.locator("#sheet .rank li").count()==3,"classement complet Bruno ouvert (3 joueurs)")
     ok(not pg.errs,"aucune erreur JS")
     br.close()
 srv.shutdown()

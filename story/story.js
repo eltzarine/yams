@@ -29,84 +29,90 @@ const GEAR=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 const XICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
 /* ---------- progression liée au compte : histoire/{uid} dans Firestore ----------
-   Fiche du compte : { nico:{battu,record,parties,victoires,dernieres:[{id,d,s,n}] (20 max)}, updatedAt }.
+   Fiche du compte : { nico:{battu,record,parties,victoires,dernieres:[{id,d,s,n}] (20 max)}, bruno:{même forme}, updatedAt }.
    Le record compte aussi les défaites. La progression déjà sur le téléphone (yams_histoire, d'avant les comptes)
-   est donnée une seule fois, au premier compte qui se connecte ici (prog().owner = son uid), en gardant le meilleur.
-   Hors connexion : les combats finis attendent dans yams_histoire_q_<uid> et partent à la prochaine synchro. */
-const CKEY=u=>"yams_histoire_c_"+u,QKEY=u=>"yams_histoire_q_"+u;
+   est donnée une seule fois, au premier compte qui se connecte ici (prog().owner = son uid), en gardant le meilleur (Nico seulement).
+   Hors connexion : les combats finis attendent dans yams_histoire_q_<uid> (b:"bruno" pour le chapitre 2) et partent à la prochaine synchro. */
+const CKEY=(u,bs)=>"yams_histoire_c_"+(bs==="bruno"?"bruno_":"")+u,QKEY=u=>"yams_histoire_q_"+u;
+const bossOf=g=>g&&g.b==="bruno"?"bruno":"nico";
 const rd=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||"null");return v==null?d:v}catch(e){return d}};
 const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const uid=()=>{try{return typeof meName==="function"&&meName()&&Acc.user?Acc.user.uid:null}catch(e){return null}};
 const blank=()=>({battu:false,record:0,parties:0,victoires:0,dernieres:[]});
 const clean=n=>{const b=blank();n=n&&typeof n==="object"?n:{};
   return{battu:!!n.battu,record:Math.max(0,Math.min(1200,n.record|0)),parties:Math.max(0,n.parties|0),victoires:Math.max(0,n.victoires|0),dernieres:Array.isArray(n.dernieres)?n.dernieres.slice(0,20):b.dernieres}};
-/* ajoute des combats finis (les plus récents en tête), sans doublon */
-const addGames=(n,games)=>{games.forEach(g=>{if(n.dernieres.some(x=>x.id===g.id))return;n.parties++;if(g.s>g.n){n.victoires++;n.battu=true}
-  n.record=Math.max(n.record,g.s);n.dernieres.unshift(g)});n.dernieres=n.dernieres.slice(0,20);n.victoires=Math.min(n.victoires,n.parties);return n};
-/* ce que l'accueil affiche : la fiche du compte connecté, sinon la progression du téléphone si personne ne l'a encore prise */
-const view=()=>{const u=uid();if(u){const n=addGames(clean(rd(CKEY(u),null)),rd(QKEY(u),[]).slice().reverse());
+/* ajoute les combats finis de ce boss (les plus récents en tête), sans doublon */
+const addGames=(n,games,bs)=>{games.forEach(g=>{if(bossOf(g)!==(bs||"nico")||n.dernieres.some(x=>x.id===g.id))return;n.parties++;if(g.s>g.n){n.victoires++;n.battu=true}
+  n.record=Math.max(n.record,g.s);n.dernieres.unshift({id:g.id,d:g.d,s:g.s,n:g.n})});n.dernieres=n.dernieres.slice(0,20);n.victoires=Math.min(n.victoires,n.parties);return n};
+/* ce que l'accueil affiche : la fiche du compte connecté, sinon (Nico) la progression du téléphone si personne ne l'a encore prise */
+const view=(bs="nico")=>{const u=uid();if(u){const n=addGames(clean(rd(CKEY(u,bs),null)),rd(QKEY(u),[]).slice().reverse(),bs);if(bs!=="nico")return n;
     const p=prog();if(!p.owner&&(p.nico==="win"||p.best)){n.battu=n.battu||p.nico==="win";n.record=Math.max(n.record,p.best|0)}return n}
+  if(bs!=="nico")return blank();
   const p=prog();return p.owner?blank():{...blank(),battu:p.nico==="win",record:p.best|0}};
 let syncing=null,synced=null;
 async function sync(){const u=uid();if(!u||typeof DB==="undefined"||!DB)return;if(syncing)return syncing;
   syncing=(async()=>{const ref=DB.collection("histoire").doc(u),q=rd(QKEY(u),[]),p=prog(),claim=!p.owner&&(p.nico==="win"||p.best);
-    const snap=await ref.get({source:"server"});
-    const n=clean(snap.exists?(snap.data()||{}).nico:null),before=JSON.stringify(n);
+    const snap=await ref.get({source:"server"}),d=snap.exists?snap.data()||{}:{};
+    /* bruno : si la fiche du serveur n'en a pas encore (ou l'a perdue), on repart de ce que le téléphone connaît */
+    const n=clean(d.nico),m=clean(d.bruno||rd(CKEY(u,"bruno"),null)),before=JSON.stringify([d.nico?clean(d.nico):null,d.bruno?clean(d.bruno):null]);
     if(claim){n.battu=n.battu||p.nico==="win";n.record=Math.max(n.record,p.best|0)}
-    addGames(n,q.slice().reverse());
-    if(JSON.stringify(n)!==before||!snap.exists)await ref.set({nico:n,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-    wr(CKEY(u),n);
+    addGames(n,q.slice().reverse(),"nico");addGames(m,q.slice().reverse(),"bruno");
+    const out={nico:n,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};if(m.parties||d.bruno)out.bruno=m;
+    if(JSON.stringify([n,out.bruno||null])!==before||!snap.exists)await ref.set(out);
+    wr(CKEY(u),n);wr(CKEY(u,"bruno"),m);
     const left=rd(QKEY(u),[]).filter(g=>!q.some(x=>x.id===g.id));wr(QKEY(u),left);
     if(claim){const p2=prog();p2.owner=u;saveProg(p2);ga("histoire_progression_rattachee")}
-    synced=u;paintBox();pushRank(u,n);return true})().catch(()=>false).then(ok=>{syncing=null;
+    synced=u;paintBox();pushRank(u,n,"nico");pushRank(u,m,"bruno");return true})().catch(()=>false).then(ok=>{syncing=null;
     if(ok&&uid()===u&&rd(QKEY(u),[]).length)sync()}); /* un combat fini pendant l'envoi part juste après */
   return syncing}
 /* combat fini : rangé dans la file du compte, puis envoyé */
-function record(a,b){const u=uid();if(!u)return;
-  const q=rd(QKEY(u),[]);q.push({id:"h"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:new Date().toISOString(),s:a|0,n:b|0});wr(QKEY(u),q.slice(-50));sync()}
-/* ---------- classement public contre Nico : classement_nico/{uid} = {pseudo,record,battu,at,updatedAt} ----------
-   Écrit après chaque synchro de la fiche (record, défaites comprises). « at » = moment du record : à égalité,
-   le premier arrivé passe devant. Lu par tous (100 meilleurs), rechargé au plus une fois par minute. */
-const RKEY=u=>"yams_histoire_r_"+u;
-let RANK=null,rankAt=0,rankBusy=false;
-async function pushRank(u,n){try{if(!n.record||typeof meName!=="function")return;const ps=meName();if(!ps)return;
-  const last=rd(RKEY(u),null);if(last&&last.pseudo===ps&&last.record>=n.record&&(last.battu||!n.battu))return;
-  const ref=DB.collection("classement_nico").doc(u),now=firebase.firestore.FieldValue.serverTimestamp();
+function record(a,b,bs){const u=uid();if(!u)return;
+  const q=rd(QKEY(u),[]),g={id:"h"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:new Date().toISOString(),s:a|0,n:b|0};if(bs==="bruno")g.b="bruno";
+  q.push(g);wr(QKEY(u),q.slice(-50));sync()}
+/* ---------- classements publics : classement_nico/{uid} et classement_bruno/{uid} = {pseudo,record,battu,at,updatedAt} ----------
+   Écrits après chaque synchro de la fiche (record, défaites comprises). « at » = moment du record : à égalité,
+   le premier arrivé passe devant. Lus par tous (100 meilleurs), rechargés au plus une fois par minute. */
+const RKEY=(u,bs)=>"yams_histoire_r_"+(bs==="bruno"?"bruno_":"")+u;
+const RNOM={nico:{le:"Nico",court:"Nico"},bruno:{le:"le Père Bruno",court:"Bruno"}};
+const RANK={nico:null,bruno:null},rankAt={nico:0,bruno:0},rankBusy={nico:false,bruno:false};
+async function pushRank(u,n,bs){try{if(!n.record||typeof meName!=="function")return;const ps=meName();if(!ps)return;
+  const last=rd(RKEY(u,bs),null);if(last&&last.pseudo===ps&&last.record>=n.record&&(last.battu||!n.battu))return;
+  const ref=DB.collection("classement_"+bs).doc(u),now=firebase.firestore.FieldValue.serverTimestamp();
   const s=await ref.get({source:"server"}),cur=s.exists?s.data()||{}:null,old=cur?cur.record|0:-1,rec=Math.max(n.record,old);
   await ref.set({pseudo:ps,record:rec,battu:!!n.battu||!!(cur&&cur.battu),at:cur&&rec===old&&cur.at?cur.at:now,updatedAt:now});
-  wr(RKEY(u),{pseudo:ps,record:rec,battu:!!n.battu||!!(cur&&cur.battu)});loadRank(true)}catch(e){}}
-function loadRank(force){if(typeof DB==="undefined"||!DB||rankBusy)return;if(!force&&Date.now()-rankAt<60000)return;
-  rankBusy=true;rankAt=Date.now();
-  DB.collection("classement_nico").orderBy("record","desc").limit(100).get().then(q=>{
-    RANK=q.docs.map(d=>{const x=d.data()||{};return{u:d.id,p:String(x.pseudo||"").slice(0,30),r:Math.max(0,Math.min(1200,x.record|0)),b:!!x.battu,t:x.at&&x.at.toMillis?x.at.toMillis():Date.now()}})
+  wr(RKEY(u,bs),{pseudo:ps,record:rec,battu:!!n.battu||!!(cur&&cur.battu)});loadRank(true,bs)}catch(e){}}
+function loadRank(force,bs="nico"){if(typeof DB==="undefined"||!DB||rankBusy[bs])return;if(!force&&Date.now()-rankAt[bs]<60000)return;
+  rankBusy[bs]=true;rankAt[bs]=Date.now();
+  DB.collection("classement_"+bs).orderBy("record","desc").limit(100).get().then(q=>{
+    RANK[bs]=q.docs.map(d=>{const x=d.data()||{};return{u:d.id,p:String(x.pseudo||"").slice(0,30),r:Math.max(0,Math.min(1200,x.record|0)),b:!!x.battu,t:x.at&&x.at.toMillis?x.at.toMillis():Date.now()}})
       .filter(x=>x.p&&x.r>0).sort((a,b)=>b.r-a.r||a.t-b.t);
-    if(typeof window.avNeed==="function")window.avNeed(RANK.map(x=>x.p),()=>{paintBox();if(rankOpen())openRank()});
-    paintBox();if(rankOpen())openRank()}).catch(()=>{}).then(()=>{rankBusy=false})}
-const rankOpen=()=>{const s=document.getElementById("sheet");return!!(s&&!s.inert&&document.getElementById("nicoRank"))};
+    if(typeof window.avNeed==="function")window.avNeed(RANK[bs].map(x=>x.p),()=>{paintBox();if(rankOpen(bs))openRank(bs)});
+    paintBox();if(rankOpen(bs))openRank(bs)}).catch(()=>{}).then(()=>{rankBusy[bs]=false})}
+const rankOpen=bs=>{const s=document.getElementById("sheet");return!!(s&&!s.inert&&document.getElementById(bs+"Rank"))};
 const place=i=>(i+1)+(i?"e":"er");
-const rankRow=(x,i,u)=>`<li${x.u===u?' class="me"':""}><b>${i+1}</b>${typeof window.avHead==="function"?window.avHead(x.p):""}<span>${E(x.p)}${x.b?'<i class="sb-ok" title="A battu Nico">✓</i>':""}</span><em>${x.r}</em></li>`;
-/* top 3 dans le bloc de l'accueil, + ta place si tu es plus loin */
-const rankBox=()=>{loadRank();if(!RANK||!RANK.length)return"";const u=uid(),i=u?RANK.findIndex(x=>x.u===u):-1;
-  return`<div class="sb-rank" id="storyRank" role="button" tabindex="0" aria-label="Voir tout le classement contre Nico"><span class="sb-rt">Classement</span>
-  <ol>${RANK.slice(0,3).map((x,k)=>rankRow(x,k,u)).join("")}${i>3?'<li class="gap">…</li>':""}${i>2?rankRow(RANK[i],i,u):""}</ol>
+const rankRow=(x,i,u,bs)=>`<li${x.u===u?' class="me"':""}><b>${i+1}</b>${typeof window.avHead==="function"?window.avHead(x.p):""}<span>${E(x.p)}${x.b?`<i class="sb-ok" title="A battu ${RNOM[bs].court}">✓</i>`:""}</span><em>${x.r}</em></li>`;
+/* top 3 dans le bloc du chapitre, + ta place si tu es plus loin */
+const rankBox=(bs="nico")=>{loadRank(false,bs);const R=RANK[bs];if(!R||!R.length)return"";const u=uid(),i=u?R.findIndex(x=>x.u===u):-1;
+  return`<div class="sb-rank" id="${bs==="nico"?"storyRank":"storyRank2"}" role="button" tabindex="0" aria-label="Voir tout le classement contre ${RNOM[bs].le}"><span class="sb-rt">Classement</span>
+  <ol>${R.slice(0,3).map((x,k)=>rankRow(x,k,u,bs)).join("")}${i>3?'<li class="gap">…</li>':""}${i>2?rankRow(R[i],i,u,bs):""}</ol>
   <span class="sb-more">Voir tout →</span></div>`};
-function openRank(){if(typeof openSheet!=="function")return;const u=uid(),i=u&&RANK?RANK.findIndex(x=>x.u===u):-1;
-  const body=!RANK?`<p class="hint">Chargement…</p>`:!RANK.length?`<p class="hint">Personne n'a encore affronté Nico. À toi l'honneur !</p>`
-    :`<ol class="rank">${RANK.map((x,k)=>rankRow(x,k,u)).join("")}</ol>${i<0&&u&&view().record?`<p class="hint">Tu n'es pas encore dans les ${RANK.length} premiers.</p>`:""}`;
-  openSheet(`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Classement contre Nico</h3><div class="sub" id="nicoRank">Meilleur score de chaque joueur, défaites comprises. ✓ = a battu Nico. À égalité, le premier arrivé passe devant.</div>${body}`);
-  ga("histoire_classement_ouvert")}
+function openRank(bs="nico"){if(typeof openSheet!=="function")return;const R=RANK[bs],u=uid(),i=u&&R?R.findIndex(x=>x.u===u):-1;
+  const body=!R?`<p class="hint">Chargement…</p>`:!R.length?`<p class="hint">Personne n'a encore affronté ${RNOM[bs].le}. À toi l'honneur !</p>`
+    :`<ol class="rank">${R.map((x,k)=>rankRow(x,k,u,bs)).join("")}</ol>${i<0&&u&&view(bs).record?`<p class="hint">Tu n'es pas encore dans les ${R.length} premiers.</p>`:""}`;
+  openSheet(`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Classement contre ${RNOM[bs].le}</h3><div class="sub" id="${bs}Rank">Meilleur score de chaque joueur, défaites comprises. ✓ = a battu ${RNOM[bs].court}. À égalité, le premier arrivé passe devant.</div>${body}`);
+  ga("histoire_classement_ouvert",{boss:bs})}
 /* fin de combat : ta place et le prochain joueur à dépasser (d'après ton record, la nouvelle partie comprise) */
-const rankLine=()=>{const u=uid();if(!u||!RANK)return"";const best=view().record;if(!best)return"";
-  const others=RANK.filter(x=>x.u!==u),mine=RANK.find(x=>x.u===u),t=mine&&mine.r===best?mine.t:Date.now();
+const rankLine=(bs="nico")=>{const u=uid(),R=RANK[bs];if(!u||!R)return"";const best=view(bs).record;if(!best)return"";
+  const others=R.filter(x=>x.u!==u),mine=R.find(x=>x.u===u),t=mine&&mine.r===best?mine.t:Date.now();
   const ahead=others.filter(x=>x.r>best||(x.r===best&&x.t<t)),k=ahead.length;
-  if(!k)return`<p class="srank1">Classement : <b>1er</b>. Personne ne fait mieux contre Nico… pour l'instant.</p>`;
+  if(!k)return`<p class="srank1">Classement : <b>1er</b>. Personne ne fait mieux contre ${RNOM[bs].le}… pour l'instant.</p>`;
   const nx=ahead[k-1],gap=nx.r-best+1;
   return`<p class="srank1">Classement : <b>${place(k)}</b>. Encore <b>${gap} point${gap>1?"s":""}</b> pour passer devant <b>${E(nx.p)}</b>.</p>`};
 function paintBox(){const el=document.getElementById("storyBox");if(!el||!window.storyHTML)return;el.outerHTML=storyHTML();if(window.bindStory)bindStory()}
 window.addEventListener("online",()=>{if(uid())sync()});
 
 /* ---------- bloc sur l'accueil ---------- */
-window.storyHTML=()=>{const v=view(),won=v.battu,b=BOSSES[0],c2=BOSSES[1];
+window.storyHTML=()=>{const v=view(),won=v.battu,b=BOSSES[0],c2=BOSSES[1],w2=view("bruno");
   return`<div class="storywrap" id="storyBox"><div class="storybox" id="storyCh1"><img class="sb-sprite" src="${b.sprite}" alt="" aria-hidden="true">
   <small>Mode histoire · Chapitre 1</small><h2>${b.nom}</h2>
   <p>${won?`Nico est battu. Il t'envoie te confesser chez le <b>Père Bruno</b>, chapitre 2.`:`Le patron du <b>Parvis</b> t'apprend à jouer. Bats-le pour gagner ta place au club et débloquer le chapitre 2.`}</p>
@@ -114,7 +120,7 @@ window.storyHTML=()=>{const v=view(),won=v.battu,b=BOSSES[0],c2=BOSSES[1];
   ${ch2On()?`<div class="storybox ch2"><img class="sb-sprite" src="${c2.sprite}" alt="" aria-hidden="true">
   <small>Mode histoire · Chapitre 2</small><h2>${c2.nom}</h2>
   <p>À l'église, le Père Bruno a trouvé par le Saint-Esprit <b>le Yam's des dieux</b> : on y joue avec des pouvoirs.</p>
-  <button id="storyGo2" type="button">Jouer le chapitre 2</button></div>`:""}</div>`};
+  <button id="storyGo2" type="button">${w2.battu?"Revanche":"Jouer le chapitre 2"}</button>${w2.battu?`<span class="sb-done">✓ Battu${w2.record?" · record "+w2.record:""}</span>`:w2.record?`<span class="sb-done">Record ${w2.record}</span>`:""}${rankBox("bruno")}</div>`:""}</div>`};
 /* l'histoire se joue avec un compte : sans connexion, même parcours que « Me connecter », puis le combat s'ouvre */
 const needLogin=()=>{try{return ACC_ON&&typeof meName==="function"&&!meName()}catch(e){return false}};
 const go=ch=>{
@@ -123,8 +129,9 @@ const go=ch=>{
 window.storyGo=ch=>go(ch);
 window.bindStory=()=>{const b=document.getElementById("storyGo");if(b)b.onclick=e=>{e.stopPropagation();go(1)};
   const b2=document.getElementById("storyGo2");if(b2)b2.onclick=()=>go(2);
-  const rk=document.getElementById("storyRank");if(rk){rk.onclick=e=>{e.stopPropagation();openRank();loadRank(true)};
-    rk.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();rk.click()}}}
+  [["storyRank","nico"],["storyRank2","bruno"]].forEach(([id,bs])=>{const rk=document.getElementById(id);if(!rk)return;
+    rk.onclick=e=>{e.stopPropagation();openRank(bs);loadRank(true,bs)};
+    rk.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();rk.click()}}});
 };
 /* connexion / déconnexion pendant le combat : pastille à jour, et retour à l'accueil si on n'est plus connecté */
 window.storyAcct=()=>{const u=uid();if(u&&synced!==u)sync();else if(!u&&synced){synced=null;paintBox()}
@@ -569,7 +576,7 @@ async function botTurn(){if(G.phase==="off")return;G.phase="bot";G.throws=0;G.lo
 function end(){G.phase="end";fxOff();paintHud();hud();hint("");say("");paintPow();const a=total(G.me),b=total(G.bot),won=a>b,p=prog();
   if(CH===2)return end2(a,b,won);
   if(CH===3)return end3(a,b,won);
-  if(uid())record(a,b);else if(won){p.nico="win";p.best=Math.max(p.best||0,a);saveProg(p)}
+  if(uid())record(a,b,"nico");else if(won){p.nico="win";p.best=Math.max(p.best||0,a);saveProg(p)}
   ga("histoire_fin",{boss:"nico",gagne:won?"oui":"non",resultat:issue(a,b),score:a,boss_score:b,ecart:a-b,...stats()});
   ko(won?"Nico est battu":"Fin du combat",won?"K.O. !":a===b?"Égalité":"Perdu");if(won)sfx.ko();else sfx.heavy();
   mus.stop(.8);setTimeout(()=>{if(G.phase==="end")mus.play(won?"victoire":"defaite")},700);
@@ -594,13 +601,14 @@ function end3(a,b,won){
     <button class="sbtn gold" id="sShare" type="button">Partager · dégâts x2 pendant 24 h</button>
     <button class="sbtn" id="sAgain" type="button">Retaper</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
     m=>{m.querySelector("#sShare").onclick=e=>{if(window.Noel)Noel.share(e.currentTarget)};m.querySelector("#sAgain").onclick=()=>{$("#sModal").hidden=true;open(3)};m.querySelector("#sBack").onclick=()=>close()})},1800)}
-async function share(btn,a,b,won){const app=location.origin+location.pathname.replace(/[^/]*$/,"");
-  /* victoire : page « J'ai battu Nico », défaite : page « Nico m'a mis une raclée » (chacune son aperçu dans les messageries et sa campagne de suivi) */
-  const url=won?app+"nico/":app+"nico-gagne/";
-  const res=issue(a,b),text=won?`J'ai battu Nico au Parvis : ${a} à ${b} au Yam's Club ! À ton tour 🎲`:`Nico m'a mis une raclée au Parvis : ${a} à ${b} au Yam's Club 💪 Viens me venger 🎲`;
-  const sent=(methode,etat)=>ga("histoire_partage",{gagne:won?"oui":"non",resultat:res,score:a,methode,etat});
+async function share(btn,a,b,won,bs){const app=location.origin+location.pathname.replace(/[^/]*$/,""),br=bs==="bruno";
+  /* victoire : page « J'ai battu … », défaite : page « … m'a mis une raclée » (chacune son aperçu dans les messageries et sa campagne de suivi) */
+  const url=app+(br?"bruno":"nico")+(won?"/":"-gagne/");
+  const res=issue(a,b),text=br?(won?`J'ai battu le Père Bruno au Yam's des dieux : ${a} à ${b} au Yam's Club ! Amen 🙏 À ton tour 🎲`:`Le Père Bruno m'a mis une raclée divine : ${a} à ${b} au Yam's Club 🙏 Viens me venger 🎲`)
+    :won?`J'ai battu Nico au Parvis : ${a} à ${b} au Yam's Club ! À ton tour 🎲`:`Nico m'a mis une raclée au Parvis : ${a} à ${b} au Yam's Club 💪 Viens me venger 🎲`;
+  const sent=(methode,etat)=>ga("histoire_partage",{boss:br?"bruno":"nico",gagne:won?"oui":"non",resultat:res,score:a,methode,etat});
   /* après la fenêtre de partage, iOS (appli installée) peut laisser la page trop courte : bande noire au milieu de l'écran */
-  try{if(navigator.share){await navigator.share({title:"Yam's Club",text,url});sent("partage","envoye");btn.textContent=won?"Merci ! Ton verre t'attend":"Envoyé. Assume, maintenant";return}}
+  try{if(navigator.share){await navigator.share({title:"Yam's Club",text,url});sent("partage","envoye");btn.textContent=br?(won?"Amen ! La bonne parole est partie":"Confession envoyée. Tu es pardonné"):won?"Merci ! Ton verre t'attend":"Envoyé. Assume, maintenant";return}}
   catch(e){if(e&&e.name==="AbortError"){sent("partage","annule");return}}
   finally{if(navigator.share&&window.__yamsApresPartage)window.__yamsApresPartage()}
   try{await navigator.clipboard.writeText(text+" "+url);sent("copie","envoye");btn.textContent="Copié ! Colle-le où tu veux"}catch(e){sent("copie","echec");btn.textContent="Partage indisponible"}}
@@ -738,15 +746,16 @@ function paintFz(){const z=root&&$("#sFz");if(!z)return;const fr=G.frozen||new S
   const zr=$("#sZone").getBoundingClientRect(),cr=p.canvas.getBoundingClientRect();
   z.innerHTML=ds.map(d=>{const g=geo(d),x=cr.left-zr.left+g.x,y=cr.top-zr.top+g.y;
     return`<span class="fzb" style="left:${x+g.size*.55}px;top:${y-g.size*.85}px">${PICON.gel}</span>`}).join("")}
-function end2(a,b,won){ga("histoire_fin",{boss:"bruno",gagne:won?"oui":"non",resultat:issue(a,b),score:a,boss_score:b,ecart:a-b,...stats()});
+function end2(a,b,won){if(uid())record(a,b,"bruno");loadRank(true,"bruno");ga("histoire_fin",{boss:"bruno",gagne:won?"oui":"non",resultat:issue(a,b),score:a,boss_score:b,ecart:a-b,...stats()});
   ko(won?"Bruno est battu":"Fin du combat",won?"K.O. !":a===b?"Égalité":"Perdu");if(won)sfx.ko();else sfx.heavy();
   mus.stop(.8);setTimeout(()=>{if(G.phase==="end")mus.play(won?"victoire":"defaite")},700);
   setTimeout(()=>{modal(`<h3 class="sark">${won?"Victoire !":a===b?"Égalité":"Perdu…"}</h3>
     <p>${won?"Tu as battu le Père Bruno au Yam's des dieux.":"Le Père Bruno garde le Yam's des dieux… pour l'instant."}</p>
-    <div class="sres"><div><small>${E(me())}</small>${a}</div><div><small>Bruno</small>${b}</div></div>
-    <div class="snico"><img src="${BOSSES[1].head}" alt=""><p>${won?"« Amen ! Le Seigneur t'a donné de bons dés. »":"« Reviens à la messe, mon enfant… et au Yam's. »"}</p></div>
-    <button class="sbtn gold" id="sAgain" type="button">${won?"Rejouer":"Revanche"}</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
-    m=>{m.querySelector("#sAgain").onclick=()=>{ga("histoire_revanche",{boss:"bruno",resultat:issue(a,b)});$("#sModal").hidden=true;open(2)};m.querySelector("#sBack").onclick=()=>close()})},1800)}
+    <div class="sres"><div><small>${E(me())}</small>${a}</div><div><small>Bruno</small>${b}</div></div>${rankLine("bruno")}
+    <div class="snico"><img src="${BOSSES[1].head}" alt=""><p>${won?"« Amen ! Partage ta victoire, mon enfant, que la bonne parole se répande ! »":"« Confesse-toi au monde entier, mon enfant, ça soulage l'âme. »"}</p></div>
+    <button class="sbtn gold" id="sShare" type="button">${won?"Partager mon score":"Confesser ma défaite"}</button>
+    <button class="sbtn" id="sAgain" type="button">${won?"Rejouer":"Revanche"}</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
+    m=>{m.querySelector("#sShare").onclick=e=>share(e.currentTarget,a,b,won,"bruno");m.querySelector("#sAgain").onclick=()=>{ga("histoire_revanche",{boss:"bruno",resultat:issue(a,b)});$("#sModal").hidden=true;open(2)};m.querySelector("#sBack").onclick=()=>close()})},1800)}
 
 window.Story={open,close};
 })();

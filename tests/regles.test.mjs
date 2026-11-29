@@ -106,6 +106,10 @@ await t("plus de victoires que de parties refusé",assertFails(setDoc(doc(tom,"h
 await t("plus de 20 parties gardées refusé",assertFails(setDoc(doc(tom,"histoire/uT"),fiche({dernieres:Array(21).fill({id:"h",d:"x",s:1,n:2})}))));
 await t("champ en trop refusé",assertFails(setDoc(doc(tom,"histoire/uT"),fiche({},{x:1}))));
 await t("date imposée refusée",assertFails(setDoc(doc(tom,"histoire/uT"),fiche({},{updatedAt:Timestamp.fromMillis(0)}))));
+await t("fiche avec le Père Bruno",assertSucceeds(setDoc(doc(tom,"histoire/uT"),fiche({},{bruno:nico({record:283,parties:1,victoires:1})}))));
+await t("fiche Bruno hors normes refusée",assertFails(setDoc(doc(tom,"histoire/uT"),fiche({},{bruno:nico({record:5000})}))));
+await t("fiche Bruno avec champ en trop refusée",assertFails(setDoc(doc(tom,"histoire/uT"),fiche({},{bruno:{...nico(),x:1}}))));
+await t("fiche sans Nico refusée",assertFails(setDoc(doc(tom,"histoire/uT"),{bruno:nico(),updatedAt:serverTimestamp()})));
 await t("compte efface sa fiche",assertSucceeds(deleteDoc(doc(tom,"histoire/uT"))));
 await env.cleanup();
 }
@@ -133,6 +137,13 @@ await t("classement : date imposée refusée",assertFails(setDoc(doc(lea,C+"uL")
 await t("classement : champ en trop refusé",assertFails(setDoc(doc(lea,C+"uL"),{...L({pseudo:"Léa"}),x:1})));
 await t("classement : un autre ne supprime pas",assertFails(deleteDoc(doc(lea,C+"uT"))));
 await t("classement : compte supprime sa ligne",assertSucceeds(deleteDoc(doc(tom,C+"uT"))));
+const CB="classement_bruno/";
+await t("classement Bruno : compte crée sa ligne",assertSucceeds(setDoc(doc(tom,CB+"uT"),L({record:283}))));
+await t("classement Bruno : lecture publique",assertSucceeds(getDocs(collection(anon,"classement_bruno"))));
+await t("classement Bruno : record qui baisse refusé",assertFails(setDoc(doc(tom,CB+"uT"),L({record:100}))));
+await t("classement Bruno : faux pseudo refusé",assertFails(setDoc(doc(lea,CB+"uL"),L({pseudo:"Tom"}))));
+await t("classement Bruno : ligne d'un autre refusée",assertFails(setDoc(doc(lea,CB+"uT"),L({pseudo:"Léa"}))));
+await t("classement Bruno : compte supprime sa ligne",assertSucceeds(deleteDoc(doc(tom,CB+"uT"))));
 // profil public d'un compte : pseudo + avatar « habitué du bar »
 await t("profil : pseudo + avatar",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"routier:2",updatedAt:serverTimestamp()})));
 await t("profil : sans avatar",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",updatedAt:serverTimestamp()})));

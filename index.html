@@ -94,7 +94,7 @@ if(window.YAMS_NOEL)document.documentElement.classList.add("noel");
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Yam’s Club : rejoins le club et viens affronter les boss du Yam’s avec tes potes">
 <meta name="twitter:card" content="summary_large_image">
-<script>/* ancienne appli installée ouvrant le lien « J'ai battu Nico » : on revient à l'accueil */if(/\/nico\/(index\.html)?$/.test(location.pathname))location.replace("../?utm_source=partage&utm_medium=social&utm_campaign=battu_nico")</script>
+<script>/* appli installée ouvrant un lien partagé (« J'ai battu Nico », « Bruno m'a mis une raclée »…) : on revient à l'accueil */{const m=location.pathname.match(/\/(nico|bruno)(-gagne)?\/(index\.html)?$/);if(m)location.replace("../?utm_source=partage&utm_medium=social&utm_campaign="+(m[2]?"defaite_":"battu_")+m[1])}</script>
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3249,7 +3249,8 @@ function accDelete(){
         if(DB)await DB.collection("joueurs").doc(uid).delete().catch(()=>{});
         if(DB)await DB.collection("histoire").doc(uid).delete().catch(()=>{});
         if(DB)await DB.collection("classement_nico").doc(uid).delete().catch(()=>{});
-        try{localStorage.removeItem(AV_KEY(uid));localStorage.removeItem("yams_histoire_c_"+uid);localStorage.removeItem("yams_histoire_q_"+uid);localStorage.removeItem("yams_histoire_r_"+uid)}catch(e){}
+        if(DB)await DB.collection("classement_bruno").doc(uid).delete().catch(()=>{});
+        try{localStorage.removeItem(AV_KEY(uid));["c_","q_","r_","c_bruno_","r_bruno_"].forEach(k=>localStorage.removeItem("yams_histoire_"+k+uid))}catch(e){}
         const r=await api("/account/delete",{},true);
         try{await fbAuth().signInWithCustomToken(r.token);await fbAuth().currentUser.delete()}catch(e){await fbAuth().signOut().catch(()=>{})}
         setPkHere(false);ev("compte_supprime");closeSheet();toast("Compte supprimé.")}
