@@ -42,14 +42,19 @@
   function manque(){if(innerWidth>innerHeight)return 0; /* portrait seulement */
     var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return 0; /* clavier ouvert : normal */
     var m=screen.height-innerHeight;return m>4?m:0}
+  var moi=false; /* vrai pendant notre propre événement resize : évite de se relancer en boucle */
   function repare(){if(!manque())return;var b=document.body;if(!b)return;
     var y=scrollY;b.style.display="none";void b.offsetHeight;b.style.display="";scrollTo(0,y);n++;
-    dispatchEvent(new Event("resize"))}
+    moi=true;dispatchEvent(new Event("resize"));moi=false}
   function bientot(ms){clearTimeout(t);t=setTimeout(repare,ms||160)}
   document.addEventListener("focusout",function(){bientot(160)});
   document.addEventListener("visibilitychange",function(){if(!document.hidden)bientot(250)});
   addEventListener("pageshow",function(){bientot(250)});
   addEventListener("load",function(){bientot(400)});
+  /* fenêtre de partage d'iOS (et autres feuilles système) : elle rétrécit la page comme le clavier, sans focusout ni visibilitychange */
+  addEventListener("focus",function(){bientot(250)});
+  addEventListener("resize",function(){if(!moi)bientot(300)});
+  var t2=0;window.__yamsApresPartage=function(){bientot(350);clearTimeout(t2);t2=setTimeout(repare,1000)};
   window.__yamsBande=function(){return{manque:manque(),reparations:n}};
 })();
 </script>
@@ -1695,7 +1700,7 @@ let liveT=0,liveErr=null;
 function newCode(){const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789",r=new Uint32Array(5);crypto.getRandomValues(r);return Array.from(r,x=>A[x%A.length]).join("")}
 function liveURL(c){return location.origin+location.pathname+"?partie="+(c||S.live)}
 async function shareLink(url){
-  if(navigator.share){try{await navigator.share({title:"Yam’s Club",text:"Suis notre partie de Yam’s en direct",url})}catch(e){}return}
+  if(navigator.share){try{await navigator.share({title:"Yam’s Club",text:"Suis notre partie de Yam’s en direct",url})}catch(e){}finally{if(window.__yamsApresPartage)window.__yamsApresPartage()}return}
   try{await navigator.clipboard.writeText(url);toast("Lien copié")}catch(e){toast(url)}
 }
 function liveData(){
