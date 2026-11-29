@@ -67,12 +67,13 @@ with sync_playwright() as p:
     pg.click("#sAgain");pg.wait_for_timeout(1200)
     ok(pg.inner_text("#sTour")=="1" and pg.inner_text("#sScMe")=="0" and pg.locator("#sModal[hidden]").count()==1,"revanche : nouveau combat, tour 1, 0 point")
     pg.evaluate("document.getElementById('sVs').click()")
-    attend(pg,"/Tape 2 fois pour lancer/.test(document.getElementById('sHint').textContent)",30000)
-    for essai in range(5):
+    pret=attend(pg,"/Tape 2 fois pour lancer/.test(document.getElementById('sHint').textContent)",60000);t1=time.time()
+    for essai in range(5):  # les flammes animées sont lentes sans carte graphique : on laisse jusqu'à 1 min par essai
         x,y=coin_libre(pg,"#sZone");double_tap(pg,x,y)
-        attend(pg,"!document.querySelector('#sGrid .sc.wait')",20000)
+        attend(pg,"!document.querySelector('#sGrid .sc.wait')||/relancer/.test(document.getElementById('sHint').textContent)",60000)
         if not pg.locator("#sGrid .sc.wait").count():break
-    ok(not pg.locator("#sGrid .sc.wait").count() and len(des(pg))==5,"dés de Nico (flammes) : lancer joué normalement")
+    etat=f"prêt={pret}, {essai+1} essai(s), {time.time()-t1:.0f} s, consigne « {pg.inner_text('#sHint')} »"
+    ok(not pg.locator("#sGrid .sc.wait").count() and len(des(pg))==5,"dés de Nico (flammes) : lancer joué normalement ("+etat+")")
     pg.click("#sQuit");pg.wait_for_timeout(800)
     ok(pg.locator("#sModal:not([hidden]) #sLeave").count()==1,"quitter en plein combat : confirmation demandée")
     pg.click("#sLeave");pg.wait_for_timeout(1200)
