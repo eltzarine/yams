@@ -110,7 +110,8 @@ try:
         t1 = time.time(); ok(attend(Bp, "document.querySelector('.ninv:not([hidden])')", 8000), "Bruno reçoit l'invitation à l'écran"); print("  (invitation en %.1f s)" % (time.time() - t1))
         t0 = time.time()
         ok(us[0]["ps"] in Bp.inner_text(".ninv"), "invitation : pseudo d'Alice")
-        Bp.click(".ninv .ni-ok"); C.evaluate("document.getElementById('netGo').click()")
+        code = A.evaluate("__yamsNet&&__yamsNet.room")
+        Bp.click(".ninv .ni-ok"); C.goto(B + "?salle=" + code)
         print("  (Bruno et Chloé ont cliqué en %.1f s)" % (time.time() - t0))
         ok(attend(A, "document.querySelectorAll('.nwait .nw-seat.on').length>=2", 8000), "Bruno arrive dans la salle (vu par Alice)")
         r3 = attend(A, "document.querySelectorAll('.nwait .nw-seat.on').length===3", 8000)
@@ -118,7 +119,14 @@ try:
             C.screenshot(path=SHOT + "/dbg-chloe.png")
             print("DBG chloe:", C.evaluate("({wait:document.querySelector('.nwait')&&document.querySelector('.nwait').innerText.slice(0,200),inv:document.querySelector('.ninv')&&!document.querySelector('.ninv').hidden,acc:typeof meName==='function'&&meName()})"), C.logs[-8:])
             for q in (A, Bp): print("DBG", q.nom, [l for l in q.logs if "WS" in l or "leave" in l or '"ph"' in l][:14])
-        ok(r3, "Chloé fait « Partie rapide » et entre dans la même salle")
+        ok(r3, "Chloé ouvre le lien d'invitation : elle arrive directement dans la salle")
+        ok(C.evaluate("document.getElementById('splash').classList.contains('hide')"), "lien d'invitation : pas d'écran d'accueil")
+        # téléphone pas connecté qui ouvre le lien : directement la connexion
+        E = phone(br, {"uid": "", "c": {}, "t": "", "ps": "Invité"}, "")
+        E.context.add_init_script("sessionStorage.removeItem('fakeUser')")
+        E.goto(B + "?salle=" + code)
+        ok(attend(E, "document.getElementById('sheet')&&!document.getElementById('sheet').inert&&document.getElementById('splash').classList.contains('hide')", 15000), "lien sans compte : volet de connexion ouvert, sans passer par l'accueil")
+        E.wait_for_timeout(500); E.screenshot(path=SHOT + "/03b-lien-sans-compte.png"); E.context.close()
         A.wait_for_timeout(600); A.screenshot(path=SHOT + "/03-salle.png")
         r = attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&document.getElementById('story').classList.contains('multi')", 35000)
         if not r: print("DBG A", [l[:300] for l in A.logs[-12:]], A.evaluate("document.querySelector('.nwait')&&document.querySelector('.nwait').hidden"))
@@ -134,6 +142,7 @@ try:
             attend(A, "!document.querySelector('#sGrid .sc.wait')||/relancer/.test(document.getElementById('sHint').textContent)", 20000)
             if not A.locator("#sGrid .sc.wait").count(): break
             A.wait_for_timeout(300)
+        ok(A.evaluate("__yamsNet.ext===true"), "Alice a joué : + 20 s sur son tour")
         vA = A.evaluate(FACES)
         roule = False
         for i in range(30):
@@ -153,6 +162,7 @@ try:
         Bp.wait_for_timeout(2500); Bp.screenshot(path=SHOT + "/06-tour-bruno-chrono.png")
         ok(attend(Bp, "!document.getElementById('sBackNet').hidden", 40000), "30 s sans jouer : Bruno passe absent, bouton « Reprendre la main »")
         ok(attend(A, "document.querySelector('#sChips .nchip.ab small')", 3000), "Alice voit « robot » sur la vignette de Bruno")
+        ok(Bp.evaluate("getComputedStyle(document.getElementById('sBackNet')).backdropFilter.includes('grayscale')||getComputedStyle(document.getElementById('sBackNet')).webkitBackdropFilter.includes('grayscale')"), "écran de Bruno grisé")
         roule = False
         for i in range(60):
             if bouge(A): roule = True; break
@@ -166,7 +176,7 @@ try:
         srv_v = ",".join(str(x) for x in sorted(ev["v"] or [])) if ev and ev["k"] == "pick" else "?"
         ok(srv_v == fA, f"dés 3D du robot = valeurs tirées par le serveur ({fA} / {srv_v})")
         Bp.wait_for_timeout(300); Bp.screenshot(path=SHOT + "/07-absent.png"); A.screenshot(path=SHOT + "/07-alice-voit-robot.png")
-        Bp.click("#sBackNet")
+        Bp.click("#sBackNet button")
         ok(attend(Bp, "document.getElementById('sBackNet').hidden", 5000), "Bruno reprend la main")
         # Chloé ferme l'appli et revient : elle retrouve sa partie
         C.goto(B)
@@ -175,6 +185,7 @@ try:
         ok(not A.errs and not Bp.errs and not C.errs, "aucune erreur JS " + str((A.errs + Bp.errs + C.errs)[:3]))
         # partie à 2 contre le robot : l'écran VS à 2 et la fin de partie
         A.click("#sQuit"); A.wait_for_timeout(300); A.screenshot(path=SHOT + "/09-quitter.png"); A.click("#sLeave"); A.wait_for_timeout(1200)
+        if not A.locator("#story").is_hidden(): print("DBG quit", A.errs[-3:], A.evaluate("({h:document.getElementById('story').hidden,m:document.getElementById('sModal').hidden,n:JSON.stringify(window.__yamsNet)})"), [l for l in A.logs if 'leave' in l or 'rror' in l][-5:])
         ok(A.locator("#story").is_hidden(), "Alice quitte la partie (le robot finira pour elle)")
         ok(attend(C, "document.querySelector('#sChips .nchip.ab')&&/robot/.test(document.getElementById('sChips').textContent)", 5000), "Chloé voit qu'Alice est remplacée par le robot")
         # partie à 2 : Alice relance une partie rapide, personne ne vient → robot ; écran VS à 2, plateau à 2

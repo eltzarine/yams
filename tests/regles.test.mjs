@@ -144,6 +144,9 @@ await t("classement Bruno : record qui baisse refusé",assertFails(setDoc(doc(to
 await t("classement Bruno : faux pseudo refusé",assertFails(setDoc(doc(lea,CB+"uL"),L({pseudo:"Tom"}))));
 await t("classement Bruno : ligne d'un autre refusée",assertFails(setDoc(doc(lea,CB+"uT"),L({pseudo:"Léa"}))));
 await t("classement Bruno : compte supprime sa ligne",assertSucceeds(deleteDoc(doc(tom,CB+"uT"))));
+// classement du jeu en ligne : écrit seulement par le mini-serveur
+await t("classement en ligne : lecture publique",assertSucceeds(getDocs(collection(anon,"classement_enligne"))));
+await t("classement en ligne : un compte ne peut pas écrire sa ligne",assertFails(setDoc(doc(tom,"classement_enligne/uT"),{pseudo:"Tom",victoires:99,defaites:0,parties:99,record:300})));
 // profil public d'un compte : pseudo + avatar « habitué du bar »
 await t("profil : pseudo + avatar",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"routier:2",updatedAt:serverTimestamp()})));
 await t("profil : sans avatar",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",updatedAt:serverTimestamp()})));

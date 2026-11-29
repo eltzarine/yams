@@ -153,6 +153,12 @@ service cloud.firestore {
     // Lisible par tous ; chacun n'écrit que la sienne, sous son pseudo validé par le mini-serveur.
     // « at » = moment du record (départage les égalités : le premier arrivé passe devant) ;
     // il ne bouge que si le record change.
+    // Classement du jeu en ligne : victoires, défaites, record. Écrit uniquement par le mini-serveur (compte de service),
+    // à la fin de chaque partie hébergée sur le serveur ; lisible par tous.
+    match /classement_enligne/{uid} {
+      allow read: if true;
+      allow write: if false;
+    }
     match /classement_nico/{uid} {
       function ligneValide(d) {
         return d.keys().hasOnly(['pseudo', 'record', 'battu', 'at', 'updatedAt'])

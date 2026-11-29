@@ -305,18 +305,19 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .ntime b{position:absolute;right:0;top:9px;font:400 11px/1 "Bungee",sans-serif;color:#F4EFE3;text-shadow:0 1px 2px #000}
 .story .ntime.hot b{color:#ffb13b;animation:sglow .5s ease-in-out infinite}
 
-/* absent : reprendre la main */
-.story .nback{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);z-index:6;max-width:92%;white-space:nowrap;padding:9px 14px;border-radius:20px;border:2px solid #0a0604;background:linear-gradient(#fff08a,#f2b81c);color:#4A1404;
-  font:600 14px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.04em;box-shadow:0 3px 0 #0a0604;animation:sNew .3s both}
-.story .nback[hidden]{display:none}
-
+/* absent : écran grisé, « Reprendre la partie » au centre (le jeu continue derrière, en gris) */
+.story .nabs{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:24px;background:rgba(20,16,14,.55);-webkit-backdrop-filter:grayscale(1) brightness(.75);backdrop-filter:grayscale(1) brightness(.75);image-rendering:auto}
+.story .nabs[hidden]{display:none}
+.story .nabs>div{width:100%;max-width:300px;text-align:center;animation:sNew .3s both}
+.story .nabs p{margin:0 0 4px;font:600 18px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#F4EFE3;text-shadow:0 2px 4px #000}
+.story .nabs .sbtn{height:56px;font-size:19px}
 /* classement de fin */
 .story .nrank{list-style:none;margin:6px 0 12px;padding:0;text-align:left}
 .story .nrank li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;margin-bottom:4px;background:rgba(255,255,255,.05)}
 .story .nrank li.me{background:rgba(255,225,77,.14);outline:1px solid rgba(255,225,77,.5)}
 .story .nrank li>b{width:18px;font:400 15px/1 "Bungee",sans-serif;color:#FFE14D}
 .story .nrank .nav{width:30px;height:30px;border-radius:5px}.story .nrank .nav.ini{font-size:14px}
-.story .nrank span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.story .nrank .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .story .nrank em{font:400 17px/1 "Bungee",sans-serif;font-style:normal}
 
 /* salle d'attente (plein écran, avant la partie) */
@@ -364,3 +365,13 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 @keyframes nbic{0%,100%{transform:none}50%{transform:translateY(-4px) rotate(6deg)}}
 .storybox .nb-dot{display:inline-block;width:8px;height:8px;margin:0 5px 0 2px;border-radius:50%;background:#5BD16E;box-shadow:0 0 6px #5BD16E;animation:sglow 1.6s ease-in-out infinite;vertical-align:0}
 
+
+/* chrono : « +20 s » quand le joueur a joué pendant ses 30 s */
+.story .ntime em{position:absolute;right:28px;top:7px;font:400 12px/1 "Bungee",sans-serif;font-style:normal;color:#9fd4a8;text-shadow:0 1px 2px #000;animation:nbonus 1.6s ease-out both}
+@keyframes nbonus{0%{opacity:0;transform:translateY(6px) scale(.6)}20%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+/* classement en ligne : victoires / défaites, record en avant */
+.storybox .sb-rank.nr li .nr-vd,.rank.nrk li .nr-vd{flex:none;font:600 13px/1 "Barlow Condensed",sans-serif;font-style:normal;color:#c8b48f;white-space:nowrap}
+.storybox .sb-rank.nr li em{min-width:44px;text-align:right}
+.rank.nrk li .nr-vd{font-size:15px;color:var(--muted)}
+.rank.nrk li em{color:#c48a00}
+.story .srank1 b{color:#FFE14D}

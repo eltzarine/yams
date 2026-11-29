@@ -5,9 +5,11 @@
    Le joueur qui a la main lance ses dés 3D sur son téléphone et envoie les valeurs ; le serveur vérifie, compte les points
    et prévient tout le monde. Le robot tire ses dés ici. */
 import { DurableObject } from "cloudflare:workers";
-import { ALL, pts, total, botKeep, botPick, within, dice } from "./regles.js";
+import { SignJWT, importPKCS8 } from "jose";
+import { ALL, pts, total, botKeep, botPick, within, dice, results } from "./regles.js";
 
 export const TURN_MS = 30000;   // durée d'un tour
+export const BONUS_MS = 20000;  // + 20 s si le joueur a joué pendant ses 30 s (une fois par tour)
 export const WAIT_MS = 30000;   // salle d'attente
 export const VS_MS = 8000;      // écran VS + « Ready ? Fight ! » avant le premier tour
 export const NEXT_MS = 1800;    // pause après une case inscrite (le coup s'affiche chez tout le monde)
@@ -130,7 +132,7 @@ export class Room extends DurableObject {
   online() { const u = new Set(); for (const w of this.ctx.getWebSockets()) if (w.readyState === 1) { const a = w.deserializeAttachment() || {}; if (a.uid) u.add(a.uid); } return u; }
   pub(on) {
     const s = this.s;
-    return { id: s.id, ph: s.ph, until: s.until, cur: s.cur, rd: s.rd, th: s.th, v: s.v, h: s.h, dl: s.dl, stage: s.stage, seq: s.seq, ev: s.ev,
+    return { id: s.id, ph: s.ph, until: s.until, cur: s.cur, rd: s.rd, th: s.th, v: s.v, h: s.h, dl: s.dl, ext: !!s.ext, h0: s.h0 || 0, stage: s.stage, seq: s.seq, ev: s.ev,
       p: s.p.map(x => ({ ps: x.ps, av: x.av, sc: x.sc, ab: x.ab, bot: x.bot, left: !!x.left, on: x.bot || on.has(x.uid), tot: total(x.sc) })) };
   }
   broadcast() {
@@ -142,7 +144,10 @@ export class Room extends DurableObject {
   }
   async commit(lobby) {
     const s = this.s; s.seq++;
+    const rank = s.ph === "end" && !s.ranked && (s.h0 || 0) >= 2;
+    if (rank) s.ranked = true;
     await this.ctx.storage.put("s", s);
+    if (rank) this.ctx.waitUntil(rankWrite(this.env, results(s)).catch(e => console.log("classement", e && e.message)));
     await this.schedule();
     this.broadcast();
     if (lobby) await this.toLobby();
@@ -162,12 +167,13 @@ export class Room extends DurableObject {
   start() {
     const s = this.s;
     s.ph = "play"; s.stage = STAGES[crypto.getRandomValues(new Uint8Array(1))[0] % STAGES.length];
+    s.h0 = s.p.filter(x => !x.bot).length; // joueurs humains au départ (le classement ne compte que les parties à 2 humains ou plus)
     s.cur = 0; s.rd = 1; this.turn(ms(VS_MS));
     s.ev = { k: "start" };
   }
   turn(extra) {
     const s = this.s, t = Date.now();
-    s.th = 0; s.v = []; s.h = [];
+    s.th = 0; s.v = []; s.h = []; s.ext = false;
     s.dl = t + extra + ms(TURN_MS);
     s.bot = s.p[s.cur].ab ? t + extra + ms(1200) : 0;
   }
@@ -229,11 +235,11 @@ export class Room extends DurableObject {
         const h = s.th === 0 ? [] : m.h;
         if (s.th > 0 && !within(h, s.v)) return this.nack(ws);   // un dé gardé ne change pas
         if (!within(h, m.v)) return this.nack(ws);
-        this.roll(m.v, h, okTr(m.tr) ? m.tr : null); return this.commit();
+        this.bonus(); this.roll(m.v, h, okTr(m.tr) ? m.tr : null); return this.commit();
       }
       case "hold": {
         if (!mine || !s.th || !okHeld(m.h) || !within(m.h, s.v)) return;
-        s.h = m.h; s.ev = { k: "hold", p: i }; return this.commit();
+        this.bonus(); s.h = m.h; s.ev = { k: "hold", p: i }; return this.commit();
       }
       case "pick": {
         if (!mine || !s.th || !ALL.includes(m.k) || pl.sc[m.k] != null) return this.nack(ws);
@@ -267,6 +273,8 @@ export class Room extends DurableObject {
       }
     }
   }
+  /* il joue : 20 s de plus pour finir son tour (une seule fois par tour) */
+  bonus() { const s = this.s; if (!s.ext) { s.ext = true; s.dl += ms(BONUS_MS); } }
   nack(ws) { const on = this.online(), a = ws.deserializeAttachment() || {}; send(ws, { t: "s", s: this.pub(on), me: this.s.p.findIndex(x => x.uid === a.uid), now: Date.now(), nack: true }); }
   async webSocketClose(ws) {
     try { ws.close(); } catch (e) { }
@@ -281,4 +289,41 @@ export class Room extends DurableObject {
     this.broadcast();
   }
   async webSocketError(ws) { return this.webSocketClose(ws); }
+}
+
+/* ======================= Classement en ligne =======================
+   classement_enligne/{uid} = { pseudo, victoires, defaites, parties, record, updatedAt } dans Firestore, écrit par le serveur seul
+   (compte de service : les règles interdisent toute écriture depuis l'appli). Une partie compte quand elle a commencé avec
+   au moins 2 joueurs humains. Victoire = meilleur total parmi ceux restés jusqu'au bout (égalité : victoire pour chacun) ;
+   avoir quitté la partie = défaite. Record = meilleur score en ligne. */
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+let fsTok = null;
+async function fsToken(env) {
+  if (fsTok && fsTok.exp > Date.now() + 60000) return fsTok.t;
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || "{}"); if (!sa.private_key) return null;
+  const key = await importPKCS8(sa.private_key, "RS256"), now = Math.floor(Date.now() / 1000);
+  const jwt = await new SignJWT({ scope: "https://www.googleapis.com/auth/datastore" }).setProtectedHeader({ alg: "RS256", typ: "JWT" })
+    .setIssuer(sa.client_email).setSubject(sa.client_email).setAudience(TOKEN_URL).setIssuedAt(now).setExpirationTime(now + 3600).sign(key);
+  const r = await fetch(env.FS_TOKEN_URL || TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=" + jwt, signal: AbortSignal.timeout(8000) });
+  const d = await r.json(); if (!d.access_token) throw new Error("jeton " + r.status);
+  fsTok = { t: d.access_token, exp: Date.now() + (d.expires_in || 3600) * 1000 }; return fsTok.t;
+}
+export async function rankWrite(env, res) {
+  if (!res.length) return;
+  const tok = await fsToken(env); if (!tok) return;
+  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || "{}"), proj = env.FIREBASE_PROJECT || sa.project_id;
+  const doc = `projects/${proj}/databases/(default)/documents`;
+  const writes = res.map(r => ({
+    update: { name: `${doc}/classement_enligne/${r.uid}`, fields: { pseudo: { stringValue: String(r.ps || "").slice(0, 30) } } },
+    updateMask: { fieldPaths: ["pseudo"] },
+    updateTransforms: [
+      { fieldPath: r.win ? "victoires" : "defaites", increment: { integerValue: "1" } },
+      { fieldPath: "parties", increment: { integerValue: "1" } },
+      { fieldPath: "record", maximum: { integerValue: String(Math.max(0, Math.min(1200, r.score | 0))) } },
+      { fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }],
+  }));
+  const r = await fetch(`${env.FS_BASE || "https://firestore.googleapis.com/v1"}/${doc}:commit`, { method: "POST",
+    headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify({ writes }), signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error("firestore " + r.status + " " + (await r.text()).slice(0, 200));
 }

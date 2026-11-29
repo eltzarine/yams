@@ -160,7 +160,6 @@ function build(){
   <section class="nchips" id="sChips" hidden aria-label="Joueurs"></section>
   <section class="szone" id="sZone" aria-label="Piste de dés">
     <div class="ntime" id="sNetT" hidden><i></i><b></b></div>
-    <button class="nback" id="sBackNet" type="button" hidden>Le robot joue pour toi · <b>Reprendre la main</b></button>
     <div class="sfelt"></div><img class="swm" src="logo-yams-club.webp" alt="" aria-hidden="true"><div class="spiste"></div>
     <div class="sdice" id="sdice"></div>
     <div class="ssay off" id="sSay"><p></p></div>
@@ -173,12 +172,13 @@ function build(){
   <div class="sinfo" id="sInfo"></div>
   <section class="sgrid" id="sGrid"></section>
   <div class="svs off" id="sVs"></div>
+  <div class="nabs" id="sBackNet" hidden><div><p>Le robot joue pour toi</p><button class="sbtn gold" type="button">Reprendre la partie</button></div></div>
   <div class="sko" id="sKo"></div>
   <div class="smodal" id="sModal" hidden><div class="box" id="sBox"></div></div>
   </div>`;
   document.body.appendChild(root);
   $("#sQuit").onclick=askQuit;$("#sAcct").onclick=()=>{if(typeof accTap==="function")accTap()};$("#sGear").onclick=gear;
-  $("#sZone").addEventListener("click",tap);$("#sBackNet").addEventListener("click",e=>{e.stopPropagation();ga("enligne_retour");rsend({t:"back"})});
+  $("#sZone").addEventListener("click",tap);$("#sBackNet button").addEventListener("click",e=>{e.stopPropagation();ga("enligne_retour");rsend({t:"back"})});
   $("#sPowMe").addEventListener("click",e=>{e.stopPropagation();const k=e.target.closest("[data-p]");if(k)power(k.dataset.p)});
   $("#sPowB").addEventListener("click",e=>e.stopPropagation());["pointerdown","touchend","click"].forEach(ev=>root.addEventListener(ev,()=>{revive();audio();if(musicOn())ctx()},{passive:true}));
   $("#sGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(c&&G.phase==="me")choose(c.dataset.k)});
@@ -774,7 +774,7 @@ function end2(a,b,won){if(uid())record(a,b,"bruno");loadRank(true,"bruno");ga("h
    les autres voient ses dés à plat sur le tapis. Même écran que le mode histoire (CH = 4).
    Pendant la phase de test : visible seulement avec ?enligne=1 (ou un lien d'invitation ?salle=…). */
 const NKEY_ON="yams_enligne",NKEY_ROOM="yams_net_room";
-const netOn=()=>{try{return localStorage.getItem(NKEY_ON)==="1"}catch(e){return false}};
+const netOn=()=>{try{return localStorage.getItem(NKEY_ON)!=="0"}catch(e){return true}}; /* ouvert à tous ; ?enligne=0 le masque sur ce téléphone */
 const WSB=()=>(typeof AUTH_API==="string"?AUTH_API:"https://yams-auth.cesar-poirrier.workers.dev").replace(/^http/,"ws");
 const STAGE={parvis:"story/parvis.png",eglise:"story/eglise.webp",noel:"story/noel_stage.png"};
 const NET={lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0};
@@ -882,7 +882,7 @@ function hideInv(){NET.inv=null;clearTimeout(iT);if(iEl)iEl.hidden=true}
 const NP=()=>NET.s?NET.s.p:[];
 const opp=()=>{const p=NP();return p.length===2?p[1-NET.me]:null};
 const iAct=s=>s&&s.ph==="play"&&s.cur===NET.me&&!s.p[NET.me].ab;
-function openNet(s){if(!root)build();CH=4;NET.open=true;NET.turnKey="";NET.flat=false;
+function openNet(s){if(!root)build();loadSeed();CH=4;NET.open=true;NET.turnKey="";NET.flat=false;
   root.style.setProperty("--stage",`url("${new URL(STAGE[s.stage]||STAGE.parvis,location.href).href}")`);
   $("#sPowMe").hidden=$("#sPowB").hidden=true;fxOff();
   root.classList.add("net");root.classList.toggle("multi",s.p.length>2);
@@ -892,13 +892,13 @@ function openNet(s){if(!root)build();CH=4;NET.open=true;NET.turnKey="";NET.flat=
     pw:{me:{},bot:{}},frozen:new Set(),extra:false,dbl:false,arm:null,react:false,hold:false,atk:false});G.locked.clear();G.broken.clear();
   NB.court=o?o.ps:"";paintHud();grid();say("");hint("");hud();chips();
   mus.pos=0;mus.load();
-  inflight=inflight.then(()=>{if(box)try{box.clear()}catch(e){}});NET.slots=null;play3d(()=>null); /* tapis prêt (5 dés) pour revoir les lancers des autres */
+  NET.slots=null;NET.fresh=true;play3d(()=>null); /* tapis vidé puis 5 dés posés en coulisse, prêts pour revoir les lancers des autres */
   clearInterval(NET.timer);NET.timer=setInterval(netTick,250);
   /* partie qui vient de démarrer : écran VS ; reprise en cours de partie : directement sur le plateau */
   const fresh=s.rd===1&&s.cur===0&&s.th===0&&Object.keys(s.p[0].sc).length===0&&s.dl-sNow()>TURN-1500;
   ga("enligne_partie_debut",{joueurs:s.p.length,reprise:fresh?"non":"oui"});
   if(fresh){mus.play("entree");netVs(s)}else{mus.play("match",.8);$("#sVs").classList.add("off");netGo()}}
-const TURN=30000;
+const TURN=30000,BONUS=20000;
 function netVs(s){const v=$("#sVs"),ps=s.p,n=ps.length;
   const f=(p,i)=>`<div class="f${i===NET.me?" me":""}" style="--i:${i}"><div class="big">${avSvg(p.av,150,p.ps)}</div><b class="sark">${E(p.ps)}</b><small>${p.bot?"Robot":i===NET.me?"Toi":"En ligne"}</small></div>`;
   v.className="svs"+(n>2?" nv n"+n:"");
@@ -920,6 +920,7 @@ function netTurn(force){const s=NET.s;if(!s||!NET.open)return;if(s.ph==="end")re
   chips();backBar()}
 function syncScores(){const s=NET.s,o=opp();G.me={...s.p[NET.me].sc};if(o)G.bot={...o.sc}}
 function netEvent(prev,s){const ev=s.ev||{},pl=s.p[ev.p];
+  if(prev&&s.ext&&!prev.ext&&prev.rd===s.rd&&prev.cur===s.cur)bonusFx();
   if(G.phase==="vs"||G.phase==="ready"){syncScores();chips();return}
   if(ev.k==="roll"&&ev.p!=null&&!(iAct(s)&&ev.p===NET.me)){const v=s.v.slice(),h=(s.h||[]).slice(),sc={...s.p[ev.p].sc},th=s.th;
     play3d(()=>ev.tr?jobHuman(ev.tr):jobBank(v,h)).then(()=>{if(!NET.open||NET.s.cur!==ev.p)return;G.throws=th;G.vals=v;
@@ -978,10 +979,10 @@ const BANK=[];
 function bankAdd(tr){if(!tr||tr.f.length<3)return;const a=tr.f[0],z=tr.f[tr.f.length-1];
   for(let j=0;j<5;j++){const o=1+7*j;if(Math.hypot(a[o]-z[o],a[o+2]-z[o+2])<30)return}BANK.push(tr);if(BANK.length>16)BANK.shift()}
 function bank(){const seed=window.YAMS_LANCERS||[];return BANK.length?BANK.concat(seed):seed}
-(function loadSeed(){if(window.YAMS_LANCERS||!netOn())return;const s=document.createElement("script");s.src="story/lancers.js";s.defer=true;document.head.appendChild(s)})();
+function loadSeed(){if(window.YAMS_LANCERS||loadSeed.on)return;loadSeed.on=1;const s=document.createElement("script");s.src="story/lancers.js";s.async=true;document.head.appendChild(s)}
 /* le tapis doit avoir ses 5 dés (premier lancer invisible si besoin) */
 let RQ=Promise.resolve();NET.slots=null;NET.still=[0,0,0,0,0];
-async function ready3d(){const b=await initDice();if(!b)return null;if(live().length===5)return b;
+async function ready3d(){const b=await initDice();if(!b)return null;try{await inflight}catch(e){}if(live().length===5&&!NET.fresh)return b;NET.fresh=false;
   const d=$("#sdice");d.style.visibility="hidden";G.busy=true;try{try{b.clear()}catch(e){}await b.roll("5dpip")}catch(e){}finally{G.busy=false;d.style.visibility=""}
   NET.slots=live().sort(byId).map(x=>upFace(dq(x)));NET.still=[0,0,0,0,0];return b}
 const play3d=mk=>(RQ=RQ.then(async()=>{const b=await ready3d();if(!b||!NET.open)return;const job=mk();if(job)await anim(job)}).catch(e=>console.warn("dés 3D",e)));
@@ -1023,10 +1024,12 @@ function netTint(){const s=NET.s,ms=live().sort(byId);if(!s||ms.length!==5||iAct
   ms.forEach((d,i)=>tint(d,held.has(i)?"on":win.has(i)&&s.th?"win":"base"));const p=peek();let n=0;const f=()=>{try{p.scene.render()}catch(e){}if(++n<6)requestAnimationFrame(f)};f()}
 /* chrono du tour : fine barre en haut du tapis + secondes pour moi */
 function netTick(){const s=NET.s,bar=$("#sNetT");if(!s||s.ph!=="play"||G.phase==="vs"||G.phase==="ready"){bar.hidden=true;return}
-  const pl=s.p[s.cur],left=Math.max(0,Math.min(TURN,s.dl-sNow()));
-  if(pl.ab){bar.hidden=true;return}bar.hidden=false;bar.firstElementChild.style.width=(left/TURN*100)+"%";bar.classList.toggle("hot",left<10000);
+  const pl=s.p[s.cur],tot=TURN+(s.ext?BONUS:0),left=Math.max(0,Math.min(tot,s.dl-sNow()));
+  if(pl.ab){bar.hidden=true;return}bar.hidden=false;bar.firstElementChild.style.width=(left/tot*100)+"%";bar.classList.toggle("hot",left<10000);
   bar.querySelector("b").textContent=Math.ceil(left/1000)+" s";
-  const ch=root.querySelector(".nchip.cur i");if(ch)ch.style.setProperty("--t",(left/TURN*360)+"deg")}
+  const ch=root.querySelector(".nchip.cur i");if(ch)ch.style.setProperty("--t",(left/tot*360)+"deg")}
+/* il a joué pendant ses 30 s : + 20 s (une fois par tour), petit « +20 s » sur le chrono */
+function bonusFx(){const bar=$("#sNetT"),e=document.createElement("em");e.textContent="+20 s";bar.appendChild(e);setTimeout(()=>e.remove(),1600)}
 /* joueurs en haut du plateau (3 ou 4 joueurs) */
 function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;if(!s||s.p.length<3){el.hidden=true;return}el.hidden=false;
   el.style.setProperty("--n",s.p.length);
@@ -1035,20 +1038,21 @@ function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;if(!s||s.p.le
 /* revenu après une absence : bouton pour reprendre la main */
 function backBar(){const b=$("#sBackNet"),s=NET.s,pl=s&&s.p[NET.me];const show=!!(pl&&pl.ab&&!pl.left&&s.ph==="play");b.hidden=!show}
 function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);$("#sNetT").hidden=true;
-  const s=NET.s,rank=(s.ev&&s.ev.rank&&s.ev.rank.length?s.ev.rank:s.p.map((_,i)=>i).sort((a,b)=>s.p[b].tot-s.p[a].tot)),place=rank.indexOf(NET.me),won=place===0&&(s.p.length<2||s.p[rank[0]].tot>s.p[rank[1]].tot);
+  const s=NET.s,rank=(s.ev&&s.ev.rank&&s.ev.rank.length?s.ev.rank:s.p.map((_,i)=>i).sort((a,b)=>s.p[b].tot-s.p[a].tot)),place=rank.indexOf(NET.me),stay=s.p.filter(x=>!x.bot&&!x.left),top=stay.length?Math.max(...stay.map(x=>x.tot)):-1,mine=s.p[NET.me],won=!mine.left&&mine.tot===top&&!(s.ev&&s.ev.abandon);
   saveRoom(null);busy();paintHud();chips();hud();hint("");say("");
   ga("enligne_partie_fin",{joueurs:s.p.length,place:place+1,score:s.p[NET.me].tot,abandon:s.ev&&s.ev.abandon?"oui":"non"});
   ko(won?"Victoire":"Fin de partie",won?"K.O. !":(place+1)+(place?"e":"er"));if(won)sfx.ko();else sfx.heavy();
   mus.stop(.8);setTimeout(()=>{if(G.phase==="end")mus.play(won?"victoire":"defaite")},700);
-  setTimeout(()=>{if(G.phase!=="end")return;modal(`<h3 class="sark">${won?"Victoire !":place===0?"Égalité":"Perdu…"}</h3>
+  setTimeout(()=>{if(G.phase!=="end")return;modal(`<h3 class="sark">${won?(stay.filter(x=>x.tot===top).length>1?"Égalité !":"Victoire !"):"Perdu…"}</h3>
     <p>${s.ev&&s.ev.abandon?"Partie arrêtée : tout le monde est parti.":won?"Tu as battu tout le monde en ligne.":`Tu finis ${place+1}${place?"e":"er"} sur ${s.p.length}.`}</p>
-    <ol class="nrank">${rank.map((i,k)=>{const p=s.p[i];return`<li${i===NET.me?' class="me"':""}><b>${k+1}</b>${avSvg(p.av,30,p.ps)}<span>${E(p.ps)}</span><em>${p.tot}</em></li>`}).join("")}</ol>
+    <ol class="nrank">${rank.map((i,k)=>{const p=s.p[i];return`<li${i===NET.me?' class="me"':""}><b>${k+1}</b>${avSvg(p.av,30,p.ps)}<span class="nm">${E(p.ps)}</span><em>${p.tot}</em></li>`}).join("")}</ol>
+    <p class="srank1" id="nBilan">${(s.h0||0)>=2?"Classement en ligne : mise à jour…":"Partie contre le robot : elle ne compte pas au classement."}</p>
     <button class="sbtn gold" id="nAgain" type="button">Rejouer en ligne</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
-    m=>{m.querySelector("#nAgain").onclick=()=>{ga("enligne_rejouer");$("#sModal").hidden=true;netClose();close();setTimeout(quick,300)};m.querySelector("#sBack").onclick=()=>{netClose();close()}})},1800)}
+    m=>{if((s.h0||0)>=2)setTimeout(()=>loadNRank(true,()=>bilan()),2500);m.querySelector("#nAgain").onclick=()=>{ga("enligne_rejouer");$("#sModal").hidden=true;netClose();close();setTimeout(quick,300)};m.querySelector("#sBack").onclick=()=>{netClose();close()}})},1800)}
 function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
   if(root){root.classList.remove("net","multi");$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetT").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
 /* lecture seule pour les tests automatiques : dernier état reçu du serveur */
-try{Object.defineProperty(window,"__yamsNet",{get:()=>NET.s?JSON.parse(JSON.stringify({v:NET.s.v,cur:NET.s.cur,me:NET.me,ev:NET.s.ev&&{k:NET.s.ev.k,v:NET.s.ev.v}})):null})}catch(e){}
+try{Object.defineProperty(window,"__yamsNet",{get:()=>NET.s?JSON.parse(JSON.stringify({room:NET.room,ext:NET.s.ext,v:NET.s.v,cur:NET.s.cur,me:NET.me,ev:NET.s.ev&&{k:NET.s.ev.k,v:NET.s.ev.v}})):null})}catch(e){}
 function netQuit(){modal(`<h3 class="sark">Quitter ?</h3><p>Le robot jouera à ta place jusqu'à la fin de la partie.</p>
   <button class="sbtn gold" id="sStay" type="button">Continuer la partie</button><button class="sbtn" id="sLeave" type="button">Quitter</button>`,
   m=>{m.querySelector("#sStay").onclick=()=>{$("#sModal").hidden=true};m.querySelector("#sLeave").onclick=()=>{ga("enligne_abandon",{tour:G.turn});rsend({t:"leave"});setTimeout(()=>{netClose();close()},150)}})}
@@ -1057,16 +1061,43 @@ function netQuit(){modal(`<h3 class="sark">Quitter ?</h3><p>Le robot jouera à t
 const netHTML=()=>netOn()?`<div class="storybox net" id="netBox"><div class="nb-ic" aria-hidden="true">${[0,1,2,3].map(i=>`<i style="--i:${i}"></i>`).join("")}</div>
   <small>En ligne · <i class="nb-dot"></i><span id="netN"></span></small><h2>Partie rapide</h2>
   <p>De 2 à 4 joueurs, tours de 30 s. On démarre dès qu'il y a du monde.</p>
-  <button id="netGo" type="button">Trouver des adversaires</button></div>`:"";
-window.netBind=()=>{const b=document.getElementById("netGo");if(b)b.onclick=e=>{e.stopPropagation();quick()};paintN();lobby()};
+  <button id="netGo" type="button">Trouver des adversaires</button><div id="netRank">${nRankBox()}</div></div>`:"";
+window.netBind=()=>{const b=document.getElementById("netGo");if(b)b.onclick=e=>{e.stopPropagation();quick()};paintN();lobby();loadNRank();bindNRank()};
+/* ---------- classement en ligne : victoires / défaites, meilleur score en avant ----------
+   classement_enligne/{uid} = {pseudo,victoires,defaites,parties,record}, écrit par le serveur à la fin de chaque partie
+   (au moins 2 joueurs humains). Trié par victoires, puis le moins de défaites, puis le record. */
+let NRANK=null,nrAt=0,nrBusy=false;
+function loadNRank(force,then){if(typeof DB==="undefined"||!DB||nrBusy)return;if(!force&&Date.now()-nrAt<60000)return;nrBusy=true;nrAt=Date.now();
+  DB.collection("classement_enligne").orderBy("parties","desc").limit(200).get().then(q=>{
+    NRANK=q.docs.map(d=>{const x=d.data()||{};return{u:d.id,p:String(x.pseudo||"").slice(0,30),v:Math.max(0,x.victoires|0),d:Math.max(0,x.defaites|0),r:Math.max(0,Math.min(1200,x.record|0))}})
+      .filter(x=>x.p).sort((a,b)=>b.v-a.v||a.d-b.d||b.r-a.r);
+    if(typeof window.avNeed==="function")window.avNeed(NRANK.map(x=>x.p),paintNRank);paintNRank();if(then)then()}).catch(()=>{}).then(()=>{nrBusy=false})}
+const nrRow=(x,i,u)=>`<li${x.u===u?' class="me"':""}><b>${i+1}</b>${typeof window.avHead==="function"?window.avHead(x.p):""}<span>${E(x.p)}</span><i class="nr-vd">${x.v} V · ${x.d} D</i><em title="Meilleur score">★ ${x.r}</em></li>`;
+function nRankBox(){if(!NRANK||!NRANK.length)return"";const u=myUid(),i=u?NRANK.findIndex(x=>x.u===u):-1;
+  return`<div class="sb-rank nr" id="netRankBox" role="button" tabindex="0" aria-label="Voir tout le classement en ligne"><span class="sb-rt">Classement en ligne</span>
+  <ol>${NRANK.slice(0,3).map((x,k)=>nrRow(x,k,u)).join("")}${i>3?'<li class="gap">…</li>':""}${i>2?nrRow(NRANK[i],i,u):""}</ol><span class="sb-more">Voir tout →</span></div>`}
+function paintNRank(){const el=document.getElementById("netRank");if(el){el.innerHTML=nRankBox();bindNRank()}
+  const sh=document.getElementById("netRankAll");if(sh)openNRank()}
+function bindNRank(){const rk=document.getElementById("netRankBox");if(!rk)return;rk.onclick=e=>{e.stopPropagation();openNRank();loadNRank(true)};
+  rk.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();rk.click()}}}
+function openNRank(){if(typeof openSheet!=="function")return;const u=myUid();
+  const body=!NRANK?`<p class="hint">Chargement…</p>`:!NRANK.length?`<p class="hint">Personne n'a encore fini de partie en ligne. Lance une partie rapide !</p>`
+    :`<ol class="rank nrk">${NRANK.map((x,k)=>nrRow(x,k,u)).join("")}</ol>`;
+  openSheet(`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Classement en ligne</h3><div class="sub" id="netRankAll">Victoires et défaites des parties en ligne à 2 joueurs ou plus (pas contre le robot). Quitter une partie compte comme une défaite. ★ = meilleur score.</div>${body}`);
+  ga("enligne_classement_ouvert")}
+/* fin de partie : ton bilan en ligne */
+function bilan(){const el=document.getElementById("nBilan"),u=myUid();if(!el||!NRANK)return;const i=NRANK.findIndex(x=>x.u===u);if(i<0){el.textContent="";return}
+  const x=NRANK[i];el.innerHTML=`En ligne : <b>${x.v}</b> victoire${x.v>1?"s":""} · <b>${x.d}</b> défaite${x.d>1?"s":""} · record <b>${x.r}</b> · <b>${i+1}${i?"e":"er"}</b> au classement`}
 /* au démarrage : lien d'invitation (?salle=…), accès de test (?enligne=1), partie en cours à reprendre */
 (()=>{const q=new URLSearchParams(location.search),sal=(q.get("salle")||"").toUpperCase(),on=q.get("enligne");
-  if(on!=null)try{on==="0"?localStorage.removeItem(NKEY_ON):localStorage.setItem(NKEY_ON,"1")}catch(e){}
-  if(/^[A-Z0-9]{6}$/.test(sal)){try{localStorage.setItem(NKEY_ON,"1")}catch(e){}NET.pend=sal;ga("enligne_lien_invitation")}
+  if(on!=null)try{on==="0"?localStorage.setItem(NKEY_ON,"0"):localStorage.removeItem(NKEY_ON)}catch(e){}
+  /* lien d'invitation : pas d'écran d'accueil ni de présentation de saison, directement la connexion puis la salle */
+  if(/^[A-Z0-9]{6}$/.test(sal)){try{localStorage.removeItem(NKEY_ON);if(typeof SEASON!=="undefined"&&SEASON){localStorage.setItem("yams-saison-vue",SEASON.key);localStorage.setItem("yams-podium-vu",SEASON.key)}}catch(e){}
+    NET.pend=sal;ga("enligne_lien_invitation");try{if(window.splashGo)splashGo()}catch(e){}}
   if(on!=null||sal){q.delete("salle");q.delete("enligne");try{history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash)}catch(e){}}})();
 function netAcct(){if(!netOn())return;const u=myUid();
   if(NET.lob&&NET.lob.uid!==u)lobbyReset();else lobby();
-  if(!u){if(NET.pend&&Acc.ready&&!NET.askedPend){NET.askedPend=true;askLogin(()=>netAcct())}return}
+  if(!u){if(NET.pend&&Acc.ready&&!NET.askedPend){NET.askedPend=true;askLogin(()=>netAcct());setTimeout(()=>{if(typeof toast==="function")toast("Connecte-toi pour rejoindre la partie 🎲")},400)}return}
   if(NET.pend){const id=NET.pend;NET.pend=null;return joinRoom(id)}
   if(!NET.room){const id=savedRoom();if(id){NET.room=id;busy();roomWs()}}}
 

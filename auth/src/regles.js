@@ -58,3 +58,10 @@ export function botPick(sc, v) {
 export function within(h, v) { const c = counts(v); for (const x of h) { if (!c[x]) return false; c[x]--; } return true; }
 function d6() { const b = new Uint8Array(1); do crypto.getRandomValues(b); while (b[0] >= 252); return 1 + (b[0] % 6); } // sans biais
 export const dice = n => Array.from({ length: n }, d6);
+
+/* classement en ligne : victoire = meilleur total parmi ceux restés jusqu'au bout (égalité : victoire pour chacun), quitter = défaite */
+export function results(s) {
+  const humans = s.p.filter(x => !x.bot), stay = humans.filter(x => !x.left);
+  const top = stay.length ? Math.max(...stay.map(x => total(x.sc))) : -1;
+  return humans.map(x => ({ uid: x.uid, ps: x.ps, win: !x.left && total(x.sc) === top && !(s.ev && s.ev.abandon), score: total(x.sc) }));
+}

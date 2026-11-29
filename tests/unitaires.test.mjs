@@ -194,5 +194,10 @@ for (let i = 0; i < 300; i++) { const sc = {}; const libres = R.ALL.filter(() =>
   if (sc[k] != null || (keep && !R.within(keep, v))) robotOk = false }
 t("en ligne : le robot choisit toujours une case libre et garde des dés sortis", robotOk);
 
+const P = (ps, chance, o = {}) => ({ uid: "u" + ps, ps, sc: { chance }, ...o });
+let res = R.results({ p: [P("a", 20), P("b", 25), P("c", 25)], ev: { k: "end" } });
+t("classement en ligne : égalité en tête = victoire pour les deux", eq(res.map(x => x.win), [false, true, true]));
+res = R.results({ p: [P("a", 30, { left: true }), P("b", 10), P("r", 29, { bot: true })], ev: { k: "end" } });
+t("classement en ligne : partir = défaite, robot ignoré", eq(res.map(x => [x.ps, x.win]), [["a", false], ["b", true]]));
 console.log(`\n${n - f}/${n} tests unitaires réussis`);
 process.exit(f ? 1 : 0);

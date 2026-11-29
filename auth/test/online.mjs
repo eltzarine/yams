@@ -80,14 +80,17 @@ rb.send({ t: "roll", v: [1, 2, 3, 4, 5], h: [] });
 await wait(150); ok(ra.s.th === 0, "un joueur qui n'a pas la main ne peut pas lancer");
 ra.send({ t: "pick", k: "chance" });
 await wait(150); ok(ra.s.p[0].sc.chance == null, "pas de case sans avoir lancé");
+const dl0 = ra.s.dl;
 ra.send({ t: "roll", v: [6, 6, 6, 2, 1], h: [] });
 ok(await until(() => ra.s.th === 1 && rb.s.v.join() === "6,6,6,2,1"), "lancer reçu par tout le monde");
+ok(ra.s.ext && ra.s.dl - dl0 === 2000, "il a joué : + 20 s sur son tour (2 s ici)");
 ra.send({ t: "hold", h: [6, 6, 6] });
 ok(await until(() => rb.s.h.join() === "6,6,6"), "dés gardés visibles chez les autres");
 ra.send({ t: "roll", v: [5, 5, 6, 3, 1], h: [6, 6, 6] });
 await wait(150); ok(ra.s.th === 1, "triche refusée : les dés gardés ne peuvent pas changer");
 ra.send({ t: "roll", v: [6, 6, 6, 6, 3], h: [6, 6, 6] });
 ok(await until(() => ra.s.th === 2), "relance avec les dés gardés");
+ok(ra.s.dl - dl0 === 2000, "le bonus ne compte qu'une fois par tour");
 ra.send({ t: "pick", k: "six" });
 ok(await until(() => ra.s.p[0].sc.six === 24 && ra.s.cur === 1), "case inscrite, points comptés par le serveur, au suivant");
 ok(rb.s.ev.k === "pick" && rb.s.ev.c === "six" && rb.s.ev.pts === 24, "le coup est annoncé à tous");
@@ -122,6 +125,12 @@ ra.send({ t: "leave" });
 ok(await until(() => rb2.s.p[0].ab && rb2.s.p[0].left), "Alice a quitté : le robot joue pour elle");
 rb2.send({ t: "leave" });
 ok(await until(() => rb2.s.ph === "end" || ra.closed), "tout le monde est parti : partie close");
+const fw = async () => (await (await fetch("http://127.0.0.1:8797/writes")).json());
+ok(await until(() => true) && (await (async () => { for (let i = 0; i < 40; i++) { if ((await fw()).length) return true; await wait(100) } return false })()), "fin de partie à 2 joueurs : classement écrit par le serveur");
+const w1 = (await fw())[0], ws1 = w1.body.writes;
+ok(w1.auth === "Bearer tok" && /classement_enligne/.test(ws1[0].update.name) && ws1.length === 2, "une ligne par joueur dans classement_enligne");
+ok(ws1.every(x => x.updateTransforms[0].fieldPath === "defaites"), "partie quittée : défaite pour chacun");
+ok(ws1.some(x => x.update.fields.pseudo.stringValue === a.ps) && ws1.every(x => x.updateTransforms.some(t => t.fieldPath === "record")), "pseudo et record envoyés");
 
 /* ---------- 4 joueurs : départ immédiat ---------- */
 const go4 = await client("/ws/lobby", d.token), le = await client("/ws/lobby", e.token);
@@ -160,5 +169,7 @@ for (let n = 0; n < 13; n++) {
 ok(await until(() => solo.s.ph === "end", 10000), "fin de partie après 13 tours chacun");
 ok(Object.keys(solo.s.p[0].sc).length === 13 && Object.keys(solo.s.p[1].sc).length === 13, "13 cases remplies pour chacun");
 ok(solo.s.ev.k === "end" && solo.s.ev.rank.length === 2, "classement de fin envoyé");
+await wait(500);
+ok((await fw()).length === 1, "partie contre le robot : ne compte pas au classement");
 console.log(fails ? `\n${fails} échec(s)` : "\nTout est bon");
 process.exit(fails ? 1 : 0);
