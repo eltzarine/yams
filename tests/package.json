@@ -1,11 +1,12 @@
 {
   "name": "yams-tests",
   "private": true,
-  "description": "Tests automatiques de Yam's : règles Firestore, parcours complet (vrai SDK Firebase sur émulateurs), ménage",
+  "description": "Tests automatiques de Yam's : unitaires (points, boss, pouvoirs), règles Firestore, parcours complet (vrai SDK Firebase sur émulateurs), accueil et mode histoire avec les dés 3D, ménage",
   "type": "module",
   "scripts": {
     "pretest": "cp ../auth/firestore.rules firestore.rules",
-    "test": "firebase emulators:exec --only firestore,auth --project demo-yams \"node regles.test.mjs && python3 parcours.py && python3 classement.py && python3 menage.py\""
+    "test": "node unitaires.test.mjs && firebase emulators:exec --only firestore,auth --project demo-yams \"python3 tous.py\"",
+    "test:unitaires": "node unitaires.test.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^3.0.4",

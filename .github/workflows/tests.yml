@@ -1,6 +1,7 @@
 name: Tests
 
-# Règles Firestore, parcours complet, classement contre Nico de l'appli avec le vrai SDK Firebase sur émulateurs, ménage.
+# Unitaires (points, boss, pouvoirs), règles Firestore, parcours complet, classement contre Nico, accueil et mode histoire avec les dés 3D
+# (vrai SDK Firebase sur émulateurs), ménage.
 # Lancés à chaque push et pull request, et avant chaque mise en ligne (appelés par pages.yml et deploy-auth.yml).
 on:
   push:

@@ -1,0 +1,70 @@
+# Mode histoire de bout en bout, avec les vrais dés 3D : un combat complet contre Nico (13 tours), l'écran de fin,
+# le partage du score (et la réparation de la bande noire de l'iPhone qui suit), la copie du lien quand le partage
+# n'existe pas, la revanche, le retour au club, et le score enregistré sur le compte (Firestore).
+# Lancé par « npm test » (voir package.json), sur les émulateurs Firebase.
+import sys,os,time,re;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from commun import *
+from playwright.sync_api import sync_playwright
+# faux partage du téléphone : on note ce qui est partagé, et chaque appel de la réparation iPhone d'après partage
+ESPION="""window.__partages=[];window.__reparations=0;
+Object.defineProperty(navigator,'share',{configurable:true,writable:true,value:async d=>{__partages.push(d)}});
+Object.defineProperty(window,'__yamsApresPartage',{configurable:true,get(){return()=>{__reparations++}},set(f){}});
+localStorage.setItem('yamsSon','0');localStorage.setItem('yamsMusique','0');
+/* test plus rapide : les pauses du jeu (annonces, tour de Nico) durent 4 fois moins ; la physique des dés ne change pas */
+const _st=window.setTimeout;window.setTimeout=(f,ms,...a)=>_st(f,ms>=300?ms/4:ms,...a);"""
+def attend(pg,js,ms=30000):
+    try:pg.wait_for_function(js,timeout=ms);return True
+    except Exception:return False
+with sync_playwright() as p:
+    br=navigateur(p)
+    rq("PATCH","joueurs/uL",{"fields":{"pseudo":sval("Léo")}})
+    pg=telephone(br,"Léo",ESPION);pg.goto(APP);pg.evaluate(SEEN+DEFI);pg.reload();attend(pg,"!document.getElementById('dLoad')")
+    pg.evaluate("__login('uL','Léo')");pg.wait_for_timeout(1500);pg.click("#btnPlay");pg.wait_for_selector("#storyGo",timeout=10000)
+    ok("jouer l'histoire" in pg.inner_text("#storyGo").lower(),"bloc « Mode histoire · Chapitre 1 » sur l'accueil")
+    pg.click("#storyGo");pg.wait_for_selector("#story:not([hidden])",timeout=10000)
+    ok("Léo" in pg.inner_text("#sAcct") and pg.inner_text("#sNmB")=="Nico","combat ouvert : Léo contre Nico")
+    pg.wait_for_timeout(800);pg.evaluate("document.getElementById('sVs').click()");t0=time.time()  # passe l'écran « VS » s'il est encore là
+    casse=0
+    for tour in range(1,14):
+        ok_tour=attend(pg,f"document.getElementById('sTour').textContent==='{tour}'&&!document.getElementById('sGrid').classList.contains('bot')&&/Tape 2 fois pour lancer/.test(document.getElementById('sHint').textContent)",60000)
+        if not ok_tour:ok(False,f"tour {tour} : à moi de jouer");break
+        for essai in range(5):  # un lancer ; s'il casse (dé penché ou monté sur un autre), on le relance
+            x,y=coin_libre(pg,"#sZone");double_tap(pg,x,y)
+            attend(pg,"!document.querySelector('#sGrid .sc.wait')||/relancer/.test(document.getElementById('sHint').textContent)",20000)
+            if not pg.locator("#sGrid .sc.wait").count():break
+            casse+=1;pg.wait_for_timeout(300)
+        c=pg.locator("#sGrid .sc.hot")
+        if not c.count():c=pg.locator("#sGrid .sc:not(.done)")  # rien ne rapporte : on raye une case
+        k=c.first.get_attribute("data-k");c.first.click();pg.wait_for_timeout(300)
+        if tour==1:ok(pg.locator(f"#sGrid .sc[data-k='{k}'].done").count()==1 or pg.locator("#sGrid.bot").count()==1,"tour 1 : case inscrite, Nico joue ensuite")
+    ok(attend(pg,"!document.getElementById('sModal').hidden&&document.getElementById('sShare')",60000),f"13 tours joués ({time.time()-t0:.0f} s, {casse} lancer(s) cassé(s) relancé(s))")
+    me,nico=[int(x) for x in pg.eval_on_selector_all("#sBox .sres div","e=>e.map(x=>x.lastChild.textContent.trim())")]
+    won=me>nico;print("   score",me,"à",nico,flush=True)
+    titre=pg.inner_text("#sBox h3")
+    ok(titre==("Victoire !" if won else "Égalité" if me==nico else "Perdu…"),"écran de fin : "+titre)
+    ok(int(pg.inner_text("#sScMe"))==me and int(pg.inner_text("#sScB"))==nico,"score de fin = score affiché en haut")
+    ok(pg.locator("#sBox #sAgain").count()==1 and pg.locator("#sBox #sBack").count()==1,"boutons Rejouer / Revanche et Retour au club")
+    # ---------- partage ----------
+    pg.click("#sShare");pg.wait_for_timeout(800);pt=pg.evaluate("__partages")
+    page="nico/" if won else "nico-gagne/"
+    ok(len(pt)==1 and pt[0]["url"].endswith(page) and f"{me} à {nico}" in pt[0]["text"],"partage : bon lien ("+page+") et score dans le message")
+    ok(pg.evaluate("__reparations")>=1,"partage : réparation de la bande noire iPhone lancée après la fenêtre de partage")
+    ok(pg.inner_text("#sShare")!=("Partager mon score" if won else "Partager ma honte"),"bouton de partage : message de remerciement")
+    pg.evaluate("navigator.share=undefined");pg.click("#sShare");pg.wait_for_timeout(800)
+    cp=pg.evaluate("navigator.clipboard.readText().catch(e=>'erreur '+e)")
+    ok("copié" in pg.inner_text("#sShare").lower() and page in cp and f"{me} à {nico}" in cp,"sans partage : lien et score copiés ("+pg.inner_text("#sShare")+" / "+cp[-40:]+")")
+    # ---------- enregistrement sur le compte ----------
+    pg.wait_for_timeout(2500)
+    d,st=rq("GET","histoire/uL");n=fields(d).get("nico",{}) if st==200 else {}
+    ok(st==200 and n.get("record")==me and n.get("parties")==1 and n.get("battu")==won,"combat enregistré sur le compte de Léo "+str({k:n.get(k) for k in ("record","parties","victoires","battu")}))
+    d,st=rq("GET","classement_nico/uL");f=fields(d) if st==200 else {}
+    ok(st==200 and f.get("pseudo")=="Léo" and f.get("record")==me,"Léo au classement contre Nico avec "+str(f.get("record")))
+    # ---------- revanche, puis retour au club ----------
+    pg.click("#sAgain");pg.wait_for_timeout(1200)
+    ok(pg.inner_text("#sTour")=="1" and pg.inner_text("#sScMe")=="0" and pg.locator("#sModal[hidden]").count()==1,"revanche : nouveau combat, tour 1, 0 point")
+    pg.click("#sQuit");pg.wait_for_timeout(1200)
+    ok(pg.locator("#story[hidden]").count()==1 and pg.locator("#storyGo").count()==1,"quitter avant de lancer : retour direct au club")
+    ok(str(me) in pg.inner_text("#storyBox"),"accueil : record de "+str(me)+" affiché sur le bloc Nico")
+    ok(not pg.errs,"mode histoire : aucune erreur JavaScript")
+    br.close()
+fin("Histoire")
