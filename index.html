@@ -731,6 +731,21 @@ thead th .gtag{display:block;font-size:11px;line-height:1.1;margin:1px 0 0}
 .acc.welcome{text-align:center;align-items:stretch;padding-top:8px}
 .acc.welcome .wdice{font-size:56px;line-height:1;margin:0 0 6px}
 /* avatar « habitué du bar » (pixel art) */
+.avnew{position:fixed;z-index:30;max-width:min(250px,72vw);background:#F4EFE3;color:#3a2a1a;font:600 15px/1.25 "Barlow",sans-serif;padding:9px 12px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;animation:avNew .35s ease-out both;transition:opacity .3s}
+.avnew b{color:#B8860B}
+.avnew::before{content:"";position:absolute;top:-7px;right:var(--ax,16px);border:7px solid transparent;border-top:0;border-bottom-color:#F4EFE3}
+.avnew.off{opacity:0}
+@keyframes avNew{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes avGlow{0%,100%{box-shadow:0 0 0 2px var(--gold),0 0 6px 1px rgba(233,185,73,.4)}50%{box-shadow:0 0 0 2px var(--gold),0 0 16px 5px rgba(233,185,73,.85)}}
+.iconbtn.acctbtn.glow{animation:avGlow 1.2s ease-in-out infinite;border-color:var(--gold)}
+@media (prefers-reduced-motion:reduce){.avnew{animation:none}.iconbtn.acctbtn.glow{animation:none;box-shadow:0 0 0 2px var(--gold),0 0 12px 3px rgba(233,185,73,.75)}}
+.accav .new{font:700 11px/1 "Barlow",sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#1B2620;background:var(--gold);border-radius:999px;padding:3px 7px}
+.rav{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:7px;overflow:hidden;background:#2b5a3a;line-height:0}
+.rav svg{width:100%;height:100%;display:block}
+.rav.ini{background:var(--line);color:var(--muted);font:700 17px/1 "Barlow Condensed",sans-serif;border-radius:50%}
+.rank li .rav{flex:none;margin-right:-2px;font-weight:700}
+.pod .rav{width:56px;height:56px;border-radius:10px;margin:0 auto 6px;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+.pod .rav.ini{background:rgba(255,255,255,.18);color:#fff;font-size:26px;border-radius:50%}
 .avi{display:inline-block;flex:none;overflow:hidden;border-radius:6px;background:#2b5a3a;line-height:0}
 .avi svg{width:100%;height:100%;display:block}
 .acctbtn .avi{width:26px;height:26px;margin-left:-4px;border-radius:50%}
@@ -1495,7 +1510,7 @@ function showIntro(){return new Promise(done=>{
 const CONF_COLORS=["#E9B949","#FFFFFF","#C2362F","#8EA8FF","#E9B949","#7ED1A6"];
 function showPodium(s,r){return new Promise(done=>{
   const th=s.th,top=r.slice(0,3),ch=top[0];
-  const col=(x,pl)=>x?`<div class="col c${pl}"><div class="nmx s-n${pl}">${pl===1?`<span class="s-sm">${markHTML(th,"#E9B949",60,20,"Champion de la saison")}</span>`:""}<div class="who">${nm(x.n)}</div><div class="pts">${x.t}</div></div><div class="step st${pl} s-b${pl}">${pl}</div></div>`:`<div class="col"></div>`;
+  const col=(x,pl)=>x?`<div class="col c${pl}"><div class="nmx s-n${pl}">${pl===1?`<span class="s-sm">${markHTML(th,"#E9B949",60,20,"Champion de la saison")}</span>`:""}${typeof avHead==="function"?avHead(x.n):""}<div class="who">${nm(x.n)}</div><div class="pts">${x.t}</div></div><div class="step st${pl} s-b${pl}">${pl}</div></div>`:`<div class="col"></div>`;
   const conf=Array.from({length:36},(_,i)=>`<span class="cf" style="left:${(i*37)%100}%;background:${CONF_COLORS[i%6]};animation-delay:${(2.3+((i*7)%20)/10).toFixed(1)}s;animation-duration:${(2.6+((i*13)%15)/10).toFixed(1)}s"></span>`).join("");
   const o=overlay(`<div class="conf" aria-hidden="true">${conf}</div><div class="in">
     <p class="kick s-t0">Fin de la saison ${esc(th.n)}</p>
@@ -1516,7 +1531,7 @@ async function seasonFlow(){
   if(prevPromise){
     const res=await Promise.race([prevPromise,new Promise(ok=>setTimeout(()=>ok(null),2500))]);
     if(res){prevPromise=null;try{localStorage.setItem(POD_KEY,res.s.key)}catch(e){}
-      if(res.r.length)await showPodium(res.s,res.r)}
+      if(res.r.length){if(typeof avNeed==="function")await Promise.race([avNeed(res.r.slice(0,3).map(x=>x.n)),new Promise(t=>setTimeout(t,1500))]);await showPodium(res.s,res.r)}}
   }
   let seen=null;try{seen=localStorage.getItem(SEEN_KEY)}catch(e){}
   if(seen!==SEASON.key)await showIntro();
@@ -1644,10 +1659,11 @@ function histHTML(){
   if(!HIST)return msg("Chargement…");
   if(!HIST.length)return msg("Aucune partie cette saison pour l'instant. Les parties s'enregistrent automatiquement à la fin.");
   const r=seasonRank(HIST),st=histStats(),yi=ALL.indexOf("yams"),rec=houseRecord();
+  if(typeof avNeed==="function")avNeed((ui.rankAll?r:r.slice(0,3)).map(x=>x.n),refreshHist);
   const yams=HIST.reduce((a,g)=>a+(g.sheet?g.sheet.filter(x=>x.v[yi]>0).length:0),0);
   return`${head}${sub(HIST.length)}
   <div class="hsec">Classement · meilleur score de chacun</div>
-  <ol class="rank srank">${(ui.rankAll?r:r.slice(0,3)).map((x,i)=>`<li><b>${i+1}</b><span>${nm(x.n)}${i===0?`<span class="lmk">${markHTML(th,"currentColor",28,10,"Leader de la saison")}</span>`:""}<small>Meilleur score le ${esc(fmtDayShort(x.date))}</small></span><em>${x.t}</em></li>`).join("")}</ol>
+  <ol class="rank srank">${(ui.rankAll?r:r.slice(0,3)).map((x,i)=>`<li><b>${i+1}</b>${typeof avHead==="function"?avHead(x.n):""}<span>${nm(x.n)}${i===0?`<span class="lmk">${markHTML(th,"currentColor",28,10,"Leader de la saison")}</span>`:""}<small>Meilleur score le ${esc(fmtDayShort(x.date))}</small></span><em>${x.t}</em></li>`).join("")}</ol>
   ${r.length>3?`<button class="replay" id="rankAll" style="margin:-6px auto 10px">${ui.rankAll?"Réduire le classement":`Voir tout le classement (${r.length} joueurs)`}</button>`:""}
   <div class="tiles"><div><b>${HIST.length}</b><small>Partie${HIST.length>1?"s":""} jouée${HIST.length>1?"s":""}</small></div><div><b>${st?fmtAvg(st.avg):"–"}</b><small>Moyenne</small></div><div><b>${yams}</b><small>Yams réussi${yams>1?"s":""}</small></div></div>
   ${rec?`<div class="allrec"><div><span class="tag">Toutes saisons</span><span class="lb">Record absolu${rec.n?` · <strong>${nm(rec.n)}</strong>`:""}</span></div><b>${rec.t}</b></div>`:""}
@@ -2741,6 +2757,22 @@ function setAvatar(c){if(!Acc.user||!avOk(c))return;Acc.avatar=c;try{localStorag
 /* avatar du joueur connecté, en SVG (vide s'il n'en a pas choisi) */
 function myAvatarSVG(size){return Acc.user&&Acc.avatar&&window.YamsAvatar?YamsAvatar.svg(Acc.avatar,size):""}
 window.myAvatarSVG=myAvatarSVG;
+/* têtes des joueurs dans les classements : pseudo → avatar, lu dans joueurs/* (public), gardé en mémoire.
+   Invité (#guest) ou compte sans avatar : un rond avec l'initiale. */
+const AVS=new Map(),AVQ=new Set(),avCbs=new Set();
+function avOf(n){if(isMe(n))return Acc.avatar;return AVS.get(pkey(n))||null}
+function avNeed(names,cb){
+  const miss=[...new Set((names||[]).map(n=>String(n||"").trim()).filter(n=>n&&!isGuestN(n)&&!AVS.has(pkey(n))&&!AVQ.has(pkey(n))))];
+  if(!miss.length||!DB){if(!AVQ.size)return Promise.resolve();if(cb)avCbs.add(cb);return Promise.resolve()}
+  if(cb)avCbs.add(cb);miss.forEach(n=>AVQ.add(pkey(n)));
+  const ch=[];for(let i=0;i<miss.length;i+=30)ch.push(miss.slice(i,i+30));
+  return Promise.all(ch.map(c=>DB.collection("joueurs").where("pseudo","in",c).get()
+    .then(q=>q.docs.forEach(d=>{const x=d.data()||{};if(x.pseudo&&avOk(x.avatar))AVS.set(pkey(x.pseudo),x.avatar)})).catch(()=>{})))
+  .then(()=>{let got=false;miss.forEach(n=>{const k=pkey(n);if(AVS.get(k))got=true;else AVS.set(k,null);AVQ.delete(k)});
+    const f=[...avCbs];avCbs.clear();if(got)f.forEach(x=>{try{x()}catch(e){}})})}
+function avHead(n,cls){const c=avOf(n),sv=c&&window.YamsAvatar?YamsAvatar.svg(c,40):"",b=String(isGuestN(n)?baseN(n):n||"").trim();
+  return`<span class="rav${sv?"":" ini"}${cls?" "+cls:""}" aria-hidden="true">${sv||esc((b[0]||"?").toUpperCase())}</span>`}
+window.avHead=avHead;window.avNeed=avNeed;
 
 async function refreshMe(){
   try{const d=await api("/me",undefined,true);
@@ -2777,7 +2809,24 @@ function acctUI(){
 }
 function acctBtnHTML(){if(!Acc.ready||!ACC_ON)return"";const on=Acc.user&&Acc.pseudo;
   return`<button class="iconbtn acctbtn ${on?"on":""}" id="btnAcct" aria-label="${on?"Mon compte : "+esc(Acc.pseudo):"Me connecter ou créer un compte"}">${on&&Acc.avatar?`<span class="avi">${myAvatarSVG(26)}</span>`:`<span aria-hidden="true">👤</span>`}<span class="an">${on?esc(Acc.pseudo):"Me connecter"}</span></button>`}
-function bindAcctBtn(){const b=document.getElementById("btnAcct");if(b)b.onclick=accTap}
+function bindAcctBtn(){const b=document.getElementById("btnAcct");if(b){b.onclick=accTap;clearTimeout(avTipT);avTipT=setTimeout(avNewTip,900)}}
+/* nouveauté : bulle « choisis ton avatar » sous le bouton compte, une seule fois par téléphone (et pas à ceux qui en ont déjà un) */
+const AVTIP_KEY="yamsAvatarBulleVue";let avTipT=0;
+function avNewTip(){
+  const b=document.getElementById("btnAcct"),sp=document.getElementById("splash"),sh=document.getElementById("sheet");
+  if(!b||!b.offsetParent||!Acc.ready||document.querySelector(".avnew"))return;
+  if(sp&&!sp.classList.contains("hide")&&sp.isConnected)return;          /* encore sur l'écran d'accueil */
+  if(sh&&!sh.inert)return;                                               /* un volet est ouvert */
+  try{if(localStorage.getItem(AVTIP_KEY))return;localStorage.setItem(AVTIP_KEY,"1")}catch(e){return}
+  if(Acc.user&&Acc.avatar)return;
+  const logged=!!(Acc.user&&Acc.pseudo),r=b.getBoundingClientRect(),t=document.createElement("div");
+  t.className="avnew";t.setAttribute("role","status");
+  t.innerHTML=logged?"<b>Nouveau</b> : choisis ton avatar parmi les habitués du bar ! C'est ici.":"<b>Nouveau</b> : crée ton compte et choisis ton avatar parmi les habitués du bar !";
+  const R=Math.max(8,innerWidth-r.right);t.style.top=(r.bottom+10)+"px";t.style.right=R+"px";
+  t.style.setProperty("--ax",Math.max(10,Math.min(innerWidth-R-(r.left+r.width/2)-7,200))+"px");
+  document.body.appendChild(t);b.classList.add("glow");ev("avatar_bulle",{compte:logged});let done=false;
+  const end=()=>{if(done)return;done=true;clearTimeout(tm);removeEventListener("pointerdown",end,true);b.classList.remove("glow");t.classList.add("off");setTimeout(()=>t.remove(),300)};
+  const tm=setTimeout(end,7000);setTimeout(()=>addEventListener("pointerdown",end,true),250)}
 
 /* ---------- volet Compte ---------- */
 function busy(btn,on,txt){if(!btn)return;if(on){btn.dataset.t=btn.innerHTML;btn.disabled=true;btn.setAttribute("aria-busy","true");btn.textContent=txt||"Un instant…"}else{btn.disabled=false;btn.removeAttribute("aria-busy");if(btn.dataset.t)btn.innerHTML=btn.dataset.t}}
@@ -2987,7 +3036,7 @@ function accSignedIn(){
   openSheet(`${CLOSE}<h3 id="sheetTitle">${esc(Acc.pseudo)}</h3>
     <div class="sub">${Acc.email?esc(Acc.email):"Connecté"}</div>
     <div class="acc">
-      <div class="accav">${Acc.avatar?`<span class="avi">${myAvatarSVG(64)}</span>`:`<span class="avi none" aria-hidden="true">🍺</span>`}<div><b>${Acc.avatar?esc(YamsAvatar.parse(Acc.avatar).h.nom):"Pas encore d’avatar"}</b><button class="ghost" id="accAv">${Acc.avatar?"Changer d’avatar":"Choisir mon habitué"}</button></div></div>
+      <div class="accav">${Acc.avatar?`<span class="avi">${myAvatarSVG(64)}</span>`:`<span class="avi none" aria-hidden="true">🍺</span>`}<div><b>${Acc.avatar?esc(YamsAvatar.parse(Acc.avatar).h.nom):"Pas encore d’avatar <span class=\"new\">Nouveau</span>"}</b><button class="ghost" id="accAv">${Acc.avatar?"Changer d’avatar":"Choisir mon habitué"}</button></div></div>
       <div class="accrow"><span>${BIO_ICON}${BIO_T}</span>${!PK_OK?`<small>non disponible ici</small>`:Acc.passkeys?`<small class="on">✓ activé</small>`:`<button class="ghost" id="accBioOn">Activer</button>`}</div>
       <button class="secondary" id="accPriv">Données personnelles</button>
       <button class="secondary" id="accOut">Se déconnecter</button>

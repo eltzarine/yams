@@ -145,6 +145,7 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .storybox .sb-rank li b{width:16px;font:400 13px/1 "Bungee",sans-serif;color:#c8b48f}
 .storybox .sb-rank li:first-child b{color:#FFE14D}
 .storybox .sb-rank li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.storybox .sb-rank li .rav{flex:none;width:22px;height:22px;border-radius:5px}.storybox .sb-rank li .rav.ini{background:rgba(255,255,255,.12);color:#c8b48f;font-size:12px;border-radius:50%}
 .storybox .sb-rank li em{font:400 14px/1 "Bungee",sans-serif;font-style:normal;color:#FFE14D}
 .storybox .sb-rank li.me{color:#fff}.storybox .sb-rank li.me span{text-decoration:underline;text-decoration-color:rgba(255,225,77,.6);text-underline-offset:3px}
 .storybox .sb-rank li.gap{padding:0 0 0 24px;color:#8a7a60;line-height:.8}

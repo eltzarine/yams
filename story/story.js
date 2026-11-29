@@ -78,10 +78,11 @@ function loadRank(force){if(typeof DB==="undefined"||!DB||rankBusy)return;if(!fo
   DB.collection("classement_nico").orderBy("record","desc").limit(100).get().then(q=>{
     RANK=q.docs.map(d=>{const x=d.data()||{};return{u:d.id,p:String(x.pseudo||"").slice(0,30),r:Math.max(0,Math.min(1200,x.record|0)),b:!!x.battu,t:x.at&&x.at.toMillis?x.at.toMillis():Date.now()}})
       .filter(x=>x.p&&x.r>0).sort((a,b)=>b.r-a.r||a.t-b.t);
+    if(typeof window.avNeed==="function")window.avNeed(RANK.map(x=>x.p),()=>{paintBox();if(rankOpen())openRank()});
     paintBox();if(rankOpen())openRank()}).catch(()=>{}).then(()=>{rankBusy=false})}
 const rankOpen=()=>{const s=document.getElementById("sheet");return!!(s&&!s.inert&&document.getElementById("nicoRank"))};
 const place=i=>(i+1)+(i?"e":"er");
-const rankRow=(x,i,u)=>`<li${x.u===u?' class="me"':""}><b>${i+1}</b><span>${E(x.p)}${x.b?'<i class="sb-ok" title="A battu Nico">✓</i>':""}</span><em>${x.r}</em></li>`;
+const rankRow=(x,i,u)=>`<li${x.u===u?' class="me"':""}><b>${i+1}</b>${typeof window.avHead==="function"?window.avHead(x.p):""}<span>${E(x.p)}${x.b?'<i class="sb-ok" title="A battu Nico">✓</i>':""}</span><em>${x.r}</em></li>`;
 /* top 3 dans le bloc de l'accueil, + ta place si tu es plus loin */
 const rankBox=()=>{loadRank();if(!RANK||!RANK.length)return"";const u=uid(),i=u?RANK.findIndex(x=>x.u===u):-1;
   return`<div class="sb-rank" id="storyRank" role="button" tabindex="0" aria-label="Voir tout le classement contre Nico"><span class="sb-rt">Classement</span>
