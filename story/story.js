@@ -191,12 +191,12 @@ function open(ch){
   mus.pos=0;mus.load();mus.play("entree");
   /* tapis vide à chaque combat : on attend un éventuel lancer encore en cours (combat quitté en plein lancer), puis on vide */
   inflight=inflight.then(()=>{if(box)try{box.clear()}catch(e){}});
-  vs();initDice();ga("histoire_debut",{boss:b.id});
+  vs();const gen=G.gen;Promise.resolve(initDice()).then(bx=>{if(bx&&G.gen===gen&&G.phase!=="off")skinOn(b.id)});ga("histoire_debut",{boss:b.id});
 }
 function names(){const n=me();$("#sAcct .an").textContent=n;$("#sAcct").setAttribute("aria-label","Mon compte : "+n);
   $("#sPfMe .ini").textContent=(n[0]||"?").toUpperCase();$("#sNmMe").textContent=n}
 function close(){
-  G.phase="off";fxOff();unfreeze();if(G.reactGo)G.reactGo();mus.stop(.4);root.hidden=true;
+  G.phase="off";fxOff();unfreeze();skinOff();if(G.reactGo)G.reactGo();mus.stop(.4);root.hidden=true;
   if(shared){const f=inflight;shareQ=shareQ.then(()=>f).then(()=>window.yamsDice.give());shared=false;box=null;boxP=null} /* rend le tapis à l'accueil une fois le lancer en cours fini */
 document.documentElement.classList.remove("story-on");$("#sModal").hidden=true;
   if(typeof render==="function")render(); /* rafraîchit le bloc histoire de l'accueil */
@@ -260,6 +260,44 @@ const geo=d=>{const p=peek(),m=p.scene.getTransformMatrix().m,cv=p.canvas,W=cv.c
   const floor=Math.min(...live().map(x=>x.mesh.position.y));
   const t=[o.x+up[0]*h,o.y+up[1]*h,o.z+up[2]*h],c=pr(...t),s=pr(t[0]+side[0]*h,t[1]+side[1]*h,t[2]+side[2]*h);
   return{x:c[0],y:c[1],size:2*Math.hypot(s[0]-c[0],s[1]-c[1]),flat:Math.abs(up[1]),lift:(o.y-floor)/h}};
+/* ---------- dés du boss : flammes animées chez Nico, croix latines qui scintillent chez le Père Bruno ----------
+   Même tapis et même thème « yams » que l'accueil : on remplace seulement l'image des faces (et le relief pour les croix)
+   des matériaux yams_light / yams_dark, image après image ; tout est remis comme avant en quittant le combat.
+   Images : dice/assets/themes/yams/nico (12 images, 12/s) et dice/assets/themes/yams/bruno (16 images, 14/s + relief des croix). */
+const SKIN={nico:{n:12,fps:12,deco:true},bruno:{n:16,fps:14,bump:"relief.png"}};
+/* Nico : sur un dé teinté (gardé, gagnant, cassé…), les flammes gardent leurs couleurs (juste teintées) et seuls les points
+   (noirs, peu colorés) prennent la couleur foncée du dé. Copie du matériau avec ce réglage, posée sur le dé le temps du combat. */
+const DECO=`float yTint=step(0.03,distance(vColor,vec3(0.984,0.973,0.945)));
+  float ySat=max(baseColor.r,max(baseColor.g,baseColor.b))-min(baseColor.r,min(baseColor.g,baseColor.b));float yDeco=smoothstep(0.22,0.42,ySat);
+  vec3 yPip=mix(baseColor.rgb,mix(pow(vColor,vec3(2.0))*0.55,baseColor.rgb*mix(vec3(1.0),vColor,0.65),yDeco),yTint);baseColor.rgb=mix(vColor.rgb,yPip,baseColor.a);`;
+const skin={id:null,orig:null,tex:{},raf:0,i:0,last:0};
+function skinTex(o,url,scene){const t=new o.constructor(url,scene,false,o.invertY!=null?o.invertY:o._invertY);
+  t.hasAlpha=o.hasAlpha;t.wrapU=o.wrapU;t.wrapV=o.wrapV;return t}
+function skinOn(id){const cfg=SKIN[id],p=peek();if(!cfg||!p){skinOff();return}
+  let mats=p.scene.materials.filter(m=>/^yams_(light|dark)$/.test(m.name)&&m.diffuseTexture);if(!mats.length)return;
+  if(skin.id)skinOff();
+  skin.orig=mats.map(m=>[m,m.diffuseTexture,m.bumpTexture]);skin.id=id;skin.meshes=[];
+  const o=mats[0].diffuseTexture;
+  if(cfg.deco){if(!skin.deco||skin.deco.scene!==p.scene){skin.deco={scene:p.scene,m:new Map()};
+      mats.forEach(m=>{const c=m.clone(m.name+"_deco");c.AddAttribute("customColor");c.Fragment_Custom_Diffuse(DECO);skin.deco.m.set(m,c)})}
+    /* les dés d'un nouveau lancer peuvent être recréés avec le matériau d'origine : on le remplace avant chaque image */
+    const swap=()=>{p.scene.meshes.forEach(x=>{const c=!x.sourceMesh&&skin.deco.m.get(x.material);if(c){skin.meshes.push([x,x.material]);x.material=c}})};
+    swap();skin.obs=p.scene.onBeforeRenderObservable.add(swap);skin.scene=p.scene;
+    mats=[...skin.deco.m.values()]}
+  let T=skin.tex[id];
+  if(!T||T.scene!==p.scene){const dir=new URL(`dice/assets/themes/yams/${id}/`,new URL(".",location.href)).href;
+    T=skin.tex[id]={scene:p.scene,fr:Array.from({length:cfg.n},(_,i)=>skinTex(o,dir+`f${String(i).padStart(2,"0")}.webp`,p.scene)),
+      bump:cfg.bump&&mats[0].bumpTexture?skinTex(mats[0].bumpTexture,dir+cfg.bump,p.scene):null}}
+  skin.i=0;skin.last=0;cancelAnimationFrame(skin.raf);
+  const tick=ts=>{if(skin.id!==id)return;skin.raf=requestAnimationFrame(tick);
+    if(ts-skin.last<1000/cfg.fps)return;skin.last=ts;
+    const t=T.fr[skin.i];if(!t.isReady())return; /* on garde l'image d'avant tant que la suivante n'est pas chargée */
+    mats.forEach(m=>{m.diffuseTexture=t;if(T.bump&&T.bump.isReady())m.bumpTexture=T.bump});skin.i=(skin.i+1)%cfg.n;
+    if(!G.busy&&!document.hidden)try{p.scene.render()}catch(e){}}; /* pendant un lancer, dice-box dessine déjà */
+  skin.raf=requestAnimationFrame(tick)}
+function skinOff(){cancelAnimationFrame(skin.raf);skin.id=null;if(skin.obs){skin.scene.onBeforeRenderObservable.remove(skin.obs);skin.obs=null}
+  if(skin.orig)skin.orig.forEach(([m,d,b])=>{m.diffuseTexture=d;m.bumpTexture=b});skin.orig=null;
+  (skin.meshes||[]).forEach(([x,m])=>{x.material=m});skin.meshes=[]}
 /* dé cassé : penché de plus de 12° ou posé sur un autre dé (même règle que l'accueil) */
 const isBroken=d=>{const g=geo(d);return g.flat<.978||g.lift>1};
 const TINT={base:"#FBF8F1",on:"#86AAD6",ko:"#F0A49A",win:"#F3CF5E",ice:"#A9DEFF",dim:"#77716A",tgg:"#E4F7FF",tgr:"#FFB7AC"};
