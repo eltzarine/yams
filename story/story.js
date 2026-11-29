@@ -139,7 +139,7 @@ function build(){
   root=document.createElement("div");root.className="story";root.id="story";root.hidden=true;root.setAttribute("role","dialog");root.setAttribute("aria-label","Mode histoire");
   const b=BOSSES[0];
   root.innerHTML=`<div class="scr">
-  <header class="stop"><h1 class="brand"><img src="logo-yams-club.webp" alt="Yam’s Club" width="1086" height="362"></h1>
+  <header class="stop"><h1 class="brand"><img src="${typeof LOGO==="string"?LOGO:"logo-yams-club.webp"}" alt="Yam’s Club" width="1086" height="362"></h1>
     <button class="sib acct on" id="sAcct" type="button"><span aria-hidden="true">👤</span><span class="an"></span></button>
     <button class="sib" id="sGear" type="button" aria-label="Réglages" title="Réglages">${GEAR}</button>
     <button class="sib" id="sQuit" type="button" aria-label="Quitter le combat" title="Quitter">${XICON}</button></header>
