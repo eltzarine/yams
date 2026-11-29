@@ -214,7 +214,9 @@ function skipVs(){if(G.phase!=="vs")return;clearTimeout(vsT);$("#sVs").classList
   vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko("Round 1","Ready ?");
   vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko(B().court+" vs "+me(),"Fight !");sfx.bell1();
     vsT=setTimeout(()=>{if(G.phase==="ready")startMyTurn()},1000)},1700)},100)}
-function ko(small,big){const k=$("#sKo");k.innerHTML=`<div><small>${small}</small><b class="sark">${big}</b></div>`;k.classList.remove("go");void k.offsetWidth;k.classList.add("go")}
+/* le texte est retiré dès la fin de son animation : sinon Safari (iPhone) le rejoue quand l'écran tremble */
+let koT=0;function ko(small,big){const k=$("#sKo");clearTimeout(koT);k.innerHTML=`<div><small>${small}</small><b class="sark">${big}</b></div>`;k.classList.remove("go");void k.offsetWidth;k.classList.add("go");
+  koT=setTimeout(()=>{k.classList.remove("go");k.innerHTML=""},1700)}
 
 /* ---------- textes ---------- */
 let sayT=0;
@@ -223,7 +225,7 @@ function say(html,ms,force){const s=$("#sSay");clearTimeout(sayT);if(!html||(!ti
 function hint(t){$("#sHint").textContent=t||""}
 function hud(){paintPow();const h=$("#sHud");if(G.phase!=="me"&&G.phase!=="bot"||!G.throws&&G.phase!=="me"){h.hidden=true;return}h.hidden=false;
   h.innerHTML=[0,1,2].map(i=>`<i class="${i<G.throws?"":"off"}"></i>`).join("")+(G.pending?"Dé cassé · relance":`${G.phase==="bot"?B().court+" · ":""}${G.extra?"4e lancer":"Lancer "+G.throws+"/3"}`);h.classList.toggle("ko",!!G.pending||G.broken.size>0)}
-function pop(t){const s=$("#sScore");s.textContent=t;s.classList.remove("on");void s.offsetWidth;s.classList.add("on")}
+let popT=0;function pop(t){const s=$("#sScore");clearTimeout(popT);s.textContent=t;s.classList.remove("on");void s.offsetWidth;s.classList.add("on");popT=setTimeout(()=>{s.classList.remove("on");s.textContent=""},1700)}
 
 /* ---------- scores ---------- */
 const total=sc=>{const h=UPPER.reduce((a,u)=>a+(sc[u[0]]||0),0);return h+(h>=+ST.seuil?+ST.prime:0)+LOWER.reduce((a,l)=>a+(sc[l[0]]||0),0)};
@@ -452,8 +454,8 @@ function tap(e){if(G.arm&&G.phase==="bot"&&!G.busy&&box)return aim(e);
   G.lastTap=now;G.tapT=setTimeout(()=>{if(G.lastTap&&(G.throws<3||G.extra))hint("Encore un tap pour lancer")},430)}
 function choose(k){if(G.phase!=="me"||G.busy||G.hold||!G.throws||G.pending||G.me[k]!=null||G.vals.length!==5)return;
   const p=pts(k,G.vals),bt=best(G.me,G.vals);
-  if(CH===1&&G.turn<=2&&bt&&bt.p>p&&!G.warned){G.warned=true;say(`Hé, le bleu ! <b>${SAY[bt.k]}</b> te rapporte ${bt.p}. Touche encore pour confirmer ${SAY[k]}.`);G.warnK=k;return}
-  if(CH===1&&G.warned&&G.warnK!==k&&G.turn<=2&&bt&&bt.p>p){G.warnK=k;say(`<b>${SAY[bt.k]}</b> te rapporte ${bt.p}. Touche encore pour confirmer ${SAY[k]}.`);return}
+  if(CH===1&&G.turn<=2&&bt&&bt.p>p&&!G.warned){G.warned=true;say(`Hé, le bleu ! <b>${SAY[bt.k]}</b> te rapporte ${bt.p}. Touche encore pour confirmer ${SAY[k]}.`,0,true);G.warnK=k;return}
+  if(CH===1&&G.warned&&G.warnK!==k&&G.turn<=2&&bt&&bt.p>p){G.warnK=k;say(`<b>${SAY[bt.k]}</b> te rapporte ${bt.p}. Touche encore pour confirmer ${SAY[k]}.`,0,true);return}
   G.warned=false;G.warnK=null;
   const hadPrime=upper(G.me)>=+ST.seuil;G.me[k]=p;pop(p?`+${p} ${SAY[k]}`:`${SAY[k]} rayé`);hit(k,p,true); /* le coup part quand on inscrit sa case */
   if(!hadPrime&&upper(G.me)>=+ST.seuil)setTimeout(()=>{ko("Cases 1 à 6","Prime +"+ST.prime);sfx.heavy()},500);ga("histoire_case",{tour:G.turn,case:k,points:p});
