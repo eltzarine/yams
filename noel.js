@@ -175,7 +175,7 @@ function openCal(){if(typeof openSheet!=="function")return;const d=day(),op=rd(K
   openSheet(`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Calendrier de l'Avent</h3>
     <div class="ntoday"><img src="${HEAD}" alt=""><div><small>Aujourd'hui · ${d} décembre · pendant 24 h</small><b>${E(b.titre)}${b.t==="boost"?` x${b.x}`:""}</b><p>${b.txt}</p><p class="sub">L'endroit concerné est entouré en rouge avec un petit « x${b.x} ».</p></div></div>
     <div class="ngrid">${doors}</div>
-    <p class="hint">Partager l'appli double aussi tes dégâts pendant 24 h. Du 20 au 24, le Boost de Noël s'ajuste chaque matin pour que l'imposteur tombe avant le réveillon.</p>`)}
+    <p class="hint">Partager l'appli double aussi tes dégâts pendant 24 h.</p>`)}
 
 /* ---------- repères « x2 » : l'endroit du bonus du jour entouré en rouge ---------- */
 function targets(b){const out=[];const add=el=>{if(el)out.push(el)};

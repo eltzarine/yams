@@ -269,7 +269,7 @@ const geo=d=>{const p=peek(),m=p.scene.getTransformMatrix().m,cv=p.canvas,W=cv.c
 const DKEY="yamsDesBoss"; /* « 0 » = dés classiques (réglage « Dés du boss ») */
 const bossDiceOn=()=>{try{return localStorage.getItem(DKEY)!=="0"}catch(e){return true}};
 const NKEY="yamsDesBossVu"; /* bulle « Nouveau » déjà vue, par boss : {"nico":1,"bruno":1} */
-const SKIN={nico:{n:12,fps:12,deco:true},bruno:{n:16,fps:14,bump:"relief.png"}};
+const SKIN={nico:{n:12,fps:12,deco:true},bruno:{n:16,fps:14,bump:"relief.png"},noel:{n:10,fps:6,deco:true}}; /* noel : boules de Noël qui scintillent */
 /* Nico : sur un dé teinté (gardé, gagnant, cassé…), les flammes gardent leurs couleurs (juste teintées) et seuls les points
    (noirs, peu colorés) prennent la couleur foncée du dé. Copie du matériau avec ce réglage, posée sur le dé le temps du combat. */
 const DECO=`float yTint=step(0.03,distance(vColor,vec3(0.984,0.973,0.945)));
@@ -386,8 +386,8 @@ document.addEventListener("visibilitychange",()=>{if(!actx)return;if(document.hi
 /* ---------- musique : riff d'entrée, boucle de match, fin de match. Bouton « Musique » dans les réglages (clé yamsMusique). ---------- */
 let mbus=null,roomIn=null;const MBUF={};
 const mus={cur:null,want:null,pos:0,
-  /* chaque chapitre a sa musique (chapitre 2 : orgue d'église façon arcade, dans musique/eglise/) */
-  key(n){return(CH===2?"eglise/":"")+n},
+  /* chaque chapitre a sa musique (chapitre 2 : orgue d'église façon arcade, dans musique/eglise/ ; Noël : grelots 8-bit, dans musique/noel/) */
+  key(n){return(CH===2?"eglise/":CH===3?"noel/":"")+n},
   load(){const base=new URL(".",location.href).pathname;["entree","match","victoire","defaite"].forEach(n=>{const k=this.key(n);if(MBUF[k]||MBUF[k]===0)return;MBUF[k]=0;
     fetch(base+`story/musique/${k}.mp3`).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>ctx().decodeAudioData(b,ok,ko))).then(x=>{MBUF[k]=x;if(mus.want===n&&!mus.cur&&mus.key(n)===k)mus.play(n)}).catch(()=>{delete MBUF[k]})})},
   vol:{entree:.42,match:.2,victoire:.42,defaite:.42},
