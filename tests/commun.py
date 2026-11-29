@@ -91,4 +91,4 @@ def coin_libre(pg,zone):
             if not best or d>best[0]:best=(d,x,y)
     return best[1],best[2]
 def double_tap(pg,x,y):
-    pg.touchscreen.tap(x,y);pg.wait_for_timeout(90);pg.touchscreen.tap(x,y)
+    pg.touchscreen.tap(x,y);pg.wait_for_timeout(120);pg.touchscreen.tap(x,y)  # le jeu attend les 2 taps à moins de 420 ms l'un de l'autre

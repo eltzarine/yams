@@ -18,9 +18,10 @@ def lancer(pg):
         else:attendu="Lancer 1/3"
         attendu+="|Défi .*réussi" # le défi peut se valider sur n'importe quel lancer : son message remplace le compteur
         x,y=coin_libre(pg,"#dice3d");double_tap(pg,x,y);pg.wait_for_timeout(300)
-        attend(pg,f"/{attendu.replace('/',chr(92)+'/')}/i.test({TXT})&&!/Encore un tap/.test({TXT})")
+        parti=attend(pg,f"/{attendu.replace('/',chr(92)+'/')}/i.test({TXT})&&!/Encore un tap/.test({TXT})")
         pg.wait_for_timeout(500);t=pg.evaluate(TXT)
-        if "cassé" not in t.lower():return t
+        if parti and "cassé" not in t.lower():return t
+        # pas parti (machine lente : les 2 taps trop espacés) ou dé cassé : on retape 2 fois
     return t
 def garder(pg,d):pg.touchscreen.tap(d["x"],d["y"]);pg.wait_for_timeout(250)
 with sync_playwright() as p:
