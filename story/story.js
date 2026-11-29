@@ -193,8 +193,11 @@ function open(ch){
   inflight=inflight.then(()=>{if(box)try{box.clear()}catch(e){}});
   vs();const gen=G.gen;Promise.resolve(initDice()).then(bx=>{if(bx&&G.gen===gen&&G.phase!=="off")skinOn(b.id)});ga("histoire_debut",{boss:b.id});
 }
-function names(){const n=me();$("#sAcct .an").textContent=n;$("#sAcct").setAttribute("aria-label","Mon compte : "+n);
-  $("#sPfMe .ini").textContent=(n[0]||"?").toUpperCase();$("#sNmMe").textContent=n}
+/* avatar « habitué » du joueur s'il en a choisi un, sinon son initiale */
+const myAv=s=>typeof window.myAvatarSVG==="function"?window.myAvatarSVG(s):"";
+function names(){const n=me(),av=myAv(34);$("#sAcct .an").textContent=n;$("#sAcct").setAttribute("aria-label","Mon compte : "+n);
+  $("#sAcct > span:first-child").outerHTML=av?`<span class="sav">${myAv(26)}</span>`:`<span aria-hidden="true">👤</span>`;
+  $("#sPfMe").innerHTML=av?`<div class="av">${av}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`;$("#sNmMe").textContent=n}
 function close(){
   G.phase="off";fxOff();unfreeze();skinOff();if(G.reactGo)G.reactGo();mus.stop(.4);root.hidden=true;
   if(shared){const f=inflight;shareQ=shareQ.then(()=>f).then(()=>window.yamsDice.give());shared=false;box=null;boxP=null} /* rend le tapis à l'accueil une fois le lancer en cours fini */
@@ -205,7 +208,7 @@ document.documentElement.classList.remove("story-on");$("#sModal").hidden=true;
 /* ---------- écran VS (calé sur le riff d'entrée de 5,2 s : VS à 3,35 s, fin à 4,9 s), puis « Ready ? Fight ! », puis « À toi ! » ---------- */
 let vsT=0;
 function vs(){const b=B(),n=me(),v=$("#sVs");
-  v.innerHTML=`<div class="f"><div class="big"><div class="ini">${E((n[0]||"?").toUpperCase())}</div></div><b class="sark">${E(n)}</b><small>Le bleu</small></div>
+  v.innerHTML=`<div class="f"><div class="big">${myAv(150)?`<div class="av">${myAv(150)}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`}</div><b class="sark">${E(n)}</b><small>Le bleu</small></div>
   <b class="sark">VS</b>
   <div class="f"><small>${b.lieu}</small><img class="sprite" src="${b.sprite}" alt="${b.nom}"><b class="sark">${b.nom}</b><small>${b.titre}</small></div>`;
   v.classList.remove("off");clearTimeout(vsT);vsT=setTimeout(skipVs,4900)}

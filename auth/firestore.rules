@@ -117,8 +117,10 @@ service cloud.firestore {
     // et le pseudo doit être celui validé par le mini-serveur (unicité)
     match /joueurs/{uid} {
       allow read: if true;
+      // avatar (facultatif) : un « habitué du bar » écrit « perso:n° de tenue », ex. « routier:0 »
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['pseudo', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['pseudo', 'updatedAt', 'avatar'])
+        && (!('avatar' in request.resource.data) || (request.resource.data.avatar is string && request.resource.data.avatar.matches('^[a-z]{2,12}:[0-5]$')))
         && request.resource.data.pseudo is string
         && request.resource.data.pseudo == request.auth.token.pseudo
         && request.resource.data.updatedAt == request.time;

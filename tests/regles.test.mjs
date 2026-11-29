@@ -133,6 +133,13 @@ await t("classement : date imposée refusée",assertFails(setDoc(doc(lea,C+"uL")
 await t("classement : champ en trop refusé",assertFails(setDoc(doc(lea,C+"uL"),{...L({pseudo:"Léa"}),x:1})));
 await t("classement : un autre ne supprime pas",assertFails(deleteDoc(doc(lea,C+"uT"))));
 await t("classement : compte supprime sa ligne",assertSucceeds(deleteDoc(doc(tom,C+"uT"))));
+// profil public d'un compte : pseudo + avatar « habitué du bar »
+await t("profil : pseudo + avatar",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"routier:2",updatedAt:serverTimestamp()})));
+await t("profil : sans avatar",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",updatedAt:serverTimestamp()})));
+await t("profil : avatar invalide refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"<svg>",updatedAt:serverTimestamp()})));
+await t("profil : n° de tenue hors liste refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"routier:9",updatedAt:serverTimestamp()})));
+await t("profil : champ inconnu refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"mamie:0",x:1,updatedAt:serverTimestamp()})));
+await t("profil : celui d'un autre refusé",assertFails(setDoc(doc(tom,"joueurs/uL"),{pseudo:"Tom",avatar:"mamie:0",updatedAt:serverTimestamp()})));
 await env.cleanup();
 }
 console.log(`Règles : ${n - f}/${n}`);

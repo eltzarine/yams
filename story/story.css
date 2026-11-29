@@ -25,6 +25,8 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .spf::after,.story .sc.hot::after{content:"";position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;opacity:0;will-change:opacity}
 .story .spf.on::after{box-shadow:0 0 14px rgba(255,200,40,.8);animation:sglow 1.2s ease-in-out infinite}
 .story .spf img{width:100%;height:100%;display:block;image-rendering:pixelated;border-radius:3px}
+.story .spf .av,.story .svs .big .av{height:100%;line-height:0;background:#2b5a3a}.story .spf .av svg,.story .svs .big .av svg{width:100%;height:100%;display:block}
+.story .sib.acct .sav{width:26px;height:26px;border-radius:50%;overflow:hidden;line-height:0;background:#2b5a3a;flex:none;margin-left:-6px}.story .sib.acct .sav svg{width:100%;height:100%;display:block}
 .story .spf .ini{display:grid;place-items:center;height:100%;border-radius:3px;font:400 17px/1 "Bungee",sans-serif;color:#F4EFE3;background:linear-gradient(160deg,#2f6b4a,#123d28)}
 .story .sside{display:flex;flex-direction:column;gap:4px}.story .sside.r{align-items:flex-end}
 .story .shp{width:100%;height:15px;border:2px solid #f3e6c4;border-radius:3px;background:#5b0f12;position:relative;overflow:hidden;box-shadow:0 0 0 1.5px #2a1608}

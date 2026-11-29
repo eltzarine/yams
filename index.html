@@ -106,6 +106,7 @@ gtag('config','G-WQ8CDEPL7G',GA_BASE);
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script defer src="qrcode.js"></script>
 <link rel="stylesheet" href="story/story.css">
+<script defer src="avatars.js"></script>
 <script defer src="story/story.js"></script>
 <script>
 /* ⬇️ Colle ici la config de TON projet Firebase (Console Firebase > Paramètres du projet > Tes applis > Web) */
@@ -729,6 +730,27 @@ thead th .gtag{display:block;font-size:11px;line-height:1.1;margin:1px 0 0}
 .bioart .ic{width:72px;height:72px;stroke-width:1.6}
 .acc.welcome{text-align:center;align-items:stretch;padding-top:8px}
 .acc.welcome .wdice{font-size:56px;line-height:1;margin:0 0 6px}
+/* avatar « habitué du bar » (pixel art) */
+.avi{display:inline-block;flex:none;overflow:hidden;border-radius:6px;background:#2b5a3a;line-height:0}
+.avi svg{width:100%;height:100%;display:block}
+.acctbtn .avi{width:26px;height:26px;margin-left:-4px;border-radius:50%}
+.accav{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px}
+.accav .avi{width:64px;height:64px;border-radius:10px;box-shadow:0 0 0 2px #1a0d06}
+.accav .avi.none{display:grid;place-items:center;font-size:30px;background:var(--bg);box-shadow:none;border:1.5px dashed var(--line-strong)}
+.accav div{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
+.accav b{font-size:15px}
+.accav .ghost{height:38px;border:1px solid var(--line-strong);border-radius:10px;background:transparent;font-weight:600;padding:0 14px;color:var(--ink)}
+.avpick{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0 0 12px}
+.avpick .avi{width:120px;height:120px;border-radius:14px;box-shadow:0 0 0 3px #1a0d06,0 5px 0 #1a0d06}
+.avpick .who{font:700 15px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--felt);margin-top:6px}
+.avlbl{font-size:14px;font-weight:600;color:var(--muted);margin:4px 0 8px}
+.avgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:0 0 14px}
+.avgrid button{padding:0;border:0;border-radius:10px;aspect-ratio:1;overflow:hidden;background:#2b5a3a;outline:2px solid transparent;outline-offset:1px;line-height:0}
+.avgrid button svg{width:100%;height:100%}
+.avgrid button[aria-pressed="true"]{outline:3px solid var(--gold)}
+.avsw{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.avsw button{width:40px;height:40px;border-radius:50%;border:2px solid #1a0d06;padding:0}
+.avsw button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--surface),0 0 0 6px var(--gold)}
 .accrow{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:52px;margin:0 0 4px}
 .accrow span{display:inline-flex;align-items:center;gap:8px;font-weight:600}
 .accrow small{color:var(--muted);font-size:14px}.accrow small.on{color:#2E8B57;font-weight:700}
@@ -2665,7 +2687,7 @@ Pwa.init();
    Code à 6 chiffres par e-mail (valable 15 min) ou Face ID / empreinte (passkey).
    Le mini-serveur (Cloudflare) garde e-mails, codes et clés ; Firestore ne reçoit que le pseudo public. */
 const AUTH_API="https://yams-auth.cesar-poirrier.workers.dev";
-const Acc={user:null,pseudo:null,email:null,passkeys:0,ready:false};
+const Acc={user:null,pseudo:null,email:null,passkeys:0,ready:false,avatar:null};
 /* comptes ouverts à tout le monde */
 const ACC_ON=true;try{localStorage.removeItem("yams_comptes")}catch(e){}
 const IS_IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
@@ -2703,7 +2725,22 @@ function setPkHere(on){try{on?localStorage.setItem(PK_KEY,"1"):localStorage.remo
 
 /* profil public (pseudo) dans Firestore : joueurs/{uid} */
 function saveProfile(){if(!DB||!Acc.user||!Acc.pseudo)return;
-  DB.collection("joueurs").doc(Acc.user.uid).set({pseudo:Acc.pseudo,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{})}
+  const d={pseudo:Acc.pseudo,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};if(Acc.avatar)d.avatar=Acc.avatar;
+  DB.collection("joueurs").doc(Acc.user.uid).set(d,{merge:true}).catch(()=>{})}
+
+/* ---------- avatar : un « habitué du bar » (avatars.js), gardé sur le téléphone et sur le compte (joueurs/{uid}.avatar) ---------- */
+const AV_KEY=u=>"yams_avatar_"+u;
+const avOk=c=>!!(window.YamsAvatar&&YamsAvatar.parse(c));
+function avLocal(){try{const c=Acc.user&&localStorage.getItem(AV_KEY(Acc.user.uid));return avOk(c)?c:null}catch(e){return null}}
+/* à la connexion : celui du téléphone tout de suite, puis celui du compte (choisi sur un autre téléphone) */
+function loadAvatar(){Acc.avatar=avLocal();if(!DB||!Acc.user)return;const u=Acc.user.uid;
+  DB.collection("joueurs").doc(u).get().then(d=>{if(!Acc.user||Acc.user.uid!==u)return;const c=d.exists&&d.data().avatar;
+    if(avOk(c)&&c!==Acc.avatar){Acc.avatar=c;try{localStorage.setItem(AV_KEY(u),c)}catch(e){}acctUI()}
+    else if(!c&&Acc.avatar)saveProfile()}).catch(()=>{})}
+function setAvatar(c){if(!Acc.user||!avOk(c))return;Acc.avatar=c;try{localStorage.setItem(AV_KEY(Acc.user.uid),c)}catch(e){}saveProfile();acctUI()}
+/* avatar du joueur connecté, en SVG (vide s'il n'en a pas choisi) */
+function myAvatarSVG(size){return Acc.user&&Acc.avatar&&window.YamsAvatar?YamsAvatar.svg(Acc.avatar,size):""}
+window.myAvatarSVG=myAvatarSVG;
 
 async function refreshMe(){
   try{const d=await api("/me",undefined,true);
@@ -2739,7 +2776,7 @@ function acctUI(){
   const hb=document.getElementById("btnAcct");if(hb){hb.outerHTML=acctBtnHTML();bindAcctBtn()}
 }
 function acctBtnHTML(){if(!Acc.ready||!ACC_ON)return"";const on=Acc.user&&Acc.pseudo;
-  return`<button class="iconbtn acctbtn ${on?"on":""}" id="btnAcct" aria-label="${on?"Mon compte : "+esc(Acc.pseudo):"Me connecter ou créer un compte"}"><span aria-hidden="true">👤</span><span class="an">${on?esc(Acc.pseudo):"Me connecter"}</span></button>`}
+  return`<button class="iconbtn acctbtn ${on?"on":""}" id="btnAcct" aria-label="${on?"Mon compte : "+esc(Acc.pseudo):"Me connecter ou créer un compte"}">${on&&Acc.avatar?`<span class="avi">${myAvatarSVG(26)}</span>`:`<span aria-hidden="true">👤</span>`}<span class="an">${on?esc(Acc.pseudo):"Me connecter"}</span></button>`}
 function bindAcctBtn(){const b=document.getElementById("btnAcct");if(b)b.onclick=accTap}
 
 /* ---------- volet Compte ---------- */
@@ -2950,15 +2987,38 @@ function accSignedIn(){
   openSheet(`${CLOSE}<h3 id="sheetTitle">${esc(Acc.pseudo)}</h3>
     <div class="sub">${Acc.email?esc(Acc.email):"Connecté"}</div>
     <div class="acc">
+      <div class="accav">${Acc.avatar?`<span class="avi">${myAvatarSVG(64)}</span>`:`<span class="avi none" aria-hidden="true">🍺</span>`}<div><b>${Acc.avatar?esc(YamsAvatar.parse(Acc.avatar).h.nom):"Pas encore d’avatar"}</b><button class="ghost" id="accAv">${Acc.avatar?"Changer d’avatar":"Choisir mon habitué"}</button></div></div>
       <div class="accrow"><span>${BIO_ICON}${BIO_T}</span>${!PK_OK?`<small>non disponible ici</small>`:Acc.passkeys?`<small class="on">✓ activé</small>`:`<button class="ghost" id="accBioOn">Activer</button>`}</div>
       <button class="secondary" id="accPriv">Données personnelles</button>
       <button class="secondary" id="accOut">Se déconnecter</button>
       <button class="replay danger" id="accDel">Supprimer mon compte</button>
     </div>`,
   sh=>{const b=sh.querySelector("#accBioOn");if(b)b.onclick=()=>accBioOffer(true);
+    sh.querySelector("#accAv").onclick=accAvatar;
     sh.querySelector("#accPriv").onclick=()=>openPrivacy(accSignedIn);
     sh.querySelector("#accOut").onclick=async()=>{const a=fbAuth();if(a)await a.signOut().catch(()=>{});closeSheet();toast("Déconnecté. Tu joues en invité.")};
     sh.querySelector("#accDel").onclick=accDelete;
+  });
+}
+
+/* choix de l'avatar : un des habitués du bar + la couleur de sa tenue */
+function accAvatar(){
+  if(!window.YamsAvatar){toast("Les avatars ne sont pas encore chargés, réessaie.");return}
+  const A=YamsAvatar,cur=A.parse(Acc.avatar);let id=cur?cur.h.id:A.HABITUES[0].id,n=cur?cur.n:0;
+  openSheet(`${CLOSE}<h3 id="sheetTitle">Choisis ton habitué</h3>
+    <div class="avpick"><span class="avi" id="avBig"></span><span class="who" id="avWho"></span></div>
+    <div class="avlbl" id="avL1">Personnage</div><div class="avgrid" id="avGrid" role="group" aria-labelledby="avL1"></div>
+    <div class="avlbl" id="avL2">Couleur de la tenue</div><div class="avsw" id="avSw" role="group" aria-labelledby="avL2"></div>
+    <div class="acc"><button class="primary" id="avSave">Enregistrer</button><button class="secondary" id="avBack">Annuler</button></div>`,
+  sh=>{const paint=()=>{
+      sh.querySelector("#avBig").innerHTML=A.of(id,n,120);sh.querySelector("#avWho").textContent=A.HABITUES.find(h=>h.id===id).nom;
+      sh.querySelector("#avGrid").innerHTML=A.HABITUES.map(h=>`<button type="button" data-av="${h.id}" aria-pressed="${h.id===id}" aria-label="${esc(h.nom)}">${A.of(h.id,n,52)}</button>`).join("");
+      sh.querySelector("#avSw").innerHTML=A.TENUES.map(([nm,c],i)=>`<button type="button" data-sw="${i}" aria-pressed="${i===n}" aria-label="Tenue ${esc(nm.toLowerCase())}" style="background:${c}"></button>`).join("")};
+    paint();
+    sh.querySelector("#avGrid").onclick=e=>{const b=e.target.closest("[data-av]");if(!b)return;id=b.dataset.av;paint();sh.querySelector(`[data-av="${id}"]`).focus()};
+    sh.querySelector("#avSw").onclick=e=>{const b=e.target.closest("[data-sw]");if(!b)return;n=+b.dataset.sw;paint();sh.querySelector(`[data-sw="${n}"]`).focus()};
+    sh.querySelector("#avBack").onclick=accSignedIn;
+    sh.querySelector("#avSave").onclick=()=>{setAvatar(id+":"+n);ev("avatar_choisi",{perso:id});toast("Avatar enregistré");accSignedIn()};
   });
 }
 
@@ -2974,7 +3034,7 @@ function accDelete(){
         if(DB)await DB.collection("joueurs").doc(uid).delete().catch(()=>{});
         if(DB)await DB.collection("histoire").doc(uid).delete().catch(()=>{});
         if(DB)await DB.collection("classement_nico").doc(uid).delete().catch(()=>{});
-        try{localStorage.removeItem("yams_histoire_c_"+uid);localStorage.removeItem("yams_histoire_q_"+uid);localStorage.removeItem("yams_histoire_r_"+uid)}catch(e){}
+        try{localStorage.removeItem(AV_KEY(uid));localStorage.removeItem("yams_histoire_c_"+uid);localStorage.removeItem("yams_histoire_q_"+uid);localStorage.removeItem("yams_histoire_r_"+uid)}catch(e){}
         const r=await api("/account/delete",{},true);
         try{await fbAuth().signInWithCustomToken(r.token);await fbAuth().currentUser.delete()}catch(e){await fbAuth().signOut().catch(()=>{})}
         setPkHere(false);ev("compte_supprime");closeSheet();toast("Compte supprimé.")}
@@ -3002,7 +3062,8 @@ function initAccounts(){
   if(!a){Acc.ready=false;acctUI();return}
   a.onAuthStateChanged(async u=>{if(u&&u.isAnonymous)u=null; // identité anonyme (historique) : pas un compte
     Acc.user=u;
-    if(!u){Acc.pseudo=null;Acc.email=null;Acc.passkeys=0;Acc.ready=true;acctUI();prefetchBio();return}
+    if(!u){Acc.pseudo=null;Acc.email=null;Acc.passkeys=0;Acc.avatar=null;Acc.ready=true;acctUI();prefetchBio();return}
+    loadAvatar();
     try{const t=await u.getIdTokenResult();Acc.pseudo=t.claims.pseudo||Acc.pseudo||null}catch(e){}
     Acc.ready=true;acctUI();refreshMe();
   });

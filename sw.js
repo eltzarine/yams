@@ -1,10 +1,11 @@
 /* Yam's Club — service worker (installation + hors connexion) */
-const VERSION = "yams-v108";
+const VERSION = "yams-v109";
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
   "./qrcode.js",
+  "./avatars.js",
   "./jsqr.js",
   "./webauthn.js",
   "./logo-yams-club.webp",
