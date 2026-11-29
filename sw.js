@@ -1,11 +1,13 @@
 /* Yam's Club — service worker (installation + hors connexion) */
-const VERSION = "yams-v110";
+const VERSION = "yams-v111";
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
   "./qrcode.js",
   "./avatars.js",
+  "./noel.js",
+  "./logo-noel.webp",
   "./jsqr.js",
   "./webauthn.js",
   "./logo-yams-club.webp",
@@ -19,6 +21,9 @@ const SHELL = [
   "./story/eglise.webp",
   "./story/bruno_sprite.png",
   "./story/bruno_head_sprite.png",
+  "./story/noel_sprite.png",
+  "./story/noel_head_sprite.png",
+  "./story/noel_stage.png",
   "./story/musique/entree.mp3",
   "./story/musique/match.mp3",
   "./story/musique/victoire.mp3",

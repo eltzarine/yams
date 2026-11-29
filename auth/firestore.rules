@@ -174,6 +174,23 @@ service cloud.firestore {
               : request.resource.data.at == request.time);
       allow delete: if monCompte();
     }
+    // Saison de Noël 2026 : coups portés au Faux Père Noël (boss commun à tout le club).
+    // Un coup par partie (id = « p_ » + id de la partie) ou par combat (« c_… ») : créé une fois, jamais modifié ni effacé.
+    // Lisible par tous (somme des dégâts = PV perdus). Accepté seulement du 1er au 24 décembre (heure de Paris).
+    match /noel_coups/{cid} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && cid.matches('^(p_g[a-z0-9]{6,24}|c_[A-Za-z0-9]{1,20}[a-z0-9]{6,12})$')
+        && request.resource.data.keys().hasOnly(['degats', 'type', 'jour', 'owner', 'at'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.time >= timestamp.date(2026, 11, 30) + duration.value(23, 'h')
+        && request.time < timestamp.date(2026, 12, 24) + duration.value(23, 'h')
+        && request.resource.data.jour is int && request.resource.data.jour >= 1 && request.resource.data.jour <= 24
+        && request.resource.data.degats is int && request.resource.data.degats >= 1
+        && ((request.resource.data.type == 'partie' && cid.matches('^p_.*') && request.resource.data.degats <= 100000)
+            || (request.resource.data.type == 'combat' && cid.matches('^c_.*') && request.resource.data.degats <= 8000));
+    }
     // Tout le reste de la base est fermé
     match /{document=**} {
       allow read, write: if false;

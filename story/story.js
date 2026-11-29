@@ -6,12 +6,14 @@
 const PKEY="yams_histoire";
 const TKEY="yams_histoire_conseils";
 const BOSSES=[{id:"nico",nom:"Nico",court:"Nico",titre:"Le patron",lieu:"Le Parvis · bar de bikers",sprite:"story/nico_sprite.png",head:"story/nico_head_sprite.png"},
-  {id:"bruno",nom:"Père Bruno",court:"Bruno",titre:"Le prêtre",lieu:"L'église · le Yam's des dieux",sprite:"story/bruno_sprite.png",head:"story/bruno_head_sprite.png",stage:"story/eglise.webp"}];
-/* chapitre en cours : 1 = Nico (tuto), 2 = Père Bruno (secret, en test : 5 taps sous le chapitre 1) */
+  {id:"bruno",nom:"Père Bruno",court:"Bruno",titre:"Le prêtre",lieu:"L'église · le Yam's des dieux",sprite:"story/bruno_sprite.png",head:"story/bruno_head_sprite.png",stage:"story/eglise.webp"},
+  /* saison de Noël (décembre) : boss commun à tout le club, chaque point marqué contre lui lui enlève des PV (noel.js) */
+  {id:"noel",nom:"Faux Père Noël",court:"Faux Noël",titre:"L'imposteur",lieu:"La nuit de Noël · sous le sapin",sprite:"story/noel_sprite.png",head:"story/noel_head_sprite.png",stage:"story/noel_stage.png"}];
+/* chapitre en cours : 1 = Nico (tuto), 2 = Père Bruno (débloqué quand on a battu Nico) */
 let CH=1;const B=()=>BOSSES[CH-1];
 const C2KEY="yams_chapitre2";
-const ch2On=()=>{try{return localStorage.getItem(C2KEY)==="1"}catch(e){return false}};
-const NEXT="La Comptable";
+/* chapitre 2 ouvert quand Nico est battu (ou déjà ouvert pendant la phase de test) */
+const ch2On=()=>{try{if(view().battu)return true}catch(e){}try{return localStorage.getItem(C2KEY)==="1"}catch(e){return false}};
 const prog=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||"{}")||{}}catch(e){return{}}};
 const saveProg=p=>{try{localStorage.setItem(PKEY,JSON.stringify(p))}catch(e){}};
 const tipsOn=()=>{try{return localStorage.getItem(TKEY)!=="0"}catch(e){return true}};
@@ -107,10 +109,9 @@ window.addEventListener("online",()=>{if(uid())sync()});
 window.storyHTML=()=>{const v=view(),won=v.battu,b=BOSSES[0],c2=BOSSES[1];
   return`<div class="storywrap" id="storyBox"><div class="storybox" id="storyCh1"><img class="sb-sprite" src="${b.sprite}" alt="" aria-hidden="true">
   <small>Mode histoire · Chapitre 1</small><h2>${b.nom}</h2>
-  <p>${won?`Nico est battu. Prochain adversaire : <b>${NEXT}</b>, bientôt.`:`Le patron du <b>Parvis</b> t'apprend à jouer. Bats-le pour gagner ta place au club.`}</p>
+  <p>${won?`Nico est battu. Il t'envoie te confesser chez le <b>Père Bruno</b>, chapitre 2.`:`Le patron du <b>Parvis</b> t'apprend à jouer. Bats-le pour gagner ta place au club et débloquer le chapitre 2.`}</p>
   <button id="storyGo" type="button">${won?"Revanche":"Jouer l'histoire"}</button>${won?`<span class="sb-done">✓ Battu${v.record?" · record "+v.record:""}</span>`:v.record?`<span class="sb-done">Record ${v.record}</span>`:""}${rankBox()}</div>
-  <div class="sb-secret" id="storySecret" aria-hidden="true"></div>
-  ${ch2On()?`<div class="storybox ch2"><img class="sb-sprite" src="${c2.sprite}" alt="" aria-hidden="true"><span class="sb-test">TEST</span>
+  ${ch2On()?`<div class="storybox ch2"><img class="sb-sprite" src="${c2.sprite}" alt="" aria-hidden="true">
   <small>Mode histoire · Chapitre 2</small><h2>${c2.nom}</h2>
   <p>À l'église, le Père Bruno a trouvé par le Saint-Esprit <b>le Yam's des dieux</b> : on y joue avec des pouvoirs.</p>
   <button id="storyGo2" type="button">Jouer le chapitre 2</button></div>`:""}</div>`};
@@ -119,16 +120,12 @@ const needLogin=()=>{try{return ACC_ON&&typeof meName==="function"&&!meName()}ca
 const go=ch=>{
   if(needLogin()&&typeof accTap==="function"){ga("histoire_connexion_demandee");if(window.loginThen)loginThen(()=>{if(!needLogin()){ga("histoire_connexion_ok");open(ch)}});accTap();return}
   open(ch)};
-let secretN=0,secretT=0;
+window.storyGo=ch=>go(ch);
 window.bindStory=()=>{const b=document.getElementById("storyGo");if(b)b.onclick=e=>{e.stopPropagation();go(1)};
   const b2=document.getElementById("storyGo2");if(b2)b2.onclick=()=>go(2);
   const rk=document.getElementById("storyRank");if(rk){rk.onclick=e=>{e.stopPropagation();openRank();loadRank(true)};
     rk.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();rk.click()}}}
-  /* secret : 5 taps en moins de 3 s sur le chapitre 1 (ou juste dessous) font apparaître le chapitre 2 */
-  const t=()=>{const n=Date.now();if(n-secretT>3000)secretN=0;secretT=n;if(++secretN<5)return;secretN=0;if(ch2On())return;
-    try{localStorage.setItem(C2KEY,"1")}catch(e){}ga("histoire_chapitre2_debloque");paintBox();
-    const c=document.querySelector("#storyBox .ch2");if(c&&c.scrollIntoView)c.scrollIntoView({behavior:"smooth",block:"center"})};
-  ["storyCh1","storySecret"].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener("click",t)})};
+};
 /* connexion / déconnexion pendant le combat : pastille à jour, et retour à l'accueil si on n'est plus connecté */
 window.storyAcct=()=>{const u=uid();if(u&&synced!==u)sync();else if(!u&&synced){synced=null;paintBox()}
   if(!root||root.hidden)return;if(needLogin())return close();names()};
@@ -232,6 +229,7 @@ function hud(){paintPow();const h=$("#sHud");if(G.phase!=="me"&&G.phase!=="bot"|
 let popT=0;function pop(t){const s=$("#sScore");clearTimeout(popT);s.textContent=t;s.classList.remove("on");void s.offsetWidth;s.classList.add("on");popT=setTimeout(()=>{s.classList.remove("on");s.textContent=""},1700)}
 
 /* ---------- scores ---------- */
+const primeOf=sc=>UPPER.reduce((a,u)=>a+(sc[u[0]]||0),0)>=+ST.seuil?+ST.prime:0;
 const total=sc=>{const h=UPPER.reduce((a,u)=>a+(sc[u[0]]||0),0);return h+(h>=+ST.seuil?+ST.prime:0)+LOWER.reduce((a,l)=>a+(sc[l[0]]||0),0)};
 function paintHud(){const a=total(G.me),b=total(G.bot),pc=v=>Math.min(100,v/2.6)+"%";
   $("#sScMe").textContent=a;$("#sScB").textContent=b;$("#sBarMe").style.width=pc(a);$("#sBarB").style.width=pc(b);
@@ -473,6 +471,10 @@ function startMyTurn(){G.phase="me";G.throws=0;G.vals=[];G.locked.clear();G.brok
   if(CH===2){hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !");
     if(G.turn===1)setTimeout(()=>newDice(()=>say("Bienvenue dans la maison du Seigneur ! Ici on joue au <b>Yam's des dieux</b> : un full, une suite ou un Yam's te donnent un <b>pouvoir</b>.",4200,true)),900);return}
   hint("Tape 2 fois pour lancer");
+  if(CH===3){ko("Round "+G.turn,"À toi !");
+    if(G.turn===1)setTimeout(()=>say("Ho ho ho ! Cette année, les cadeaux c'est pour <b>moi</b>. Chaque point que tu marques me fait mal… enfin, un peu.",4200,true),900);
+    else if(G.turn===7)say("Arrête, mon costume craque déjà assez comme ça !",3000,true);
+    else say("");return}
   if(G.turn===1){ko("Tuto · Round 1","À toi !");setTimeout(()=>newDice(()=>{if(G.phase==="me"&&G.turn===1&&!G.throws)say("Bienvenue au <b>Parvis</b>, le bleu ! Tape 2 fois sur le tapis pour lancer les dés.")}),900)}
   else{ko("Round "+G.turn,"À toi !");
     if(G.turn===2)say("À toi. Garde les dés qui t'arrangent et vise une case libre.");
@@ -566,17 +568,32 @@ async function botTurn(){if(G.phase==="off")return;G.phase="bot";G.throws=0;G.lo
 /* ---------- fin du combat ---------- */
 function end(){G.phase="end";fxOff();paintHud();hud();hint("");say("");paintPow();const a=total(G.me),b=total(G.bot),won=a>b,p=prog();
   if(CH===2)return end2(a,b,won);
+  if(CH===3)return end3(a,b,won);
   if(uid())record(a,b);else if(won){p.nico="win";p.best=Math.max(p.best||0,a);saveProg(p)}
   ga("histoire_fin",{boss:"nico",gagne:won?"oui":"non",resultat:issue(a,b),score:a,boss_score:b,ecart:a-b,...stats()});
   ko(won?"Nico est battu":"Fin du combat",won?"K.O. !":a===b?"Égalité":"Perdu");if(won)sfx.ko();else sfx.heavy();
   mus.stop(.8);setTimeout(()=>{if(G.phase==="end")mus.play(won?"victoire":"defaite")},700);
   setTimeout(()=>{modal(`<h3 class="sark">${won?"Victoire !":a===b?"Égalité":"Perdu…"}</h3>
-    <p>${won?"« Pas mal le bleu, t'as ta place au Parvis. » Prochain adversaire : <b>"+NEXT+"</b>, bientôt.":"« Reviens quand tu veux, le bleu. » Nico t'attend pour la revanche."}</p>
+    <p>${won?"« T'as triché, c'est pas possible… Va te confesser chez le <b>Père Bruno</b>, t'en as bien besoin ! » Le chapitre 2 est débloqué.":"« Reviens quand tu veux, le bleu. » Nico t'attend pour la revanche."}</p>
     <div class="sres"><div><small>${E(me())}</small>${a}</div><div><small>Nico</small>${b}</div></div>${rankLine()}
     <div class="snico"><img src="${BOSSES[0].head}" alt=""><p>${won?"« Partage ton score et je t'offre un verre au Parvis ! »":"« Partage ton score, que tout le Parvis sache qui paie la tournée ! »"}</p></div>
     <button class="sbtn gold" id="sShare" type="button">${won?"Partager mon score":"Partager ma honte"}</button>
     <button class="sbtn" id="sAgain" type="button">${won?"Rejouer":"Revanche"}</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
     m=>{m.querySelector("#sShare").onclick=e=>share(e.currentTarget,a,b,won);m.querySelector("#sAgain").onclick=()=>{ga("histoire_revanche",{resultat:issue(a,b)});$("#sModal").hidden=true;open(1)};m.querySelector("#sBack").onclick=()=>{ga("histoire_retour_club",{resultat:issue(a,b)});close()}})},1800)}
+/* combat de Noël : ton score part en dégâts sur le Faux Père Noël (avec les bonus du jour) */
+function end3(a,b,won){
+  const h=window.Noel?Noel.fightHit(a,G.me,primeOf(G.me)):null,left=window.Noel?Noel.pvLeft():0;
+  ga("noel_combat_fin",{gagne:won?"oui":"non",score:a,boss_score:b,degats:h?h.degats:0});
+  ko(h?"−"+h.degats.toLocaleString("fr-FR")+" PV":"Fin du combat",won?"K.O. !":"Touché !");if(won)sfx.ko();else sfx.heavy();
+  mus.stop(.8);setTimeout(()=>{if(G.phase==="end")mus.play(won?"victoire":"defaite")},700);
+  setTimeout(()=>{modal(`<h3 class="sark">${won?"Victoire !":a===b?"Égalité":"Perdu…"}</h3>
+    <p>${h?`Tu as infligé <b>${h.degats.toLocaleString("fr-FR")} dégâts</b> au Faux Père Noël${h.mult.length?` (${h.mult.map(E).join(", ")})`:""}.`:"La saison de Noël est terminée : ce combat ne compte plus."}</p>
+    <div class="sres"><div><small>${E(me())}</small>${a}</div><div><small>Faux Noël</small>${b}</div></div>
+    ${window.Noel?`<p class="srank1">Il lui reste <b>${left.toLocaleString("fr-FR")} PV</b>. ${left>0?"Tout le club tape, continue !":"Noël est sauvé !"}</p>`:""}
+    <div class="snico"><img src="${BOSSES[2].head}" alt=""><p>${won?"« Aïe ! Mon nombril… Tu vas me le payer. »":"« Ho ho ho ! Les cadeaux restent dans ma hotte ! »"}</p></div>
+    <button class="sbtn gold" id="sShare" type="button">Partager · dégâts x2 pendant 24 h</button>
+    <button class="sbtn" id="sAgain" type="button">Retaper</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
+    m=>{m.querySelector("#sShare").onclick=e=>{if(window.Noel)Noel.share(e.currentTarget)};m.querySelector("#sAgain").onclick=()=>{$("#sModal").hidden=true;open(3)};m.querySelector("#sBack").onclick=()=>close()})},1800)}
 async function share(btn,a,b,won){const app=location.origin+location.pathname.replace(/[^/]*$/,"");
   /* victoire : page « J'ai battu Nico », défaite : page « Nico m'a mis une raclée » (chacune son aperçu dans les messageries et sa campagne de suivi) */
   const url=won?app+"nico/":app+"nico-gagne/";

@@ -140,6 +140,18 @@ await t("profil : avatar invalide refusé",assertFails(setDoc(doc(tom,"joueurs/u
 await t("profil : n° de tenue hors liste refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"routier:9",updatedAt:serverTimestamp()})));
 await t("profil : champ inconnu refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"mamie:0",x:1,updatedAt:serverTimestamp()})));
 await t("profil : celui d'un autre refusé",assertFails(setDoc(doc(tom,"joueurs/uL"),{pseudo:"Tom",avatar:"mamie:0",updatedAt:serverTimestamp()})));
+// saison de Noël : coups au Faux Père Noël (acceptés seulement du 1er au 24 décembre 2026, heure de Paris)
+{const now=Date.now(),open=now>=Date.UTC(2026,10,30,23)&&now<Date.UTC(2026,11,24,23);
+const coup=(db,id,d)=>setDoc(doc(db,"noel_coups/"+id),{degats:1234,type:"partie",jour:5,owner:"uT",at:serverTimestamp(),...d});
+await t("noël : lecture publique des coups",assertSucceeds(getDocs(collection(anon,"noel_coups"))));
+await t(open?"noël : coup d'une partie accepté":"noël : coup refusé hors saison",(open?assertSucceeds:assertFails)(coup(tom,"p_gabc123xyz",{})));
+await t("noël : coup sans connexion refusé",assertFails(coup(anon,"p_gzzz999zzz",{owner:"x"})));
+await t("noël : coup au nom d'un autre refusé",assertFails(coup(tom,"p_gyyy888yyy",{owner:"uL"})));
+await t("noël : dégâts trop gros refusés",assertFails(coup(tom,"p_gxxx777xxx",{degats:500000})));
+await t("noël : combat trop gros refusé",assertFails(coup(tom,"c_uTmmmm0000aa",{type:"combat",degats:9000})));
+await t("noël : champ inconnu refusé",assertFails(coup(tom,"p_gwww666www",{x:1})));
+await t("noël : coup jamais modifié",assertFails(updateDoc(doc(tom,"noel_coups/p_gabc123xyz"),{degats:99999})));
+await t("noël : coup jamais effacé",assertFails(deleteDoc(doc(tom,"noel_coups/p_gabc123xyz"))));}
 await env.cleanup();
 }
 console.log(`Règles : ${n - f}/${n}`);

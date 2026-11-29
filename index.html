@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <script>
+/* Saison de Noël (1er–31 décembre 2026, heure de Paris) : logo rouge avec sapin, petit Faux Père Noël sur le post-it.
+   yams_noel_test = "2026-12-05" pour essayer avant l'heure. */
+window.YAMS_NOEL=(function(){try{var t=localStorage.getItem("yams_noel_test");if(/^2026-12-\d\d$/.test(t||""))return true}catch(e){}
+  try{var s=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit"}).format(new Date());return s.slice(0,7)==="2026-12"}catch(e){return false}})();
+var LOGO=window.YAMS_NOEL?"logo-noel.webp":"logo-yams-club.webp";
+if(window.YAMS_NOEL)document.documentElement.classList.add("noel");
+</script>
+<script>
 /* Feuille toujours ajustée à l'écran :
    si le navigateur d'un téléphone affiche la page dézoomée (zoom Chrome < 100 %, « version ordinateur »…),
    on remet la page à la taille d'un écran de téléphone (~400 px). Les tablettes et ordinateurs ne sont pas touchés. */
@@ -108,6 +116,7 @@ gtag('config','G-WQ8CDEPL7G',GA_BASE);
 <link rel="stylesheet" href="story/story.css">
 <script defer src="avatars.js"></script>
 <script defer src="story/story.js"></script>
+<script defer src="noel.js"></script>
 <script>
 /* ⬇️ Colle ici la config de TON projet Firebase (Console Firebase > Paramètres du projet > Tes applis > Web) */
 window.FIREBASE_CONFIG = {
@@ -730,6 +739,54 @@ thead th .gtag{display:block;font-size:11px;line-height:1.1;margin:1px 0 0}
 .bioart .ic{width:72px;height:72px;stroke-width:1.6}
 .acc.welcome{text-align:center;align-items:stretch;padding-top:8px}
 .acc.welcome .wdice{font-size:56px;line-height:1;margin:0 0 6px}
+/* ---------- saison de Noël : le Faux Père Noël ---------- */
+.splash .postnoel{position:absolute;right:-26px;top:-30px;width:46px;height:46px;image-rendering:pixelated;transform:rotate(10deg);filter:drop-shadow(0 2px 0 rgba(0,0,0,.35));pointer-events:none}
+.noelbox{position:relative;margin:0 0 16px;padding:14px 14px 12px 112px;border-radius:16px;min-height:170px;overflow:hidden;color:#fff;
+  background:linear-gradient(90deg,rgba(12,16,40,.94),rgba(12,16,40,.7)),url(story/noel_stage.png) 20% 70%/cover;image-rendering:pixelated;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.noelbox *{image-rendering:auto}
+.noelbox .nsprite{position:absolute;left:6px;bottom:8px;width:98px;height:auto;image-rendering:pixelated;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35));animation:nWob 1.4s steps(2) infinite}
+@keyframes nWob{50%{transform:translateY(-2px) rotate(-1deg)}}
+.noelbox small{display:block;font:600 12px/1.2 "Barlow",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#ffd969}
+.noelbox h2{margin:2px 0 4px;font:700 24px/1.05 "Barlow Condensed",sans-serif;color:#fff}
+.noelbox .nmsg{margin:0 0 10px;font-size:14px;line-height:1.35;color:#e8ecf8}
+.noelbox .nmsg.win{color:#9be29b}
+.nhp{position:relative;height:24px;border:2px solid #f3e6c4;border-radius:5px;background:#3a0b10;overflow:hidden;box-shadow:0 0 0 2px #120a08}
+.nhp.nx2{overflow:visible}.nhp i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:linear-gradient(#ff8a7a,#e02424 50%,#9e1218);transition:width .8s cubic-bezier(.2,1.2,.4,1)}
+.nhp b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;font:700 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;text-shadow:0 1px 2px #000}
+.nhp b small{display:inline;color:#f3e6c4;font-size:11px;letter-spacing:0;text-transform:none}
+.nmeta{display:flex;flex-wrap:wrap;gap:4px 12px;margin:7px 0 10px;font-size:13px;color:#cfd6ea}
+.nmeta b{color:#fff}.nmeta .nsh{color:#ffd969;font-weight:700}
+.ncal{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;margin:0 0 9px;border:1.5px dashed rgba(255,217,105,.6);border-radius:12px;background:rgba(255,255,255,.07);color:#fff;text-align:left}
+.ncal .nd{flex:none;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:#c8282c;font:700 18px/1 "Barlow Condensed",sans-serif;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.ncal small{font-size:11px}.ncal b{display:block;font-size:15px}.ncal .arr{margin-left:auto;color:#ffd969}
+.nbtns{display:flex;gap:8px}
+.nbtns button{flex:1;height:42px;border:0;border-radius:11px;font:700 15px/1 "Barlow",sans-serif}
+.nfight{background:#e02424;color:#fff;box-shadow:0 3px 0 #7d1015}
+.nshare{background:#f3e6c4;color:#2a1608;box-shadow:0 3px 0 #a8946a}
+.nhint{margin:9px 0 0;font-size:12px;line-height:1.35;color:#aab3cc}
+.noelbox.dead .nsprite{filter:grayscale(1) drop-shadow(0 6px 0 rgba(0,0,0,.35));transform:rotate(-80deg) translate(-30px,10px);animation:none}
+/* repère du bonus du jour : entouré en rouge + petit « x2 » */
+.nx2{outline:2.5px solid #e02424!important;outline-offset:2px;position:relative}
+.nx2::after{content:attr(data-x);position:absolute;top:-10px;right:-8px;z-index:4;background:#e02424;color:#fff;font:700 11px/1 "Barlow",sans-serif;padding:3px 5px;border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,.3);pointer-events:none}
+th.nx2::after{right:auto;left:2px}
+/* calendrier de l'Avent */
+.ntoday{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;background:#14183a;color:#fff;margin:0 0 14px}
+.ntoday img{width:64px;height:64px;image-rendering:pixelated;flex:none}
+.ntoday small{color:#ffd969;font-size:12px;font-weight:600}.ntoday>div>b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif;margin:2px 0 4px}
+.ntoday p{margin:0 0 4px;font-size:14px;line-height:1.35}.ntoday .sub{color:#aab3cc;font-size:12px}
+.ngrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.ndoor{border-radius:10px;padding:7px 6px;min-height:58px;display:flex;flex-direction:column;gap:3px;background:#c8282c;color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
+.ndoor b{font:700 18px/1 "Barlow Condensed",sans-serif}.ndoor small{font-size:11px;line-height:1.15;opacity:.95}
+.ndoor.past{background:#e9e2d2;color:#6b5f4a}.ndoor.now{background:#e9b949;color:#1B2620;box-shadow:0 0 0 3px #e02424}
+.ndoor.lock{background:linear-gradient(135deg,#2e8b57,#1d5e3a)}
+/* coup porté au Faux Père Noël */
+.noelpop{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:90;display:flex;gap:10px;align-items:center;max-width:min(92vw,420px);padding:8px 14px 8px 8px;border-radius:14px;background:#14183a;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:none;animation:nPop .5s cubic-bezier(.2,1.5,.4,1) both;transition:opacity .5s}
+.noelpop img{width:48px;height:48px;image-rendering:pixelated;animation:nHit .5s .2s 3}
+.noelpop b{display:block;font:700 24px/1 "Barlow Condensed",sans-serif;color:#ff6b5b}.noelpop small{display:block;font-size:12px;color:#cfd6ea}
+.noelpop.off{opacity:0}
+@keyframes nPop{from{opacity:0;transform:translate(-50%,-20px) scale(.9)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes nHit{25%{transform:translateX(-4px) rotate(-6deg)}75%{transform:translateX(4px) rotate(6deg)}}
+@media (prefers-reduced-motion:reduce){.noelbox .nsprite,.noelpop,.noelpop img{animation:none}}
 /* avatar « habitué du bar » (pixel art) */
 .avnew{position:fixed;z-index:30;max-width:min(250px,72vw);background:#F4EFE3;color:#3a2a1a;font:600 15px/1.25 "Barlow",sans-serif;padding:9px 12px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;animation:avNew .35s ease-out both;transition:opacity .3s}
 .avnew b{color:#B8860B}
@@ -788,6 +845,7 @@ body:has(#splash:not(.hide)) .backdrop{z-index:60}body:has(#splash:not(.hide)) .
 </div>
 <div class="splash loading" id="splash"><!-- « loading » : barre de chargement (#dLoad) ; l'ancien loader des 5 dés est gardé en commentaire ci-dessous -->
   <h1 class="logo"><img src="logo-yams-club.webp" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>
+  <script>if(window.YAMS_NOEL)document.querySelector("#splash .logo img").src=LOGO</script>
   <div class="piste" aria-hidden="true"></div>
   <!-- LOADER DÉSACTIVÉ (26 nov. 2026)
   <div class="dload" id="dLoad" aria-hidden="true"><div class="row"><i></i><i></i><i></i><i></i><i></i></div><span>On sort les dés…</span></div>
@@ -808,6 +866,7 @@ body:has(#splash:not(.hide)) .backdrop{z-index:60}body:has(#splash:not(.hide)) .
   <div class="hko" id="dKo" aria-hidden="true"></div>
   <div class="postwrap">
   <div class="postit" id="postit" aria-live="polite"><small>Défi de la semaine</small>Fais <b>20 pts</b> en 3 lancers pour entrer</div>
+  <script>if(window.YAMS_NOEL){var pn=document.createElement("img");pn.className="postnoel";pn.src="story/noel_head_sprite.png";pn.alt="";pn.setAttribute("aria-hidden","true");document.getElementById("postit").after(pn)}</script>
   <button class="dsound" id="dSound" type="button" aria-label="Couper le son des dés" aria-pressed="false"><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg></button>
   </div>
   <button class="play enter locked" id="btnPlay">Entrer au Yam’s Club<span class="arr" aria-hidden="true">→</span></button>
@@ -921,7 +980,7 @@ function renderMain(){
     const cls=v==null?"empty":v===0?"zero":"";
     return `<td class="cell"><button class="${cls}" data-p="${p}" data-k="${k}" aria-label="${esc(S.players[p])}, ${LABEL[k]} : ${v==null?"vide":v}">${v==null?"·":v}</button></td>`}).join("")}`;
   app.innerHTML=`
-  <header><h1 class="brand"><img src="logo-yams-club.webp" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>
+  <header><h1 class="brand"><img src="${LOGO}" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>
     <button class="iconbtn sq" id="btnSettings" aria-label="Règles" title="Règles">${GEAR_ICON}</button>
     <button class="iconbtn ${S.live?"liveon":"liveoff"}" id="btnLive" aria-label="${S.live?"Direct activé : voir le code pour les spectateurs":"Direct coupé : l'activer"}"><i aria-hidden="true"></i><span class="lbl">Direct ${S.live?"ON":"OFF"}</span></button>
     <button class="iconbtn sq" id="btnQuitGame" aria-label="Quitter la partie" title="Quitter la partie">${QUIT_ICON}</button></header>
@@ -1161,7 +1220,7 @@ function refreshMates(){const el=document.getElementById("mates");if(!el||S.star
 
 function setupHTML(){
   const kd=rowKinds();
-  return `<header><h1 class="brand"><img src="logo-yams-club.webp" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>${typeof acctBtnHTML==="function"?acctBtnHTML():""}</header>
+  return `<header><h1 class="brand"><img src="${LOGO}" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>${typeof acctBtnHTML==="function"?acctBtnHTML():""}</header>
   ${seasonBarHTML()}
   ${inviteHTML()}
   <div class="setup"><button class="backlink" id="btnBack">← Retour</button>${DB&&S.live?`<div class="joinbox"><div class="jt"><small>Code de la partie</small><b>${esc(S.live)}</b></div><button class="jqr" id="btnJoinQR">${QR_ICON}<span>Faire rejoindre</span></button></div>`:DB?`<button class="who1" id="btnJoinQR">${QR_ICON}Faire rejoindre des joueurs</button>`:""}
@@ -1415,7 +1474,7 @@ const THEMES=[
   {n:"Rentrée",e:"🎒",tip:"Le leader porte le cartable tout le mois."},
   {n:"Halloween",e:"🎃",tip:"Le leader porte la citrouille tout le mois."},
   {n:"Movember",st:true,tip:"Le leader du classement porte la moustache tout le mois."},
-  {n:"Noël",e:"🎅",tip:"Le leader porte le bonnet tout le mois."}
+  {n:"Noël",e:"🎅",tip:"Le leader porte le bonnet. Et tout le club affronte le Faux Père Noël : faites-lui perdre ses PV avant le 24 au soir pour sauver Noël !"}
 ];
 function markHTML(th,color,w,h,lbl){return th.st?STACHE(color,w,h,lbl):`<span style="font-size:${Math.round(h*1.7)}px;line-height:1" ${lbl?`role="img" aria-label="${lbl}"`:`aria-hidden="true"`}>${th.e}</span>`}
 function seasonOf(d){d=d||new Date();const y=d.getFullYear(),m=d.getMonth(),start=new Date(y,m,1),end=new Date(y,m+1,1);
@@ -1630,6 +1689,8 @@ async function syncGame(){
   const gid=S.gid;if(typeof noteClaims==="function")noteClaims(gid);
   if(!S.savedSig)syncState=null;
   const d=gameData();if(S.gdate)d.date=S.gdate;else S.gdate=d.date;
+  /* saison de Noël : la partie terminée tape le Faux Père Noël (une seule fois par partie) */
+  if(!S.noelHit&&window.Noel&&Noel.active()){S.noelHit=1;try{const kd=typeof rowKinds==="function"?rowKinds():[];Noel.gameHit(gid,d,S.players.slice(0,12).map((_,i)=>kd[i]==="me"||kd[i]==="acct"))}catch(e){}}
   outboxPut(gid,d); // gardée sur l'appareil tant que Firebase n'a pas confirmé
   persist();showSync();
   if(inflight.has(gid)){syncAgain=true;return}
@@ -2023,11 +2084,12 @@ function openFollow(){
 }
 /* ---------- écran d'accueil : créer ou rejoindre ---------- */
 function choiceHTML(){
-  return`<header><h1 class="brand"><img src="logo-yams-club.webp" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>${typeof acctBtnHTML==="function"?acctBtnHTML():""}</header>
+  return`<header><h1 class="brand"><img src="${LOGO}" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>${typeof acctBtnHTML==="function"?acctBtnHTML():""}</header>
   ${seasonBarHTML()}
   ${inviteHTML()}
   ${returnHTML()}
   ${keepHomeHTML()}
+  ${window.Noel?Noel.html():""}
   <div class="setup choice"><h2>On joue ?</h2>
   <button class="primary big" id="cCreate">🎲 Créer une partie</button>
   <button class="secondary big" id="cJoin">${QR_ICON}Rejoindre une partie</button>
@@ -2038,6 +2100,7 @@ function bindChoice(){
   document.getElementById("cCreate").onclick=()=>{ui.created=true;render()};
   document.getElementById("cJoin").onclick=()=>openJoin();
   if(typeof bindStory==="function")bindStory();
+  if(window.Noel)Noel.bind();
   loadReturn();
   const kh=document.getElementById("keepGo");if(kh)kh.onclick=()=>{if(typeof accTap==="function")accTap()};
   if(typeof bindAcctBtn==="function")bindAcctBtn();
@@ -2243,7 +2306,7 @@ function openQuitView(player){
 }
 function renderView(){
   const app=document.getElementById("app");document.getElementById("turn").innerHTML="";app.classList.remove("mode-turn");
-  const top=`<header><h1 class="brand"><img src="logo-yams-club.webp" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>${hasApp()?"":`<button class="iconbtn sq invite ico" id="btnInstallView" aria-label="Installer l'appli" title="Installer l'appli">${DL_ICON}</button>`}${VS==="ok"?`<button class="iconbtn sq" id="btnShareView" aria-label="Partager" title="Partager">${SHARE_ICON}</button>`:""}${typeof acctBtnHTML==="function"?acctBtnHTML():""}<button class="iconbtn sq" id="btnQuit" aria-label="Quitter" title="Quitter">${QUIT_ICON}</button></header>`;
+  const top=`<header><h1 class="brand"><img src="${LOGO}" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>${hasApp()?"":`<button class="iconbtn sq invite ico" id="btnInstallView" aria-label="Installer l'appli" title="Installer l'appli">${DL_ICON}</button>`}${VS==="ok"?`<button class="iconbtn sq" id="btnShareView" aria-label="Partager" title="Partager">${SHARE_ICON}</button>`:""}${typeof acctBtnHTML==="function"?acctBtnHTML():""}<button class="iconbtn sq" id="btnQuit" aria-label="Quitter" title="Quitter">${QUIT_ICON}</button></header>`;
   const box=(t,m,x)=>`${top}<div class="setup"><h2>${t}</h2><p>${m}</p>${x||""}</div>`;
   const jn=getJoin(VIEW),logged=typeof meName==="function"&&!!meName();
   const loginBtn=jn&&!jn.acct&&!logged?`<button class="secondary" id="vLogin">Me connecter pour jouer avec mon pseudo</button>`:"";
