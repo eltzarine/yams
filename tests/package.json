@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "pretest": "cp ../auth/firestore.rules firestore.rules",
-    "test": "firebase emulators:exec --only firestore,auth --project demo-yams \"node regles.test.mjs && python3 parcours.py && python3 menage.py\""
+    "test": "firebase emulators:exec --only firestore,auth --project demo-yams \"node regles.test.mjs && python3 parcours.py && python3 classement.py && python3 menage.py\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^3.0.4",

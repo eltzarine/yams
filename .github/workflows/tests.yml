@@ -1,6 +1,6 @@
 name: Tests
 
-# Règles Firestore (47 cas), parcours complet de l'appli avec le vrai SDK Firebase sur émulateurs, ménage.
+# Règles Firestore, parcours complet, classement contre Nico de l'appli avec le vrai SDK Firebase sur émulateurs, ménage.
 # Lancés à chaque push et pull request, et avant chaque mise en ligne (appelés par pages.yml et deploy-auth.yml).
 on:
   push:

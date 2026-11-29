@@ -146,6 +146,32 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow delete: if monCompte();
     }
+    // Classement public contre Nico : une ligne par compte (meilleur score, défaites comprises).
+    // Lisible par tous ; chacun n'écrit que la sienne, sous son pseudo validé par le mini-serveur.
+    // « at » = moment du record (départage les égalités : le premier arrivé passe devant) ;
+    // il ne bouge que si le record change.
+    match /classement_nico/{uid} {
+      function ligneValide(d) {
+        return d.keys().hasOnly(['pseudo', 'record', 'battu', 'at', 'updatedAt'])
+          && d.pseudo is string && d.pseudo == request.auth.token.pseudo
+          && d.record is int && d.record >= 0 && d.record <= 1200
+          && d.battu is bool
+          && d.at is timestamp
+          && d.updatedAt == request.time;
+      }
+      function monCompte() {
+        return request.auth != null && request.auth.uid == uid && request.auth.token.pseudo is string;
+      }
+      allow read: if true;
+      allow create: if monCompte() && ligneValide(request.resource.data)
+        && request.resource.data.at == request.time;
+      allow update: if monCompte() && ligneValide(request.resource.data)
+        && request.resource.data.record >= resource.data.record
+        && (request.resource.data.record == resource.data.record
+              ? request.resource.data.at == resource.data.at
+              : request.resource.data.at == request.time);
+      allow delete: if monCompte();
+    }
     // Tout le reste de la base est fermé
     match /{document=**} {
       allow read, write: if false;

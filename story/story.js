@@ -56,12 +56,49 @@ async function sync(){const u=uid();if(!u||typeof DB==="undefined"||!DB)return;i
     wr(CKEY(u),n);
     const left=rd(QKEY(u),[]).filter(g=>!q.some(x=>x.id===g.id));wr(QKEY(u),left);
     if(claim){const p2=prog();p2.owner=u;saveProg(p2);ga("histoire_progression_rattachee")}
-    synced=u;paintBox();return true})().catch(()=>false).then(ok=>{syncing=null;
+    synced=u;paintBox();pushRank(u,n);return true})().catch(()=>false).then(ok=>{syncing=null;
     if(ok&&uid()===u&&rd(QKEY(u),[]).length)sync()}); /* un combat fini pendant l'envoi part juste après */
   return syncing}
 /* combat fini : rangé dans la file du compte, puis envoyé */
 function record(a,b){const u=uid();if(!u)return;
   const q=rd(QKEY(u),[]);q.push({id:"h"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:new Date().toISOString(),s:a|0,n:b|0});wr(QKEY(u),q.slice(-50));sync()}
+/* ---------- classement public contre Nico : classement_nico/{uid} = {pseudo,record,battu,at,updatedAt} ----------
+   Écrit après chaque synchro de la fiche (record, défaites comprises). « at » = moment du record : à égalité,
+   le premier arrivé passe devant. Lu par tous (100 meilleurs), rechargé au plus une fois par minute. */
+const RKEY=u=>"yams_histoire_r_"+u;
+let RANK=null,rankAt=0,rankBusy=false;
+async function pushRank(u,n){try{if(!n.record||typeof meName!=="function")return;const ps=meName();if(!ps)return;
+  const last=rd(RKEY(u),null);if(last&&last.pseudo===ps&&last.record>=n.record&&(last.battu||!n.battu))return;
+  const ref=DB.collection("classement_nico").doc(u),now=firebase.firestore.FieldValue.serverTimestamp();
+  const s=await ref.get({source:"server"}),cur=s.exists?s.data()||{}:null,old=cur?cur.record|0:-1,rec=Math.max(n.record,old);
+  await ref.set({pseudo:ps,record:rec,battu:!!n.battu||!!(cur&&cur.battu),at:cur&&rec===old&&cur.at?cur.at:now,updatedAt:now});
+  wr(RKEY(u),{pseudo:ps,record:rec,battu:!!n.battu||!!(cur&&cur.battu)});loadRank(true)}catch(e){}}
+function loadRank(force){if(typeof DB==="undefined"||!DB||rankBusy)return;if(!force&&Date.now()-rankAt<60000)return;
+  rankBusy=true;rankAt=Date.now();
+  DB.collection("classement_nico").orderBy("record","desc").limit(100).get().then(q=>{
+    RANK=q.docs.map(d=>{const x=d.data()||{};return{u:d.id,p:String(x.pseudo||"").slice(0,30),r:Math.max(0,Math.min(1200,x.record|0)),b:!!x.battu,t:x.at&&x.at.toMillis?x.at.toMillis():Date.now()}})
+      .filter(x=>x.p&&x.r>0).sort((a,b)=>b.r-a.r||a.t-b.t);
+    paintBox();if(rankOpen())openRank()}).catch(()=>{}).then(()=>{rankBusy=false})}
+const rankOpen=()=>{const s=document.getElementById("sheet");return!!(s&&!s.inert&&document.getElementById("nicoRank"))};
+const place=i=>(i+1)+(i?"e":"er");
+const rankRow=(x,i,u)=>`<li${x.u===u?' class="me"':""}><b>${i+1}</b><span>${E(x.p)}${x.b?'<i class="sb-ok" title="A battu Nico">✓</i>':""}</span><em>${x.r}</em></li>`;
+/* top 3 dans le bloc de l'accueil, + ta place si tu es plus loin */
+const rankBox=()=>{loadRank();if(!RANK||!RANK.length)return"";const u=uid(),i=u?RANK.findIndex(x=>x.u===u):-1;
+  return`<div class="sb-rank" id="storyRank" role="button" tabindex="0" aria-label="Voir tout le classement contre Nico"><span class="sb-rt">Classement</span>
+  <ol>${RANK.slice(0,3).map((x,k)=>rankRow(x,k,u)).join("")}${i>3?'<li class="gap">…</li>':""}${i>2?rankRow(RANK[i],i,u):""}</ol>
+  <span class="sb-more">Voir tout →</span></div>`};
+function openRank(){if(typeof openSheet!=="function")return;const u=uid(),i=u&&RANK?RANK.findIndex(x=>x.u===u):-1;
+  const body=!RANK?`<p class="hint">Chargement…</p>`:!RANK.length?`<p class="hint">Personne n'a encore affronté Nico. À toi l'honneur !</p>`
+    :`<ol class="rank">${RANK.map((x,k)=>rankRow(x,k,u)).join("")}</ol>${i<0&&u&&view().record?`<p class="hint">Tu n'es pas encore dans les ${RANK.length} premiers.</p>`:""}`;
+  openSheet(`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Classement contre Nico</h3><div class="sub" id="nicoRank">Meilleur score de chaque joueur, défaites comprises. ✓ = a battu Nico. À égalité, le premier arrivé passe devant.</div>${body}`);
+  ga("histoire_classement_ouvert")}
+/* fin de combat : ta place et le prochain joueur à dépasser (d'après ton record, la nouvelle partie comprise) */
+const rankLine=()=>{const u=uid();if(!u||!RANK)return"";const best=view().record;if(!best)return"";
+  const others=RANK.filter(x=>x.u!==u),mine=RANK.find(x=>x.u===u),t=mine&&mine.r===best?mine.t:Date.now();
+  const ahead=others.filter(x=>x.r>best||(x.r===best&&x.t<t)),k=ahead.length;
+  if(!k)return`<p class="srank1">Classement : <b>1er</b>. Personne ne fait mieux contre Nico… pour l'instant.</p>`;
+  const nx=ahead[k-1],gap=nx.r-best+1;
+  return`<p class="srank1">Classement : <b>${place(k)}</b>. Encore <b>${gap} point${gap>1?"s":""}</b> pour passer devant <b>${E(nx.p)}</b>.</p>`};
 function paintBox(){const el=document.getElementById("storyBox");if(!el||!window.storyHTML)return;el.outerHTML=storyHTML();if(window.bindStory)bindStory()}
 window.addEventListener("online",()=>{if(uid())sync()});
 
@@ -70,7 +107,7 @@ window.storyHTML=()=>{const v=view(),won=v.battu,b=BOSSES[0],c2=BOSSES[1];
   return`<div class="storywrap" id="storyBox"><div class="storybox" id="storyCh1"><img class="sb-sprite" src="${b.sprite}" alt="" aria-hidden="true">
   <small>Mode histoire · Chapitre 1</small><h2>${b.nom}</h2>
   <p>${won?`Nico est battu. Prochain adversaire : <b>${NEXT}</b>, bientôt.`:`Le patron du <b>Parvis</b> t'apprend à jouer. Bats-le pour gagner ta place au club.`}</p>
-  <button id="storyGo" type="button">${won?"Revanche":"Jouer l'histoire"}</button>${won?`<span class="sb-done">✓ Battu${v.record?" · record "+v.record:""}</span>`:v.record?`<span class="sb-done">Record ${v.record}</span>`:""}</div>
+  <button id="storyGo" type="button">${won?"Revanche":"Jouer l'histoire"}</button>${won?`<span class="sb-done">✓ Battu${v.record?" · record "+v.record:""}</span>`:v.record?`<span class="sb-done">Record ${v.record}</span>`:""}${rankBox()}</div>
   <div class="sb-secret" id="storySecret" aria-hidden="true"></div>
   ${ch2On()?`<div class="storybox ch2"><img class="sb-sprite" src="${c2.sprite}" alt="" aria-hidden="true"><span class="sb-test">TEST</span>
   <small>Mode histoire · Chapitre 2</small><h2>${c2.nom}</h2>
@@ -84,6 +121,8 @@ const go=ch=>{
 let secretN=0,secretT=0;
 window.bindStory=()=>{const b=document.getElementById("storyGo");if(b)b.onclick=e=>{e.stopPropagation();go(1)};
   const b2=document.getElementById("storyGo2");if(b2)b2.onclick=()=>go(2);
+  const rk=document.getElementById("storyRank");if(rk){rk.onclick=e=>{e.stopPropagation();openRank();loadRank(true)};
+    rk.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();rk.click()}}}
   /* secret : 5 taps en moins de 3 s sur le chapitre 1 (ou juste dessous) font apparaître le chapitre 2 */
   const t=()=>{const n=Date.now();if(n-secretT>3000)secretN=0;secretT=n;if(++secretN<5)return;secretN=0;if(ch2On())return;
     try{localStorage.setItem(C2KEY,"1")}catch(e){}ga("histoire_chapitre2_debloque");paintBox();
@@ -473,7 +512,7 @@ function end(){G.phase="end";fxOff();paintHud();hud();hint("");say("");paintPow(
   mus.stop(.8);setTimeout(()=>{if(G.phase==="end")mus.play(won?"victoire":"defaite")},700);
   setTimeout(()=>{modal(`<h3 class="sark">${won?"Victoire !":a===b?"Égalité":"Perdu…"}</h3>
     <p>${won?"« Pas mal le bleu, t'as ta place au Parvis. » Prochain adversaire : <b>"+NEXT+"</b>, bientôt.":"« Reviens quand tu veux, le bleu. » Nico t'attend pour la revanche."}</p>
-    <div class="sres"><div><small>${E(me())}</small>${a}</div><div><small>Nico</small>${b}</div></div>
+    <div class="sres"><div><small>${E(me())}</small>${a}</div><div><small>Nico</small>${b}</div></div>${rankLine()}
     <div class="snico"><img src="${BOSSES[0].head}" alt=""><p>${won?"« Partage ton score et je t'offre un verre au Parvis ! »":"« Partage ton score, que tout le Parvis sache qui paie la tournée ! »"}</p></div>
     <button class="sbtn gold" id="sShare" type="button">${won?"Partager mon score":"Partager ma honte"}</button>
     <button class="sbtn" id="sAgain" type="button">${won?"Rejouer":"Revanche"}</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,

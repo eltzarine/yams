@@ -1,0 +1,83 @@
+# Classement contre Nico (accueil + classement complet), avec le vrai SDK Firebase (même version que le site) branché sur les émulateurs
+# Firestore + Auth et les vraies règles. Lancé par « npm test » (voir package.json).
+import re,json,os,sys,threading,functools,urllib.request
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from playwright.sync_api import sync_playwright
+ICI=os.path.dirname(os.path.abspath(__file__));RACINE=os.path.dirname(ICI)
+FB=os.path.join(ICI,"node_modules","firebase")+"/";P="demo-yams"
+class Silencieux(SimpleHTTPRequestHandler):
+    def log_message(self,*a):pass
+srv=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Silencieux,directory=RACINE))
+threading.Thread(target=srv.serve_forever,daemon=True).start()
+APP=f"http://127.0.0.1:{srv.server_address[1]}/"
+FS=f"http://127.0.0.1:8085/v1/projects/{P}/databases/(default)/documents/"
+patch='''(function(){const oi=firebase.initializeApp.bind(firebase);firebase.initializeApp=function(c){const a=oi(c);firebase.firestore().useEmulator("127.0.0.1",8085);firebase.auth().useEmulator("http://127.0.0.1:9099",{disableWarnings:true});return a};
+const b=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/,"").replace(/\\+/g,"-").replace(/\\//g,"_");
+window.__login=async(uid,pseudo)=>{const t=Math.floor(Date.now()/1000);const tok=b({alg:"none",typ:"JWT"})+"."+b({iss:"x@x",sub:"x@x",aud:"https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit",iat:t,exp:t+3600,uid,claims:{pseudo}})+".";await firebase.auth().signInWithCustomToken(tok)};})();'''
+fails=[]
+def ok(c,m):
+    print(("✓ " if c else "✗ ")+m)
+    if not c:fails.append(m)
+def rq(method,path,body=None,owner=True):
+    h={"content-type":"application/json"}
+    if owner:h["authorization"]="Bearer owner"
+    r=urllib.request.Request(FS+path,data=json.dumps(body).encode() if body is not None else None,method=method,headers=h)
+    try:return json.load(urllib.request.urlopen(r)),200
+    except urllib.error.HTTPError as e:return e.read().decode()[:200],e.code
+def sval(x):return {"stringValue":x}
+def fields(doc):
+    def v(x):
+        k,val=next(iter(x.items()))
+        if k=="arrayValue":return [v(i) for i in val.get("values",[])]
+        if k=="mapValue":return {a:v(b) for a,b in val.get("fields",{}).items()}
+        if k=="integerValue":return int(val)
+        return val
+    return {a:v(b) for a,b in doc.get("fields",{}).items()}
+for uid,ps in [("uJ","Jojo"),("uA","César")]:rq("PATCH","joueurs/"+uid,{"fields":{"pseudo":sval(ps)}})
+# défi de l'accueil déjà réussi cette semaine : le bouton « Entrer au Yam's Club » est affiché d'office
+DEFI="(()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));localStorage.setItem('yamsDefiSemaine',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))})()"
+SEEN="localStorage.setItem('yams-saison-vue',SEASON.key);localStorage.setItem('yams-podium-vu',SEASON.key);"+DEFI
+with sync_playwright() as p:
+    br=p.chromium.launch(**({"executable_path":os.environ["CHROME_BIN"]} if os.environ.get("CHROME_BIN") else {}),args=["--no-sandbox","--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults"])
+    def mk(name):
+        ctx=br.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True,service_workers="block")
+        def route(r):
+            u=r.request.url
+            m=re.search(r"firebasejs/10\.12\.2/(firebase-[a-z]+-compat\.js)$",u)
+            if m:
+                body=open(FB+m.group(1)).read()
+                if "auth-compat" in u:body+="\n"+patch
+                return r.fulfill(body=body,content_type="application/javascript")
+            if u.startswith(APP):
+                if u.split("?")[0] in (APP,APP+"index.html"):
+                    resp=r.fetch();h=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',resp.text()).replace('projectId: "yams-gaillon"','projectId: "%s"'%P)
+                    return r.fulfill(response=resp,body=h)
+                return r.continue_()
+            return r.abort()
+        ctx.route(lambda url: not (url.startswith("http://127.0.0.1:8085") or url.startswith("http://127.0.0.1:9099")),route);pg=ctx.new_page();pg.errs=[]
+        pg.on("pageerror",lambda e:(pg.errs.append(str(e)),print(name,"PAGEERR",e)))
+        return pg
+    T=lambda ms:{"timestampValue":__import__("datetime").datetime.utcfromtimestamp(ms/1000).isoformat()+"Z"}
+    for i,(u,ps,r,b) in enumerate([("u1","Julie",241,True),("u2","Marco",198,True),("u3","Bob",198,False),("u4","Zoé",160,False)]):
+        rq("PATCH","classement_nico/"+u,{"fields":{"pseudo":sval(ps),"record":{"integerValue":str(r)},"battu":{"booleanValue":b},"at":T(1.7e12+i*1000),"updatedAt":T(1.7e12)}})
+    nico={"mapValue":{"fields":{"battu":{"booleanValue":False},"record":{"integerValue":"150"},"parties":{"integerValue":"2"},"victoires":{"integerValue":"0"},"dernieres":{"arrayValue":{}}}}}
+    rq("PATCH","histoire/uT",{"fields":{"nico":nico}})
+    pg=mk("Tom");pg.goto(APP);pg.evaluate(SEEN);pg.reload();pg.wait_for_timeout(1500)
+    pg.evaluate("__login('uT','Tom')");pg.wait_for_timeout(1500)
+    pg.click("#btnPlay");pg.wait_for_timeout(3500)
+    d,st=rq("GET","classement_nico/uT");f=fields(d) if st==200 else {}
+    ok(st==200 and f.get("pseudo")=="Tom" and f.get("record")==150,"record de Tom publié au classement "+str(f))
+    pg.wait_for_selector("#storyRank",timeout=8000)
+    txt=pg.inner_text("#storyRank");print(txt)
+    rows=pg.eval_on_selector_all("#storyRank li","e=>e.map(x=>x.innerText.replace(/\\s+/g,' ').trim())")
+    ok(rows[0].startswith("1 Julie") and rows[1].startswith("2 Marco") and rows[2].startswith("3 Bob"),"top 3 du plus haut au plus bas, égalité au premier arrivé "+str(rows))
+    ok(any(r.startswith("5 Tom") for r in rows),"Tom voit sa place (5e)")
+    pg.locator("#storyRank").scroll_into_view_if_needed();pg.screenshot(path="/tmp/classement_accueil.png")
+    pg.click("#storyRank");pg.wait_for_timeout(1200)
+    ok(pg.locator("#sheet #nicoRank").count()==1 and pg.locator("#sheet .rank li").count()==5,"classement complet ouvert (5 joueurs)")
+    pg.screenshot(path="/tmp/classement_complet.png")
+    ok(not pg.errs,"aucune erreur JS")
+    br.close()
+srv.shutdown()
+if fails:print("Classement : ÉCHEC",fails);sys.exit(1)
+print("Classement : OK")

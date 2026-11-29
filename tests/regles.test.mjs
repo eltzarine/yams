@@ -109,5 +109,31 @@ await t("date imposée refusée",assertFails(setDoc(doc(tom,"histoire/uT"),fiche
 await t("compte efface sa fiche",assertSucceeds(deleteDoc(doc(tom,"histoire/uT"))));
 await env.cleanup();
 }
+// ---------- Classement public contre Nico ----------
+{
+const env=await initializeTestEnvironment({projectId:"demo-regles5",firestore:{rules,host:"127.0.0.1",port:8085}});
+const anon=env.unauthenticatedContext().firestore();
+const tom=env.authenticatedContext("uT",{pseudo:"Tom"}).firestore();
+const lea=env.authenticatedContext("uL",{pseudo:"Léa"}).firestore();
+const anonyme=env.authenticatedContext("uA").firestore();
+const C="classement_nico/";
+const L=(o={})=>({pseudo:"Tom",record:212,battu:true,at:serverTimestamp(),updatedAt:serverTimestamp(),...o});
+await t("classement : compte crée sa ligne",assertSucceeds(setDoc(doc(tom,C+"uT"),L())));
+await t("classement : lecture publique",assertSucceeds(getDocs(collection(anon,"classement_nico"))));
+const at0=(await getDoc(doc(tom,C+"uT"))).data().at;
+await t("classement : même record, date gardée",assertSucceeds(setDoc(doc(tom,C+"uT"),L({at:at0}))));
+await t("classement : même record, date changée refusée",assertFails(setDoc(doc(tom,C+"uT"),L())));
+await t("classement : record battu, nouvelle date",assertSucceeds(setDoc(doc(tom,C+"uT"),L({record:240}))));
+await t("classement : record qui baisse refusé",assertFails(setDoc(doc(tom,C+"uT"),L({record:100}))));
+await t("classement : faux pseudo refusé",assertFails(setDoc(doc(lea,C+"uL"),L({pseudo:"Tom"}))));
+await t("classement : ligne d'un autre refusée",assertFails(setDoc(doc(lea,C+"uT"),L({pseudo:"Léa"}))));
+await t("classement : sans pseudo refusé",assertFails(setDoc(doc(anonyme,C+"uA"),L({pseudo:"X"}))));
+await t("classement : hors normes refusé",assertFails(setDoc(doc(lea,C+"uL"),L({pseudo:"Léa",record:5000}))));
+await t("classement : date imposée refusée",assertFails(setDoc(doc(lea,C+"uL"),L({pseudo:"Léa",at:Timestamp.fromMillis(0)}))));
+await t("classement : champ en trop refusé",assertFails(setDoc(doc(lea,C+"uL"),{...L({pseudo:"Léa"}),x:1})));
+await t("classement : un autre ne supprime pas",assertFails(deleteDoc(doc(lea,C+"uT"))));
+await t("classement : compte supprime sa ligne",assertSucceeds(deleteDoc(doc(tom,C+"uT"))));
+await env.cleanup();
+}
 console.log(`Règles : ${n - f}/${n}`);
 if (f) process.exit(1);

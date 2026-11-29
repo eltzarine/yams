@@ -134,6 +134,24 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
   font:600 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 4px 12px rgba(0,0,0,.4)}
 .storybox button:active{transform:scale(.97)}
 .storybox .sb-done{display:inline-block;margin-left:8px;font:600 13px/1 "Barlow Condensed",sans-serif;color:#9fd4a8}
+/* classement contre Nico : top 3 dans le bloc (toucher = classement complet) */
+.storybox .sb-rank{display:block;margin:12px 0 0;padding:8px 10px 6px;border-radius:10px;background:rgba(0,0,0,.45);border:1px solid rgba(233,185,73,.35);cursor:pointer;image-rendering:auto;-webkit-tap-highlight-color:transparent}
+.storybox .sb-rank:active{transform:scale(.98)}
+.storybox .sb-rt{display:block;font:600 11px/1 "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#E9B949;margin-bottom:4px}
+.storybox .sb-rank ol{list-style:none;margin:0;padding:0}
+.storybox .sb-rank li{display:flex;align-items:center;gap:8px;padding:3px 0;font:600 15px/1.15 "Barlow Condensed",sans-serif;color:#eadfc8}
+.storybox .sb-rank li b{width:16px;font:400 13px/1 "Bungee",sans-serif;color:#c8b48f}
+.storybox .sb-rank li:first-child b{color:#FFE14D}
+.storybox .sb-rank li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.storybox .sb-rank li em{font:400 14px/1 "Bungee",sans-serif;font-style:normal;color:#FFE14D}
+.storybox .sb-rank li.me{color:#fff}.storybox .sb-rank li.me span{text-decoration:underline;text-decoration-color:rgba(255,225,77,.6);text-underline-offset:3px}
+.storybox .sb-rank li.gap{padding:0 0 0 24px;color:#8a7a60;line-height:.8}
+.sb-ok{font-style:normal;margin-left:5px;color:#9fd4a8;font-weight:700}
+.storybox .sb-more{display:block;text-align:right;font:600 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#c8b48f;margin-top:2px}
+.rank li.me span{color:var(--felt)}.rank li.me span::after{content:" (toi)";font-weight:400;color:var(--muted);font-size:14px}
+.rank .sb-ok{color:var(--felt)}
+.story .smodal .srank1{margin:0 0 10px;font:600 16px/1.25 "Barlow Condensed",sans-serif;color:#eadfc8}
+.story .smodal .srank1 b{color:#FFE14D}
 
 /* ligne d'info au-dessus des cases : à qui est la grille, prime des cases 1 à 6 */
 .story .sinfo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 4px 6px;font:600 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;color:#e8dcc4;image-rendering:auto}
