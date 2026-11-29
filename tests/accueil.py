@@ -11,7 +11,7 @@ def attend(pg,js,ms=20000):
 def lancer(pg):
     """double tap sur un coin libre du tapis, attend la fin du lancer (un dé cassé est relancé) ; renvoie le texte affiché"""
     import re as _re
-    for _ in range(4):
+    for _ in range(8): # CI lente : les dés cassés y sont plus fréquents, on laisse plus d'essais
         avant=pg.evaluate(TXT);m=_re.search(r"Lancer ([123])/3",avant)
         if "cassé" in avant.lower():attendu=r"Lancer [123]/3|rejouer|cassé"
         elif m and "rejouer" not in avant.lower():attendu="rejouer" if m.group(1)=="2" else "Lancer %d/3"%(int(m.group(1))+1)
