@@ -10,7 +10,7 @@ const BOSSES=[{id:"nico",nom:"Nico",court:"Nico",titre:"Le patron",lieu:"Le Parv
   /* saison de Noël (décembre) : boss commun à tout le club, chaque point marqué contre lui lui enlève des PV (noel.js) */
   {id:"noel",nom:"Faux Père Noël",court:"Faux Noël",titre:"L'imposteur",lieu:"La nuit de Noël · sous le sapin",sprite:"story/noel_sprite.png",head:"story/noel_head_sprite.png",stage:"story/noel_stage.png"}];
 /* chapitre en cours : 1 = Nico (tuto), 2 = Père Bruno (débloqué quand on a battu Nico) */
-let CH=1;const B=()=>BOSSES[CH-1];
+let CH=1;let NB={id:"net",nom:"",court:"",titre:"",lieu:"",sprite:"",head:""};const B=()=>CH===4?NB:BOSSES[CH-1]; /* CH 4 = jeu en ligne */
 const C2KEY="yams_chapitre2";
 /* chapitre 2 ouvert quand Nico est battu (ou déjà ouvert pendant la phase de test) */
 const ch2On=()=>{try{if(view().battu)return true}catch(e){}try{return localStorage.getItem(C2KEY)==="1"}catch(e){return false}};
@@ -120,21 +120,21 @@ window.storyHTML=()=>{const v=view(),won=v.battu,b=BOSSES[0],c2=BOSSES[1],w2=vie
   ${ch2On()?`<div class="storybox ch2"><img class="sb-sprite" src="${c2.sprite}" alt="" aria-hidden="true">
   <small>Mode histoire · Chapitre 2</small><h2>${c2.nom}</h2>
   <p>À l'église, le Père Bruno a trouvé par le Saint-Esprit <b>le Yam's des dieux</b> : on y joue avec des pouvoirs.</p>
-  <button id="storyGo2" type="button">${w2.battu?"Revanche":"Jouer le chapitre 2"}</button>${w2.battu?`<span class="sb-done">✓ Battu${w2.record?" · record "+w2.record:""}</span>`:w2.record?`<span class="sb-done">Record ${w2.record}</span>`:""}${rankBox("bruno")}</div>`:""}</div>`};
+  <button id="storyGo2" type="button">${w2.battu?"Revanche":"Jouer le chapitre 2"}</button>${w2.battu?`<span class="sb-done">✓ Battu${w2.record?" · record "+w2.record:""}</span>`:w2.record?`<span class="sb-done">Record ${w2.record}</span>`:""}${rankBox("bruno")}</div>`:""}${netHTML()}</div>`};
 /* l'histoire se joue avec un compte : sans connexion, même parcours que « Me connecter », puis le combat s'ouvre */
 const needLogin=()=>{try{return ACC_ON&&typeof meName==="function"&&!meName()}catch(e){return false}};
 const go=ch=>{
   if(needLogin()&&typeof accTap==="function"){ga("histoire_connexion_demandee");if(window.loginThen)loginThen(()=>{if(!needLogin()){ga("histoire_connexion_ok");open(ch)}});accTap();return}
   open(ch)};
 window.storyGo=ch=>go(ch);
-window.bindStory=()=>{const b=document.getElementById("storyGo");if(b)b.onclick=e=>{e.stopPropagation();go(1)};
+window.bindStory=()=>{if(window.netBind)netBind();const b=document.getElementById("storyGo");if(b)b.onclick=e=>{e.stopPropagation();go(1)};
   const b2=document.getElementById("storyGo2");if(b2)b2.onclick=()=>go(2);
   [["storyRank","nico"],["storyRank2","bruno"]].forEach(([id,bs])=>{const rk=document.getElementById(id);if(!rk)return;
     rk.onclick=e=>{e.stopPropagation();openRank(bs);loadRank(true,bs)};
     rk.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();rk.click()}}});
 };
 /* connexion / déconnexion pendant le combat : pastille à jour, et retour à l'accueil si on n'est plus connecté */
-window.storyAcct=()=>{const u=uid();if(u&&synced!==u)sync();else if(!u&&synced){synced=null;paintBox()}
+window.storyAcct=()=>{try{netAcct()}catch(e){}const u=uid();if(u&&synced!==u)sync();else if(!u&&synced){synced=null;paintBox()}
   if(!root||root.hidden)return;if(needLogin())return close();names()};
 
 /* ---------- écran de combat ---------- */
@@ -157,7 +157,10 @@ function build(){
     <div class="sside r"><div class="shp"><i id="sBarB"></i><b id="sScB">0</b></div><div class="snm sark" id="sNmB">${b.nom}</div></div>
     <div class="spf" id="sPfB"><img src="${b.head}" alt="${b.nom}"></div>
   </section>
+  <section class="nchips" id="sChips" hidden aria-label="Joueurs"></section>
   <section class="szone" id="sZone" aria-label="Piste de dés">
+    <div class="ntime" id="sNetT" hidden><i></i><b></b></div><div class="nflat" id="sFlat" hidden aria-hidden="true"></div>
+    <button class="nback" id="sBackNet" type="button" hidden>Le robot joue pour toi · <b>Reprendre la main</b></button>
     <div class="sfelt"></div><img class="swm" src="logo-yams-club.webp" alt="" aria-hidden="true"><div class="spiste"></div>
     <div class="sdice" id="sdice"></div>
     <div class="ssay off" id="sSay"><p></p></div>
@@ -175,7 +178,7 @@ function build(){
   </div>`;
   document.body.appendChild(root);
   $("#sQuit").onclick=askQuit;$("#sAcct").onclick=()=>{if(typeof accTap==="function")accTap()};$("#sGear").onclick=gear;
-  $("#sZone").addEventListener("click",tap);
+  $("#sZone").addEventListener("click",tap);$("#sBackNet").addEventListener("click",e=>{e.stopPropagation();ga("enligne_retour");rsend({t:"back"})});
   $("#sPowMe").addEventListener("click",e=>{e.stopPropagation();const k=e.target.closest("[data-p]");if(k)power(k.dataset.p)});
   $("#sPowB").addEventListener("click",e=>e.stopPropagation());["pointerdown","touchend","click"].forEach(ev=>root.addEventListener(ev,()=>{revive();audio();if(musicOn())ctx()},{passive:true}));
   $("#sGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(c&&G.phase==="me")choose(c.dataset.k)});
@@ -184,6 +187,7 @@ function build(){
 
 function open(ch){
   if(!root)build();
+  if(NET.open)netClose();root.classList.remove("net","multi");$("#sVs").className="svs off";$("#sdice").style.visibility="";$("#sFlat").hidden=true;
   if(ch)CH=ch;const b=B();
   if(b.stage)root.style.setProperty("--stage",`url("${new URL(b.stage,location.href).href}")`);else root.style.removeProperty("--stage");
   $("#sNmB").textContent=b.court;const hi=$("#sPfB img");hi.src=b.head;hi.alt=b.nom;
@@ -196,7 +200,7 @@ function open(ch){
   mus.pos=0;mus.load();mus.play("entree");
   /* tapis vide à chaque combat : on attend un éventuel lancer encore en cours (combat quitté en plein lancer), puis on vide */
   inflight=inflight.then(()=>{if(box)try{box.clear()}catch(e){}});
-  vs();const gen=G.gen;Promise.resolve(initDice()).then(bx=>{if(bx&&G.gen===gen&&G.phase!=="off")skinOn(b.id)});ga("histoire_debut",{boss:b.id});
+  vs();const gen=G.gen;Promise.resolve(initDice()).then(bx=>{if(bx&&G.gen===gen&&G.phase!=="off")skinOn(b.id)});ga("histoire_debut",{boss:b.id});busy();
 }
 /* avatar « habitué » du joueur s'il en a choisi un, sinon son initiale */
 const myAv=s=>typeof window.myAvatarSVG==="function"?window.myAvatarSVG(s):"";
@@ -204,10 +208,12 @@ function names(){const n=me(),av=myAv(34);$("#sAcct .an").textContent=n;$("#sAcc
   $("#sAcct > span:first-child").outerHTML=av?`<span class="sav">${myAv(26)}</span>`:`<span aria-hidden="true">👤</span>`;
   $("#sPfMe").innerHTML=av?`<div class="av">${av}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`;$("#sNmMe").textContent=n}
 function close(){
+  if(NET.open)netClose();
   G.phase="off";fxOff();unfreeze();skinOff();if(G.reactGo)G.reactGo();mus.stop(.4);root.hidden=true;
   if(shared){const f=inflight;shareQ=shareQ.then(()=>f).then(()=>window.yamsDice.give());shared=false;box=null;boxP=null} /* rend le tapis à l'accueil une fois le lancer en cours fini */
 document.documentElement.classList.remove("story-on");$("#sModal").hidden=true;
   if(typeof render==="function")render(); /* rafraîchit le bloc histoire de l'accueil */
+  busy();
 }
 
 /* ---------- écran VS (calé sur le riff d'entrée de 5,2 s : VS à 3,35 s, fin à 4,9 s), puis « Ready ? Fight ! », puis « À toi ! » ---------- */
@@ -220,15 +226,15 @@ function vs(){const b=B(),n=me(),v=$("#sVs");
 function skipVs(){if(G.phase!=="vs")return;clearTimeout(vsT);$("#sVs").classList.add("off");G.phase="ready";
   voice("rf"); /* un seul fichier : « Ready ? » à 0,1 s, « Fight ! » à 1,8 s */
   vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko("Round 1","Ready ?");
-  vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko(B().court+" vs "+me(),"Fight !");sfx.bell1();
-    vsT=setTimeout(()=>{if(G.phase==="ready")startMyTurn()},1000)},1700)},100)}
+  vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko(CH===4?NP().length+" joueurs":B().court+" vs "+me(),"Fight !");sfx.bell1();
+    vsT=setTimeout(()=>{if(G.phase==="ready")CH===4?netGo():startMyTurn()},1000)},1700)},100)}
 /* le texte est retiré dès la fin de son animation : sinon Safari (iPhone) le rejoue quand l'écran tremble */
 let koT=0;function ko(small,big){const k=$("#sKo");clearTimeout(koT);k.innerHTML=`<div><small>${small}</small><b class="sark">${big}</b></div>`;k.classList.remove("go");void k.offsetWidth;k.classList.add("go");
   koT=setTimeout(()=>{k.classList.remove("go");k.innerHTML=""},1700)}
 
 /* ---------- textes ---------- */
 let sayT=0;
-function say(html,ms,force){const s=$("#sSay");clearTimeout(sayT);if(!html||(!tipsOn()&&!ms&&!force)){s.classList.add("off");return}
+function say(html,ms,force){const s=$("#sSay");clearTimeout(sayT);if(!html||(!tipsOn()&&!ms&&!force)||(CH===4&&!force)){s.classList.add("off");return}
   s.querySelector("p").innerHTML=html;s.classList.remove("off");if(ms)sayT=setTimeout(()=>s.classList.add("off"),ms)}
 function hint(t){$("#sHint").textContent=t||""}
 function hud(){paintPow();const h=$("#sHud");if(G.phase!=="me"&&G.phase!=="bot"||!G.throws&&G.phase!=="me"){h.hidden=true;return}h.hidden=false;
@@ -394,7 +400,7 @@ document.addEventListener("visibilitychange",()=>{if(!actx)return;if(document.hi
 let mbus=null,roomIn=null;const MBUF={};
 const mus={cur:null,want:null,pos:0,
   /* chaque chapitre a sa musique (chapitre 2 : orgue d'église façon arcade, dans musique/eglise/ ; Noël : grelots 8-bit, dans musique/noel/) */
-  key(n){return(CH===2?"eglise/":CH===3?"noel/":"")+n},
+  key(n){const c=CH===4?({eglise:2,noel:3}[NET.s&&NET.s.stage]||1):CH;return(c===2?"eglise/":c===3?"noel/":"")+n},
   load(){const base=new URL(".",location.href).pathname;["entree","match","victoire","defaite"].forEach(n=>{const k=this.key(n);if(MBUF[k]||MBUF[k]===0)return;MBUF[k]=0;
     fetch(base+`story/musique/${k}.mp3`).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>ctx().decodeAudioData(b,ok,ko))).then(x=>{MBUF[k]=x;if(mus.want===n&&!mus.cur&&mus.key(n)===k)mus.play(n)}).catch(()=>{delete MBUF[k]})})},
   vol:{entree:.42,match:.2,victoire:.42,defaite:.42},
@@ -475,6 +481,7 @@ function newDice(then){const id=B().id,g=$("#sGear");let seen={};try{seen=JSON.p
 
 /* ---------- tour du joueur ---------- */
 function startMyTurn(){G.phase="me";G.throws=0;G.vals=[];G.locked.clear();G.broken.clear();G.pending=null;unfreeze();G.extra=false;G.dbl=false;G.atk=false;G.hold=false;paintDice();paintHud();grid();hud();paintPow();
+  if(CH===4){NET.resume=false;hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !");return}
   if(CH===2){hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !");
     if(G.turn===1)setTimeout(()=>newDice(()=>say("Bienvenue dans la maison du Seigneur ! Ici on joue au <b>Yam's des dieux</b> : un full, une suite ou un Yam's te donnent un <b>pouvoir</b>.",4200,true)),900);return}
   hint("Tape 2 fois pour lancer");
@@ -489,13 +496,15 @@ function startMyTurn(){G.phase="me";G.throws=0;G.vals=[];G.locked.clear();G.brok
     else say("")}}
 async function myThrow(){if(G.busy||G.hold||G.phase!=="me"||G.throws>=3&&!G.pending&&!G.extra)return;
   const xtra=G.throws>=3&&G.extra&&!G.pending;
-  const ids=G.pending||(G.throws===0?(allIds().length===5?allIds():[0,1,2,3,4]):allIds().filter(id=>!G.locked.has(id)&&!G.frozen.has(id)));
+  if(CH===4&&NET.flat)flat(false);
+  const ids=G.pending||(G.throws===0||NET.resume&&CH===4?(allIds().length===5?allIds():[0,1,2,3,4]):allIds().filter(id=>!G.locked.has(id)&&!G.frozen.has(id)));
   if(!ids.length){say("Tous tes dés sont gardés : choisis une case en bas.");return}
   hint("");if(G.throws===0)G.locked.clear();paintDice();paintPow();
   let r=await toss(ids);if(!r||G.phase!=="me")return;
   if(!r.broken&&G.dbl){G.dbl=false;G.hold=true;paintPow();r=await divine(ids)||r;G.hold=false;if(G.phase!=="me")return}
   if(r.broken){G.pending=ids;paintDice();grid();hud();hint("Tape 2 fois pour relancer");say("<b>Dé cassé !</b> Un dé est penché ou monté sur un autre : tape 2 fois pour relancer ce lancer.",0,true);return}
   if(G.pending)say("");G.pending=null;if(xtra)G.extra=false;else G.throws++;const v=r.v;
+  if(CH===4){NET.resume=false;netRoll()}
   const bt=best(G.me,v),win=new Set();
   if(bt){pop(`+${bt.p} ${SAY[bt.k]}`);winIds(bt.k,win);setTimeout(()=>sfx.combo(bt.p),350)}
   paintDice(win);grid();hud();paintHud();paintPow();
@@ -514,12 +523,13 @@ function tap(e){if(G.arm&&G.phase==="bot"&&!G.busy&&box)return aim(e);
   if(G.throws>0&&(G.throws<3||G.extra)&&!G.pending){const p=peek();if(p){const cr=p.canvas.getBoundingClientRect(),x=e.clientX-cr.left,y=e.clientY-cr.top;let hit=null,bd=1e9;
     live().forEach(d=>{const g=geo(d),dist=Math.hypot(g.x-x,g.y-y);if(dist<g.size*.7&&dist<bd){bd=dist;hit=d.config.rollId}});
     if(hit!=null&&G.frozen.has(hit)){G.lastTap=0;clearTimeout(G.tapT);sfx.miss();say("Ce dé est <b>gelé</b> : tu le gardes jusqu'à la fin du tour.",1800,true);return}
-    if(hit!=null){G.lastTap=0;clearTimeout(G.tapT);if(G.locked.has(hit)){G.locked.delete(hit);sfx.unlock()}else{G.locked.add(hit);sfx.lock()}paintDice();
+    if(hit!=null){G.lastTap=0;clearTimeout(G.tapT);if(G.locked.has(hit)){G.locked.delete(hit);sfx.unlock()}else{G.locked.add(hit);sfx.lock()}paintDice();if(CH===4)netHold();
       if(G.turn===1&&G.throws===1&&G.locked.size===1)say("C'est ça ! Garde ceux que tu veux, puis <b>tape 2 fois</b> pour relancer le reste.");return}}}
   const now=Date.now();clearTimeout(G.tapT);
   if(now-G.lastTap<420){G.lastTap=0;return myThrow()}
   G.lastTap=now;G.tapT=setTimeout(()=>{if(G.lastTap&&(G.throws<3||G.extra))hint("Encore un tap pour lancer")},430)}
 function choose(k){if(G.phase!=="me"||G.busy||G.hold||!G.throws||G.pending||G.me[k]!=null||G.vals.length!==5)return;
+  if(CH===4)return netChoose(k);
   const p=pts(k,G.vals),bt=best(G.me,G.vals);
   if(CH===1&&G.turn<=2&&bt&&bt.p>p&&!G.warned){G.warned=true;say(`Hé, le bleu ! <b>${SAY[bt.k]}</b> te rapporte ${bt.p}. Touche encore pour confirmer ${SAY[k]}.`,0,true);G.warnK=k;return}
   if(CH===1&&G.warned&&G.warnK!==k&&G.turn<=2&&bt&&bt.p>p){G.warnK=k;say(`<b>${SAY[bt.k]}</b> te rapporte ${bt.p}. Touche encore pour confirmer ${SAY[k]}.`,0,true);return}
@@ -613,7 +623,7 @@ async function share(btn,a,b,won,bs){const app=location.origin+location.pathname
   finally{if(navigator.share&&window.__yamsApresPartage)window.__yamsApresPartage()}
   try{await navigator.clipboard.writeText(text+" "+url);sent("copie","envoye");btn.textContent="Copié ! Colle-le où tu veux"}catch(e){sent("copie","echec");btn.textContent="Partage indisponible"}}
 function modal(html,bind){const m=$("#sModal"),bx=$("#sBox");bx.innerHTML=html;m.hidden=false;if(bind)bind(bx);const f=bx.querySelector("button");if(f)f.focus()}
-function askQuit(){if(G.phase==="end"||(G.phase==="vs"||G.phase==="ready")&&!G.throws&&G.turn===1&&!Object.keys(G.me).length){G.phase="off";clearTimeout(vsT);return close()}
+function askQuit(){if(CH===4&&G.phase!=="end"&&G.phase!=="off")return netQuit();if(G.phase==="end"||(G.phase==="vs"||G.phase==="ready")&&!G.throws&&G.turn===1&&!Object.keys(G.me).length){G.phase="off";clearTimeout(vsT);return close()}
   modal(`<h3 class="sark">Quitter ?</h3><p>Le combat contre ${B().nom} sera abandonné.</p>
   <button class="sbtn gold" id="sStay" type="button">Continuer le combat</button><button class="sbtn" id="sLeave" type="button">Quitter</button>`,
   m=>{m.querySelector("#sStay").onclick=()=>{$("#sModal").hidden=true};m.querySelector("#sLeave").onclick=()=>{ga("histoire_abandon",{boss:B().id,tour:G.turn,score:total(G.me),boss_score:total(G.bot),ecart:total(G.me)-total(G.bot),...stats()});close()}})}
@@ -756,6 +766,234 @@ function end2(a,b,won){if(uid())record(a,b,"bruno");loadRank(true,"bruno");ga("h
     <button class="sbtn gold" id="sShare" type="button">${won?"Partager mon score":"Confesser ma défaite"}</button>
     <button class="sbtn" id="sAgain" type="button">${won?"Rejouer":"Revanche"}</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
     m=>{m.querySelector("#sShare").onclick=e=>share(e.currentTarget,a,b,won,"bruno");m.querySelector("#sAgain").onclick=()=>{ga("histoire_revanche",{boss:"bruno",resultat:issue(a,b)});$("#sModal").hidden=true;open(2)};m.querySelector("#sBack").onclick=()=>close()})},1800)}
+
+/* ================= Jeu en ligne (2 à 4 joueurs) =================
+   La partie est hébergée sur le serveur (yams-auth, Durable Objects) : salle d'attente de 30 s, tours de 30 s,
+   robot à la place d'un absent, reprise si on revient. Le joueur qui a la main lance ses dés 3D et envoie les valeurs ;
+   les autres voient ses dés à plat sur le tapis. Même écran que le mode histoire (CH = 4).
+   Pendant la phase de test : visible seulement avec ?enligne=1 (ou un lien d'invitation ?salle=…). */
+const NKEY_ON="yams_enligne",NKEY_ROOM="yams_net_room";
+const netOn=()=>{try{return localStorage.getItem(NKEY_ON)==="1"}catch(e){return false}};
+const WSB=()=>(typeof AUTH_API==="string"?AUTH_API:"https://yams-auth.cesar-poirrier.workers.dev").replace(/^http/,"ws");
+const STAGE={parvis:"story/parvis.png",eglise:"story/eglise.webp",noel:"story/noel_stage.png"};
+const NET={lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0};
+const myUid=()=>{try{return Acc.user&&meName()?Acc.user.uid:null}catch(e){return null}};
+const myAvCode=()=>{try{return Acc.avatar||""}catch(e){return""}};
+const avSvg=(code,size,name)=>{const sv=code&&window.YamsAvatar?YamsAvatar.svg(code,size):"";
+  return sv?`<span class="nav">${sv}</span>`:`<span class="nav ini">${E(String(name||"?")[0].toUpperCase())}</span>`};
+async function idTok(){try{const a=typeof fbAuth==="function"&&fbAuth(),u=a&&a.currentUser;return u&&myUid()?await u.getIdToken():null}catch(e){return null}}
+const saveRoom=id=>{try{id?localStorage.setItem(NKEY_ROOM,JSON.stringify({id,u:myUid(),t:Date.now()})):localStorage.removeItem(NKEY_ROOM)}catch(e){}};
+const savedRoom=()=>{try{const r=JSON.parse(localStorage.getItem(NKEY_ROOM)||"null");return r&&r.u===myUid()&&Date.now()-r.t<2*3600e3?r.id:null}catch(e){return null}};
+const sNow=()=>Date.now()+NET.off;
+
+/* ---------- salon : nombre de joueurs connectés et invitations ---------- */
+async function lobby(){if(!netOn()||document.hidden||NET.lob)return;
+  const tok=await idTok(),av=myAvCode();if(NET.lob||document.hidden)return;
+  let ws;try{ws=new WebSocket(WSB()+"/ws/lobby"+(av?"?av="+encodeURIComponent(av):""),tok?["yams",tok]:["yams"])}catch(e){return}
+  NET.lob=ws;ws.uid=myUid();
+  ws.onopen=()=>{NET.lobTry=0;busy();if(NET.want==="quick"&&ws.uid){NET.want=null;lsend({t:"quick"})}};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}
+    if(m.t==="n"){NET.lobN=m.n;paintN()}
+    else if(m.t==="go")joinRoom(m.room,m.deja);
+    else if(m.t==="inv")showInv(m);
+    else if(m.t==="inv-off"&&NET.inv&&NET.inv.room===m.room)hideInv();
+    else if(m.t==="err"&&m.e==="compte")askLogin(quick)};
+  ws.onclose=()=>{if(NET.lob===ws)NET.lob=null;if(document.hidden||!netOn())return;clearTimeout(NET.lobT);NET.lobT=setTimeout(lobby,Math.min(30000,2000*2**NET.lobTry++))}}
+function lobbyReset(){const w=NET.lob;NET.lob=null;if(w)try{w.close()}catch(e){}lobby()}
+const lsend=o=>{if(NET.lob&&NET.lob.readyState===1)NET.lob.send(JSON.stringify(o))};
+const busy=()=>lsend({t:"busy",b:!!(NET.room||(root&&!root.hidden))});
+function paintN(){const el=document.getElementById("netN");if(!el)return;const n=NET.lobN;
+  el.textContent=n==null?"connexion…":n+" joueur"+(n>1?"s":"")+" connecté"+(n>1?"s":"")}
+document.addEventListener("visibilitychange",()=>{if(!netOn())return;
+  if(document.hidden){const w=NET.lob;NET.lob=null;if(w)try{w.close()}catch(e){}}
+  else{lobby();if(NET.room&&(!NET.ws||NET.ws.readyState>1))roomWs()}});
+
+/* ---------- partie rapide ---------- */
+const askLogin=fn=>{if(typeof accTap!=="function")return;if(window.loginThen)loginThen(()=>{if(myUid()){lobbyReset();setTimeout(fn,600)}});accTap()};
+function quick(){ga("enligne_partie_rapide");if(!myUid())return askLogin(quick);
+  if(NET.room)return waitUI();
+  if(!NET.lob||NET.lob.readyState!==1||NET.lob.uid!==myUid()){NET.want="quick";if(!NET.lob||NET.lob.readyState>1||NET.lob.uid!==myUid())lobbyReset();waitUI(true);return}
+  waitUI(true);lsend({t:"quick"})}
+function joinRoom(id,deja){if(!/^[A-Z0-9]{6}$/.test(id||""))return;if(NET.room&&NET.room!==id)leaveRoom(true);
+  NET.room=id;NET.want=null;saveRoom(id);hideInv();busy();if(deja)ga("enligne_salle_rejointe");roomWs();waitUI(true)}
+async function roomWs(){if(!NET.room)return;const id=NET.room,tok=await idTok();if(!tok){if(!myUid())askLogin(()=>joinRoom(id));return}
+  if(NET.room!==id)return;if(NET.ws&&NET.ws.readyState<2)try{NET.ws.close()}catch(e){}
+  const av=myAvCode();const ws=new WebSocket(WSB()+"/ws/room?id="+id+(av?"&av="+encodeURIComponent(av):""),["yams",tok]);NET.ws=ws;
+  ws.onopen=()=>{NET.wsTry=0};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(NET.ws!==ws)return;
+    if(m.t==="s")onState(m);else if(m.t==="err")roomErr(m.e)};
+  ws.onclose=()=>{if(NET.ws!==ws||!NET.room||document.hidden)return;setTimeout(()=>{if(NET.ws===ws&&NET.room)roomWs()},Math.min(15000,800*2**NET.wsTry++))}}
+const rsend=o=>{if(NET.ws&&NET.ws.readyState===1){NET.ws.send(JSON.stringify(o));return true}return false};
+function leaveRoom(silent){if(!NET.room)return;rsend({t:"leave"});const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);setTimeout(()=>{try{w&&w.close()}catch(e){}},300);
+  clearInterval(NET.timer);waitOff();busy();if(!silent)paintBox()}
+function roomErr(e){const id=NET.room;NET.room=null;NET.s=null;saveRoom(null);try{NET.ws&&NET.ws.close()}catch(_){}NET.ws=null;waitOff();busy();
+  ga("enligne_salle_refusee",{raison:e});
+  if(typeof toast==="function")toast(e==="pleine"?"Cette partie est déjà complète.":e==="finie"?"Cette partie est terminée.":"Cette partie a déjà commencé. Lance une partie rapide !")}
+
+/* ---------- état reçu du serveur ---------- */
+function onState(m){const prev=NET.s,s=m.s;NET.s=s;NET.me=m.me;NET.off=m.now-Date.now();
+  if(m.me<0){roomErr("lancee");return}
+  if(s.ph==="wait"||s.ph==="seul")return waitUI();
+  waitOff();
+  if(s.ph==="end"&&!NET.open){saveRoom(null);NET.room=null;try{NET.ws.close()}catch(e){}NET.ws=null;busy();return}
+  if(!NET.open)return openNet(s);
+  if(prev&&prev.seq===s.seq)return;
+  netEvent(prev,s)}
+
+/* ---------- salle d'attente : 30 s, les têtes arrivent, inviter par message ---------- */
+let wEl=null,wT=0;
+function waitUI(searching){if(!wEl){wEl=document.createElement("div");wEl.className="nwait";wEl.setAttribute("role","dialog");wEl.setAttribute("aria-label","Salle d'attente");document.body.appendChild(wEl);
+    wEl.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
+      if(a==="inv")invite(b);else if(a==="bot"){ga("enligne_robot");rsend({t:"bot"})}else if(a==="re"){ga("enligne_relance");leaveRoom(true);setTimeout(quick,350)}else if(a==="x"){ga("enligne_annule");leaveRoom()}})}
+  const s=NET.s&&(NET.s.ph==="wait"||NET.s.ph==="seul")?NET.s:null,seul=s&&s.ph==="seul",ps=s?s.p:[];
+  wEl.classList.toggle("seul",!!seul);
+  wEl.innerHTML=`<div class="nw-box"><small>Jouer en ligne</small><h2 class="sark">${seul?"Personne…":"Partie rapide"}</h2>
+    <p>${seul?"Personne n'est venu pour l'instant. Joue contre le robot, relance la recherche ou invite tes potes.":!s?"Recherche d'une partie…":"Les joueurs arrivent. On démarre à 4, ou au bout de 30 s."}</p>
+    <div class="nw-seats">${[0,1,2,3].map(i=>{const p=ps[i];return p?`<div class="nw-seat on${i===NET.me?" me":""}">${avSvg(p.av,56,p.ps)}<b>${E(p.ps)}</b></div>`:`<div class="nw-seat"><span class="nav q">?</span><b>…</b></div>`}).join("")}</div>
+    ${s&&!seul?`<div class="nw-bar"><i id="nwBar"></i></div><div class="nw-t" id="nwT"></div>`:""}
+    ${seul?`<button class="sbtn gold" data-a="bot" type="button">Jouer contre le robot</button><button class="sbtn" data-a="re" type="button">Relancer la recherche</button>`:""}
+    <button class="sbtn${seul?"":" gold"}" data-a="inv" type="button">Inviter par message</button>
+    <button class="sbtn ghost" data-a="x" type="button">Annuler</button></div>`;
+  wEl.hidden=false;document.documentElement.classList.add("story-on");
+  clearInterval(wT);if(s&&!seul){const tick=()=>{const b=document.getElementById("nwBar"),t=document.getElementById("nwT");if(!b)return clearInterval(wT);
+      const left=Math.max(0,s.until-sNow());b.style.width=(left/300)+"%";t.textContent=left>0?Math.ceil(left/1000)+" s":"C'est parti…"};tick();wT=setInterval(tick,200)}}
+function waitOff(){clearInterval(wT);if(wEl){wEl.hidden=true;if(!root||root.hidden)document.documentElement.classList.remove("story-on")}}
+async function invite(btn){const id=NET.room;if(!id)return;const url=location.origin+location.pathname.replace(/[^/]*$/,"")+"?salle="+id;
+  const text=`${me()} t'invite à une partie de Yam's en ligne (2 à 4 joueurs). Viens vite, ça démarre dans 30 s 🎲`;
+  try{if(navigator.share){await navigator.share({title:"Yam's Club",text,url});ga("enligne_invitation",{methode:"partage"});return}}catch(e){if(e&&e.name==="AbortError")return}
+  finally{if(navigator.share&&window.__yamsApresPartage)window.__yamsApresPartage()}
+  try{await navigator.clipboard.writeText(text+" "+url);btn.textContent="Lien copié !";ga("enligne_invitation",{methode:"copie"})}catch(e){btn.textContent="Code : "+id}}
+
+/* ---------- invitation reçue (écran des joueurs connectés) ---------- */
+let iEl=null,iT=0;
+function showInv(m){if(NET.room||(root&&!root.hidden))return;NET.inv=m;
+  if(!iEl){iEl=document.createElement("div");iEl.className="ninv";iEl.setAttribute("role","alertdialog");document.body.appendChild(iEl);
+    iEl.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b||!NET.inv)return;const r=NET.inv.room;
+      if(b.dataset.a==="ok"){ga("enligne_invitation_acceptee");hideInv();joinRoom(r,true)}else{ga("enligne_invitation_refusee");hideInv()}})}
+  iEl.innerHTML=`${avSvg(m.av,40,m.from)}<div class="ni-t"><b>${E(m.from||"Un joueur")}</b> lance une partie rapide en ligne</div>
+    <button class="ni-ok" data-a="ok" type="button">Rejoindre</button><button class="ni-no" data-a="no" type="button" aria-label="Refuser">✕</button><i class="ni-bar"></i>`;
+  const left=Math.max(1000,m.until-sNow());const bar=iEl.querySelector(".ni-bar");bar.style.transition="none";bar.style.width="100%";void bar.offsetWidth;bar.style.transition=`width ${left}ms linear`;bar.style.width="0%";
+  iEl.hidden=false;iEl.classList.remove("in");void iEl.offsetWidth;iEl.classList.add("in");sfx.combo(30);
+  clearTimeout(iT);iT=setTimeout(hideInv,left)}
+function hideInv(){NET.inv=null;clearTimeout(iT);if(iEl)iEl.hidden=true}
+
+/* ---------- écran de jeu ---------- */
+const NP=()=>NET.s?NET.s.p:[];
+const opp=()=>{const p=NP();return p.length===2?p[1-NET.me]:null};
+const iAct=s=>s&&s.ph==="play"&&s.cur===NET.me&&!s.p[NET.me].ab;
+function openNet(s){if(!root)build();CH=4;NET.open=true;NET.turnKey="";NET.flat=false;
+  root.style.setProperty("--stage",`url("${new URL(STAGE[s.stage]||STAGE.parvis,location.href).href}")`);
+  $("#sPowMe").hidden=$("#sPowB").hidden=true;fxOff();
+  root.classList.add("net");root.classList.toggle("multi",s.p.length>2);
+  names();const o=opp();if(o){$("#sNmB").textContent=o.ps;$("#sPfB").innerHTML=avSvg(o.av,34,o.ps)}
+  root.hidden=false;document.documentElement.classList.add("story-on");busy();
+  G.gen=(G.gen||0)+1;Object.assign(G,{phase:"vs",turn:s.rd,throws:0,me:{...s.p[NET.me].sc},bot:o?{...o.sc}:{},busy:false,vals:[],tut:0,warned:false,warnK:null,pending:null,botLast:null,t0:Date.now(),rollMs:[],nBroken:0,
+    pw:{me:{},bot:{}},frozen:new Set(),extra:false,dbl:false,arm:null,react:false,hold:false,atk:false});G.locked.clear();G.broken.clear();
+  NB.court=o?o.ps:"";paintHud();grid();say("");hint("");hud();chips();
+  mus.pos=0;mus.load();
+  inflight=inflight.then(()=>{if(box)try{box.clear()}catch(e){}});initDice();
+  clearInterval(NET.timer);NET.timer=setInterval(netTick,250);
+  /* partie qui vient de démarrer : écran VS ; reprise en cours de partie : directement sur le plateau */
+  const fresh=s.rd===1&&s.cur===0&&s.th===0&&Object.keys(s.p[0].sc).length===0&&s.dl-sNow()>TURN-1500;
+  ga("enligne_partie_debut",{joueurs:s.p.length,reprise:fresh?"non":"oui"});
+  if(fresh){mus.play("entree");netVs(s)}else{mus.play("match",.8);$("#sVs").classList.add("off");netGo()}}
+const TURN=30000;
+function netVs(s){const v=$("#sVs"),ps=s.p,n=ps.length;
+  const f=(p,i)=>`<div class="f${i===NET.me?" me":""}" style="--i:${i}"><div class="big">${avSvg(p.av,150,p.ps)}</div><b class="sark">${E(p.ps)}</b><small>${p.bot?"Robot":i===NET.me?"Toi":"En ligne"}</small></div>`;
+  v.className="svs"+(n>2?" nv n"+n:"");
+  v.innerHTML=n===2?`${f(ps[NET.me],NET.me)}<b class="sark">VS</b>${f(ps[1-NET.me],1-NET.me)}`
+    :`${ps.map(f).join("")}<b class="sark vsx">VS</b>`;
+  v.classList.remove("off");G.phase="vs";clearTimeout(vsT);vsT=setTimeout(skipVs,4900)}
+function netGo(){G.phase="watch0";netTurn(true)}
+/* bascule le plateau sur le tour en cours (le mien ou celui d'un autre) */
+function netTurn(force){const s=NET.s;if(!s||!NET.open)return;if(s.ph==="end")return netEnd();
+  const key=s.rd+":"+s.cur,pl=s.p[s.cur],fresh=key!==NET.turnKey;NET.turnKey=key;G.turn=s.rd;
+  syncScores();
+  if(iAct(s)){NB.court=opp()?opp().ps:"";flat(false);
+    if(fresh||force||G.phase!=="me"){
+      if(s.th>0){G.phase="me";G.throws=s.th;G.vals=s.v.slice();G.locked.clear();G.pending=null;flat(true);ko("Round "+s.rd,"À toi !");hint("Choisis une case ou tape 2 fois pour tout relancer");grid();hud();paintHud()}
+      else startMyTurn()}}
+  else{G.phase="bot";NB.court=pl.ps;G.throws=s.th;G.vals=s.v.slice();if(s.p.length>2||!opp())G.bot={...pl.sc};
+    if(fresh||force){G.botLast=null;ko("Round "+s.rd,pl.bot?"Robot":s.cur===NET.me?"Le robot joue pour toi":"À "+pl.ps+" !");hint("")}
+    flat(true);grid();hud();paintHud()}
+  chips();backBar()}
+function syncScores(){const s=NET.s,o=opp();G.me={...s.p[NET.me].sc};if(o)G.bot={...o.sc}}
+function netEvent(prev,s){const ev=s.ev||{},pl=s.p[ev.p];
+  if(G.phase==="vs"||G.phase==="ready"){syncScores();chips();return}
+  if(ev.k==="roll"&&ev.p!=null&&!(iAct(s)&&ev.p===NET.me)){G.throws=s.th;G.vals=s.v.slice();flat(true,true);
+    const bt=best(s.p[ev.p].sc,s.v);if(bt){pop(`${pl.ps} · ${SAY[bt.k]} ?`);setTimeout(()=>sfx.combo(bt.p),350)}grid();hud();chips();return}
+  if(ev.k==="hold"&&ev.p!==NET.me){flat(true);return}
+  if(ev.k==="pick"||(ev.k==="end"&&ev.last)){const e=ev.k==="pick"?ev:ev.last,who=s.p[e.p];
+    if(e.p!==NET.me||!G.netPicked){G.vals=e.v;G.botLast=e.c;NB.court=who.ps;
+      if(e.p===NET.me){G.me={...who.sc};G.phase="wait"}else{G.bot={...who.sc};G.phase="bot"}
+      hit(e.c,e.pts,e.p===NET.me);pop(e.pts?`${who.ps} +${e.pts} ${SAY[e.c]}`:`${who.ps} raye ${SAY[e.c]}`);flat(true);grid();paintHud()}
+    G.netPicked=false;chips();
+    clearTimeout(NET.nxT);NET.nxT=setTimeout(()=>netTurn(),ev.k==="end"?600:1300);return}
+  if(ev.k==="absent"&&ev.p===NET.me&&prev&&!prev.p[NET.me].ab){if(G.phase==="me"){G.phase="wait";say("Trop tard : 30 s sont passées, le robot finit ton tour.",3000,true)}hint("");sfx.miss()}
+  if(ev.k==="end")return netTurn();
+  netTurn()}
+/* mes coups partent au serveur */
+const heldVals=()=>rolls().filter(r=>G.locked.has(r.rollId)).map(r=>r.value);
+function netRoll(){flat(false);rsend({t:"roll",v:G.vals.slice(),h:heldVals()})}
+function netHold(){rsend({t:"hold",h:heldVals()})}
+function netChoose(k){if(!iAct(NET.s))return;const p=pts(k,G.vals),had=upper(G.me)>=+ST.seuil;G.me[k]=p;G.netPicked=true;
+  pop(p?`+${p} ${SAY[k]}`:`${SAY[k]} rayé`);hit(k,p,true);if(!had&&upper(G.me)>=+ST.seuil)setTimeout(()=>{ko("Cases 1 à 6","Prime +"+ST.prime);sfx.heavy()},500);
+  G.phase="wait";grid();paintHud();hud();hint("");rsend({t:"pick",k});ga("enligne_case",{tour:G.turn,case:k,points:p})}
+/* dés des autres : à plat sur le tapis (le moteur 3D ne sait pas poser des faces imposées) */
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function flat(on,anim){const z=$("#sFlat"),d=$("#sdice"),s=NET.s;NET.flat=on;
+  if(!on||!s||!s.v||s.v.length!==5){z.innerHTML="";z.hidden=true;d.style.visibility=on?"hidden":"";return}
+  d.style.visibility="hidden";z.hidden=false;
+  const held=s.h.slice(),cls=s.v.map(v=>{const i=held.indexOf(v);if(i>=0){held.splice(i,1);return"on"}return""});
+  const win=new Set();const bt=best(s.p[s.cur].sc,s.v);if(bt&&!iAct(s)){const u=UPPER.find(x=>x[0]===bt.k);s.v.forEach((v,i)=>{if(!u||v===u[2])win.add(i)})}
+  z.innerHTML=s.v.map((v,i)=>`<i class="fd ${cls[i]}${!cls[i]&&win.has(i)?" win":""}${anim&&!cls[i]?" roll":""}" style="--r:${(i*37%11)-5}deg;--d:${i*60}ms">${[0,1,2,3,4,5,6,7,8].map(k=>`<b${PIPS[v].includes(k)?' class="p"':""}></b>`).join("")}</i>`).join("");
+  if(anim){rattle();[180,330,470].forEach(t=>setTimeout(()=>clack(.5),t))}}
+/* chrono du tour : fine barre en haut du tapis + secondes pour moi */
+function netTick(){const s=NET.s,bar=$("#sNetT");if(!s||s.ph!=="play"||G.phase==="vs"||G.phase==="ready"){bar.hidden=true;return}
+  const pl=s.p[s.cur],left=Math.max(0,Math.min(TURN,s.dl-sNow()));
+  if(pl.ab){bar.hidden=true;return}bar.hidden=false;bar.firstElementChild.style.width=(left/TURN*100)+"%";bar.classList.toggle("hot",left<10000);
+  bar.querySelector("b").textContent=Math.ceil(left/1000)+" s";
+  const ch=root.querySelector(".nchip.cur i");if(ch)ch.style.setProperty("--t",(left/TURN*360)+"deg")}
+/* joueurs en haut du plateau (3 ou 4 joueurs) */
+function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;if(!s||s.p.length<3){el.hidden=true;return}el.hidden=false;
+  el.style.setProperty("--n",s.p.length);
+  el.innerHTML=s.p.map((p,i)=>`<div class="nchip${i===s.cur&&s.ph==="play"?" cur":""}${p.ab?" ab":""}${p.on?"":" off"}${i===NET.me?" me":""}">
+    <span class="nh">${avSvg(p.av,34,p.ps)}<i></i></span><span class="nt"><b>${E(i===NET.me?"Toi":p.ps)}</b><em class="sark">${p.tot}</em></span>${p.ab&&!p.bot?'<small>robot</small>':p.on?"":'<small>hors ligne</small>'}</div>`).join("")}
+/* revenu après une absence : bouton pour reprendre la main */
+function backBar(){const b=$("#sBackNet"),s=NET.s,pl=s&&s.p[NET.me];const show=!!(pl&&pl.ab&&!pl.left&&s.ph==="play");b.hidden=!show}
+function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);$("#sNetT").hidden=true;flat(false);
+  const s=NET.s,rank=(s.ev&&s.ev.rank&&s.ev.rank.length?s.ev.rank:s.p.map((_,i)=>i).sort((a,b)=>s.p[b].tot-s.p[a].tot)),place=rank.indexOf(NET.me),won=place===0&&(s.p.length<2||s.p[rank[0]].tot>s.p[rank[1]].tot);
+  saveRoom(null);busy();paintHud();chips();hud();hint("");say("");
+  ga("enligne_partie_fin",{joueurs:s.p.length,place:place+1,score:s.p[NET.me].tot,abandon:s.ev&&s.ev.abandon?"oui":"non"});
+  ko(won?"Victoire":"Fin de partie",won?"K.O. !":(place+1)+(place?"e":"er"));if(won)sfx.ko();else sfx.heavy();
+  mus.stop(.8);setTimeout(()=>{if(G.phase==="end")mus.play(won?"victoire":"defaite")},700);
+  setTimeout(()=>{if(G.phase!=="end")return;modal(`<h3 class="sark">${won?"Victoire !":place===0?"Égalité":"Perdu…"}</h3>
+    <p>${s.ev&&s.ev.abandon?"Partie arrêtée : tout le monde est parti.":won?"Tu as battu tout le monde en ligne.":`Tu finis ${place+1}${place?"e":"er"} sur ${s.p.length}.`}</p>
+    <ol class="nrank">${rank.map((i,k)=>{const p=s.p[i];return`<li${i===NET.me?' class="me"':""}><b>${k+1}</b>${avSvg(p.av,30,p.ps)}<span>${E(p.ps)}</span><em>${p.tot}</em></li>`}).join("")}</ol>
+    <button class="sbtn gold" id="nAgain" type="button">Rejouer en ligne</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
+    m=>{m.querySelector("#nAgain").onclick=()=>{ga("enligne_rejouer");$("#sModal").hidden=true;netClose();close();setTimeout(quick,300)};m.querySelector("#sBack").onclick=()=>{netClose();close()}})},1800)}
+function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
+  if(root){root.classList.remove("net","multi");flat(false);$("#sChips").hidden=true;$("#sNetT").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
+function netQuit(){modal(`<h3 class="sark">Quitter ?</h3><p>Le robot jouera à ta place jusqu'à la fin de la partie.</p>
+  <button class="sbtn gold" id="sStay" type="button">Continuer la partie</button><button class="sbtn" id="sLeave" type="button">Quitter</button>`,
+  m=>{m.querySelector("#sStay").onclick=()=>{$("#sModal").hidden=true};m.querySelector("#sLeave").onclick=()=>{ga("enligne_abandon",{tour:G.turn});rsend({t:"leave"});setTimeout(()=>{netClose();close()},150)}})}
+
+/* ---------- bloc sur l'accueil ---------- */
+const netHTML=()=>netOn()?`<div class="storybox net" id="netBox"><div class="nb-ic" aria-hidden="true">${[0,1,2,3].map(i=>`<i style="--i:${i}"></i>`).join("")}</div>
+  <small>En ligne · <i class="nb-dot"></i><span id="netN"></span></small><h2>Partie rapide</h2>
+  <p>De 2 à 4 joueurs, tours de 30 s. On démarre dès qu'il y a du monde.</p>
+  <button id="netGo" type="button">Trouver des adversaires</button></div>`:"";
+window.netBind=()=>{const b=document.getElementById("netGo");if(b)b.onclick=e=>{e.stopPropagation();quick()};paintN();lobby()};
+/* au démarrage : lien d'invitation (?salle=…), accès de test (?enligne=1), partie en cours à reprendre */
+(()=>{const q=new URLSearchParams(location.search),sal=(q.get("salle")||"").toUpperCase(),on=q.get("enligne");
+  if(on!=null)try{on==="0"?localStorage.removeItem(NKEY_ON):localStorage.setItem(NKEY_ON,"1")}catch(e){}
+  if(/^[A-Z0-9]{6}$/.test(sal)){try{localStorage.setItem(NKEY_ON,"1")}catch(e){}NET.pend=sal;ga("enligne_lien_invitation")}
+  if(on!=null||sal){q.delete("salle");q.delete("enligne");try{history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash)}catch(e){}}})();
+function netAcct(){if(!netOn())return;const u=myUid();
+  if(NET.lob&&NET.lob.uid!==u)lobbyReset();else lobby();
+  if(!u){if(NET.pend&&Acc.ready&&!NET.askedPend){NET.askedPend=true;askLogin(()=>netAcct())}return}
+  if(NET.pend){const id=NET.pend;NET.pend=null;return joinRoom(id)}
+  if(!NET.room){const id=savedRoom();if(id){NET.room=id;busy();roomWs()}}}
 
 window.Story={open,close};
 })();

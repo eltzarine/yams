@@ -259,3 +259,122 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .snew.off{opacity:0}
 @keyframes sNew{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.story .sib.glow{animation:none;box-shadow:0 0 0 2px #E9B949,0 0 12px 3px rgba(233,185,73,.75)}.story .snew{animation:none}}
+
+/* ================= Jeu en ligne ================= */
+/* têtes des joueurs : avatar « habitué » ou initiale */
+.nav{display:inline-grid;place-items:center;overflow:hidden;line-height:0;background:#2b5a3a;border-radius:6px}
+.nav svg{width:100%;height:100%;display:block}
+.nav.ini{font:400 18px/1 "Bungee",sans-serif;color:#F4EFE3;background:linear-gradient(160deg,#2f6b4a,#123d28);line-height:1}
+.nav.q{background:rgba(255,255,255,.06);border:2px dashed rgba(244,220,170,.45);color:rgba(244,220,170,.6);font:400 22px/1 "Bungee",sans-serif;line-height:1}
+.story .spf .nav{width:100%;height:100%;border-radius:3px}
+.story .svs .big .nav{width:100%;height:100%;border-radius:0}.story .svs .big .nav.ini{font-size:70px}
+
+/* écran VS à 3 ou 4 joueurs : les combattants en croix, le VS au centre */
+.story .svs.nv{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:16px 10px;background:radial-gradient(circle at 50% 50%,rgba(0,0,0,.15),rgba(0,0,0,.6)),var(--stage) 30% center/cover}
+.story .svs.nv .f{justify-self:center!important;animation:nvin .6s calc(.15s + var(--i)*.45s) cubic-bezier(.2,1.4,.4,1) both!important}
+.story .svs.nv.n3 .f:nth-child(3){grid-column:1/3}
+.story .svs.nv .big{width:min(30vw,120px);height:min(30vw,120px)}
+.story .svs.nv .f .sark{font-size:18px;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.story .svs.nv .vsx{position:absolute;left:50%;top:50%;margin:-34px 0 0 -48px;font-size:56px}
+.story .svs .f.me .big{border-color:#FFE14D}
+@keyframes nvin{from{opacity:0;transform:scale(.3) rotate(-8deg)}}
+
+/* 3 ou 4 joueurs : une vignette par joueur au-dessus du plateau */
+.story.multi .shud{display:none}
+.story .nchips{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:5px;image-rendering:auto}
+.story .nchips[hidden]{display:none}
+.story .nchip{position:relative;display:flex;align-items:center;gap:5px;min-width:0;padding:4px 5px;border-radius:8px;background:rgba(10,6,4,.72);border:1.5px solid #c89b6a;transition:opacity .3s,filter .3s}
+.story .nchip .nh{position:relative;flex:none;width:30px;height:30px}
+.story .nchip .nh .nav{width:30px;height:30px;border-radius:5px}.story .nchip .nh .nav.ini{font-size:14px}
+.story .nchip .nh i{position:absolute;inset:-4px;border-radius:9px;pointer-events:none;opacity:0}
+.story .nchip.cur{border-color:#FFE14D;box-shadow:0 0 12px rgba(255,200,40,.55)}
+.story .nchip.cur .nh i{opacity:1;background:conic-gradient(#FFE14D var(--t,360deg),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(circle,transparent 17px,#000 18px);mask:radial-gradient(circle,transparent 17px,#000 18px)}
+.story .nchip .nt{display:flex;flex-direction:column;min-width:0;gap:2px}
+.story .nchip .nt b{font:600 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#F4EFE3}
+.story .nchip.me .nt b{color:#FFE14D}
+.story .nchip .nt em{font-style:normal;font-size:14px;line-height:1}
+.story .nchip small{position:absolute;right:3px;bottom:-7px;padding:1px 4px;border-radius:4px;background:#5b0f12;color:#fff;font:600 9px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.story .nchip.ab .nh,.story .nchip.off .nh{filter:grayscale(1) brightness(.75)}
+.story .nchip.off{opacity:.65}
+
+/* chrono du tour : fine barre en haut du tapis */
+.story .ntime{position:absolute;left:14px;right:14px;top:6px;z-index:4;height:6px;border-radius:3px;background:rgba(0,0,0,.45);pointer-events:none}
+.story .ntime[hidden]{display:none}
+.story .ntime i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#9fd4a8,#FFE14D);transition:width .25s linear}
+.story .ntime.hot i{background:linear-gradient(90deg,#ff6b4a,#ffb13b)}
+.story .ntime b{position:absolute;right:0;top:9px;font:400 11px/1 "Bungee",sans-serif;color:#F4EFE3;text-shadow:0 1px 2px #000}
+.story .ntime.hot b{color:#ffb13b;animation:sglow .5s ease-in-out infinite}
+
+/* dés des autres joueurs, à plat sur le tapis */
+.story .nflat{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px;pointer-events:none}
+.story .nflat[hidden]{display:none}
+.story .nflat .fd{position:relative;flex:none;width:min(15vw,52px);height:min(15vw,52px);box-sizing:border-box;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;border-radius:10px;
+  background:linear-gradient(150deg,#fffdf7,#efe7d6);box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 4px 8px rgba(0,0,0,.45);transform:rotate(var(--r))}
+.story .nflat .fd b{display:block;margin:2px;border-radius:50%}
+.story .nflat .fd b.p{background:#2a1f1a;box-shadow:inset 0 1px 1px rgba(0,0,0,.5)}
+.story .nflat .fd.on{background:linear-gradient(150deg,#b9cfea,#86AAD6);transform:rotate(0) translateY(-6px)}
+.story .nflat .fd.on b.p{background:#1c3556}
+.story .nflat .fd.win{background:linear-gradient(150deg,#fff1b0,#F3CF5E)}
+.story .nflat .fd.roll{animation:fdroll .55s var(--d) cubic-bezier(.2,1.3,.4,1) both}
+@keyframes fdroll{0%{opacity:0;transform:translate(-60px,-80px) rotate(-200deg) scale(.6)}60%{opacity:1;transform:translate(4px,6px) rotate(calc(var(--r) + 12deg))}100%{transform:rotate(var(--r))}}
+
+/* absent : reprendre la main */
+.story .nback{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);z-index:6;max-width:92%;white-space:nowrap;padding:9px 14px;border-radius:20px;border:2px solid #0a0604;background:linear-gradient(#fff08a,#f2b81c);color:#4A1404;
+  font:600 14px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.04em;box-shadow:0 3px 0 #0a0604;animation:sNew .3s both}
+.story .nback[hidden]{display:none}
+
+/* classement de fin */
+.story .nrank{list-style:none;margin:6px 0 12px;padding:0;text-align:left}
+.story .nrank li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;margin-bottom:4px;background:rgba(255,255,255,.05)}
+.story .nrank li.me{background:rgba(255,225,77,.14);outline:1px solid rgba(255,225,77,.5)}
+.story .nrank li>b{width:18px;font:400 15px/1 "Bungee",sans-serif;color:#FFE14D}
+.story .nrank .nav{width:30px;height:30px;border-radius:5px}.story .nrank .nav.ini{font-size:14px}
+.story .nrank span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.story .nrank em{font:400 17px/1 "Bungee",sans-serif;font-style:normal}
+
+/* salle d'attente (plein écran, avant la partie) */
+.nwait{position:fixed;inset:0;z-index:65;display:grid;place-items:center;padding:20px;color:#fff;font-family:"Barlow",system-ui,sans-serif;
+  background:linear-gradient(rgba(10,6,4,.78),rgba(10,6,4,.9)),url(parvis.png) 30% center/cover;image-rendering:pixelated}
+.nwait[hidden]{display:none}
+.nwait .nw-box{width:100%;max-width:360px;text-align:center;image-rendering:auto}
+.nwait small{display:block;font:600 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#E9B949}
+.nwait h2{margin:6px 0 8px;font-size:34px;transform:skewX(-10deg);font-family:"Bungee","Barlow Condensed",sans-serif;font-weight:400;color:#FFE14D;-webkit-text-stroke:1px #4A1404;text-shadow:0 2px 0 #C4320A,0 3px 0 #4A1404}
+.nwait p{margin:0 0 16px;color:#e8dcc4;font-size:15px;line-height:1.4}
+.nwait .nw-seats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
+.nwait .nw-seat{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.nwait .nw-seat .nav{width:100%;max-width:70px;aspect-ratio:1;height:auto;border-radius:8px;border:3px solid #f3e6c4;box-shadow:0 0 0 2px #2a1608}
+.nwait .nw-seat .nav.q{border:2px dashed rgba(244,220,170,.45);box-shadow:none;animation:sglow 1.6s ease-in-out infinite}
+.nwait .nw-seat .nav.ini{font-size:26px}
+.nwait .nw-seat.on .nav{animation:nwin .5s cubic-bezier(.2,1.5,.4,1) both}
+.nwait .nw-seat.me .nav{border-color:#FFE14D}
+.nwait .nw-seat b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px/1 "Barlow Condensed",sans-serif;color:#F4EFE3}
+@keyframes nwin{from{opacity:0;transform:translateY(-30px) scale(.4)}}
+.nwait .nw-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.nwait .nw-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#FFE14D,#e09b00);transition:width .2s linear}
+.nwait .nw-t{margin:6px 0 10px;font:400 16px/1 "Bungee",sans-serif;color:#FFE14D}
+.nwait .sbtn,.story .sbtn.ghost{width:100%;height:48px;border:2px solid #0a0604;border-radius:10px;margin-top:8px;font:600 17px/1 "Barlow Condensed",sans-serif;letter-spacing:.1em;text-transform:uppercase;
+  background:#5A2E1A;color:#F4EFE3;box-shadow:0 3px 0 #0a0604}
+.nwait .sbtn.gold{background:linear-gradient(#fff08a,#f2b81c);color:#4A1404}
+.nwait .sbtn.ghost{background:transparent;border-color:rgba(244,220,170,.35);box-shadow:none;color:#e8dcc4}
+
+/* invitation reçue : bandeau en bas de l'écran */
+.ninv{position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:66;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:10px;
+  padding:10px 10px 14px;border-radius:14px;background:#1c120c;border:2px solid #c89b6a;box-shadow:0 10px 30px rgba(0,0,0,.5);color:#fff;font-family:"Barlow",system-ui,sans-serif;overflow:hidden}
+.ninv[hidden]{display:none}
+.ninv.in{animation:ninvin .45s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes ninvin{from{transform:translateY(120%)}}
+.ninv .nav{flex:none;width:40px;height:40px}
+.ninv .ni-t{flex:1;min-width:0;font-size:14px;line-height:1.3;color:#e8dcc4}.ninv .ni-t b{color:#FFE14D}
+.ninv .ni-ok{flex:none;height:38px;padding:0 14px;border-radius:19px;border:2px solid #0a0604;background:linear-gradient(#fff08a,#f2b81c);color:#4A1404;font:600 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.ninv .ni-no{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:transparent;color:#e8dcc4;font-size:15px}
+.ninv .ni-bar{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#FFE14D}
+
+/* bloc « Partie rapide » sur l'accueil */
+.storybox.net{background:linear-gradient(90deg,rgba(20,10,5,.92),rgba(20,10,5,.6)),url(eglise.webp) 30% center/cover}
+.storybox .nb-ic{position:absolute;left:14px;top:50%;width:84px;height:84px;margin-top:-42px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.storybox .nb-ic i{border-radius:8px;background:linear-gradient(150deg,#fffdf7,#efe7d6);box-shadow:0 3px 0 rgba(0,0,0,.35);animation:nbic 2.4s calc(var(--i)*.3s) ease-in-out infinite}
+.storybox .nb-ic i:nth-child(2n){background:linear-gradient(150deg,#b9cfea,#86AAD6)}
+@keyframes nbic{0%,100%{transform:none}50%{transform:translateY(-4px) rotate(6deg)}}
+.storybox .nb-dot{display:inline-block;width:8px;height:8px;margin:0 5px 0 2px;border-radius:50%;background:#5BD16E;box-shadow:0 0 6px #5BD16E;animation:sglow 1.6s ease-in-out infinite;vertical-align:0}
+
+.story.net .sscore{top:24%}

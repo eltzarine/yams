@@ -1,0 +1,280 @@
+/* Yam's — jeu en ligne, hébergé sur le serveur (Cloudflare Durable Objects, offre gratuite)
+   - Lobby (un seul, « main ») : joueurs connectés à l'appli (nombre affiché), salles d'attente ouvertes, invitations.
+   - Room (une par partie) : salle d'attente de 30 s (2 à 4 joueurs), puis la partie : tours de 30 s, robot pour les absents,
+     reprise de la partie si le joueur revient. L'état est gardé dans le stockage de l'objet : rien ne dépend d'un téléphone.
+   Le joueur qui a la main lance ses dés 3D sur son téléphone et envoie les valeurs ; le serveur vérifie, compte les points
+   et prévient tout le monde. Le robot tire ses dés ici. */
+import { DurableObject } from "cloudflare:workers";
+import { ALL, pts, total, botKeep, botPick, within, dice } from "./regles.js";
+
+export const TURN_MS = 30000;   // durée d'un tour
+export const WAIT_MS = 30000;   // salle d'attente
+export const VS_MS = 8000;      // écran VS + « Ready ? Fight ! » avant le premier tour
+export const NEXT_MS = 1800;    // pause après une case inscrite (le coup s'affiche chez tout le monde)
+export const BOT_MS = 1500;     // entre deux lancers du robot
+export const SEUL_MS = 120000;  // seul après 30 s : la salle reste ouverte 2 min (robot ou relance)
+export const MAX_P = 4, ROUNDS = 13;
+const STAGES = ["parvis", "eglise", "noel"];
+const KEEP_END = 3600000;       // une partie finie est effacée au bout d'une heure
+/* tests : NET_SCALE=0.1 fait tout passer 10 fois plus vite */
+let K = 1; const ms = x => Math.round(x * K); const scale = env => { K = Number(env.NET_SCALE || 1) || 1; };
+
+const ROOM_RE = /^[A-Z0-9]{6}$/;
+export const roomId = () => { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint8Array(6)); return [...r].map(x => a[x % a.length]).join(""); };
+const okVals = v => Array.isArray(v) && v.length === 5 && v.every(x => Number.isInteger(x) && x >= 1 && x <= 6);
+const okHeld = h => Array.isArray(h) && h.length <= 5 && h.every(x => Number.isInteger(x) && x >= 1 && x <= 6);
+const send = (ws, o) => { try { ws.send(JSON.stringify(o)); } catch (e) { } };
+const parse = m => { try { return typeof m === "string" && m.length < 2000 ? JSON.parse(m) : null; } catch (e) { return null; } };
+const accept101 = client => new Response(null, { status: 101, webSocket: client, headers: { "sec-websocket-protocol": "yams" } });
+const dec = x => { try { return x ? decodeURIComponent(x) : null; } catch (e) { return null; } };
+const who = req => ({ uid: req.headers.get("x-uid") || null, ps: dec(req.headers.get("x-pseudo")), av: req.headers.get("x-av") || null });
+
+/* ======================= Lobby ======================= */
+export class Lobby extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env); scale(env);
+    ctx.blockConcurrencyWhile(async () => { this.rooms = (await ctx.storage.get("rooms")) || {}; });
+  }
+  open() { return this.ctx.getWebSockets().filter(w => w.readyState === 1); }
+  count() { const u = new Set(); let anon = 0; for (const w of this.open()) { const a = w.deserializeAttachment() || {}; if (a.uid) u.add(a.uid); else anon++; } return u.size + anon; }
+  async fetch(req) {
+    const p = new WebSocketPair(), [client, server] = Object.values(p), me = who(req);
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ uid: me.uid, ps: me.ps, av: me.av, busy: false });
+    send(server, { t: "n", n: this.count() });
+    await this.later();
+    return accept101(client);
+  }
+  /* le nombre de connectés part au plus une fois par seconde */
+  async later() { if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 1000); }
+  async alarm() { const n = this.count(); for (const w of this.open()) send(w, { t: "n", n }); this.prune(); }
+  prune() {
+    const t = Date.now(); let ch = false;
+    for (const [id, r] of Object.entries(this.rooms)) if (r.end < t) { delete this.rooms[id]; ch = true; }
+    if (ch) this.ctx.storage.put("rooms", this.rooms);
+  }
+  async webSocketMessage(ws, msg) {
+    const m = parse(msg), a = ws.deserializeAttachment() || {};
+    if (!m) return;
+    if (m.t === "busy") { a.busy = !!m.b; ws.serializeAttachment(a); return; }
+    if (m.t === "quick") {
+      if (!a.uid) return send(ws, { t: "err", e: "compte" });
+      this.prune();
+      const t = Date.now();
+      /* une salle déjà ouverte par d'autres : on y entre directement (la plus remplie d'abord) */
+      const r = Object.entries(this.rooms).filter(([, r]) => r.open && r.n < MAX_P && r.n > 0 && !(r.u || []).includes(a.uid) && (r.seul || r.until - t > ms(2500)))
+        .sort((x, y) => y[1].n - x[1].n || x[1].until - y[1].until)[0];
+      if (r) return send(ws, { t: "go", room: r[0], deja: true });
+      const id = roomId();
+      this.rooms[id] = { n: 0, u: [], open: true, until: t + ms(WAIT_MS), end: t + ms(WAIT_MS) + ms(SEUL_MS) + 5000, host: a.ps, av: a.av };
+      await this.ctx.storage.put("rooms", this.rooms);
+      send(ws, { t: "go", room: id });
+      /* invitation sur l'écran des joueurs connectés qui ne sont pas déjà en partie */
+      for (const w of this.open()) {
+        if (w === ws) continue; const b = w.deserializeAttachment() || {};
+        if (b.uid && !b.busy && b.uid !== a.uid) send(w, { t: "inv", room: id, from: a.ps, av: a.av, until: t + ms(WAIT_MS) });
+      }
+    }
+  }
+  async webSocketClose(ws) { try { ws.close(); } catch (e) { } this.later(); }
+  async webSocketError(ws) { this.later(); }
+  /* appelé par chaque salle quand elle change : places prises, fermée (partie lancée, finie) */
+  async roomState(id, st) {
+    const r = this.rooms[id] || (this.rooms[id] = { end: Date.now() + ms(WAIT_MS) + ms(SEUL_MS) + 5000 });
+    Object.assign(r, st);
+    if (!r.open) {
+      delete this.rooms[id];
+      for (const w of this.open()) send(w, { t: "inv-off", room: id });
+    }
+    await this.ctx.storage.put("rooms", this.rooms);
+  }
+}
+
+/* ======================= Room ======================= */
+const blank = (id) => ({ id, ph: "new", until: 0, p: [], cur: 0, rd: 1, th: 0, v: [], h: [], dl: 0, bot: 0, stage: STAGES[0], seq: 0, ev: null, end: 0 });
+
+export class Room extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env); scale(env);
+    ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || null; });
+  }
+  async fetch(req) {
+    const url = new URL(req.url), id = url.searchParams.get("id"), me = who(req);
+    const p = new WebSocketPair(), [client, server] = Object.values(p);
+    if (!this.s) this.s = blank(id);
+    const s = this.s;
+    this.ctx.acceptWebSocket(server, [me.uid]);
+    server.serializeAttachment({ uid: me.uid });
+    let i = s.p.findIndex(x => x.uid === me.uid);
+    if (i < 0) {
+      const fermee = !(s.ph === "new" || s.ph === "wait" || s.ph === "seul");
+      if (fermee || s.p.length >= MAX_P) {
+        send(server, { t: "err", e: fermee ? (s.ph === "end" ? "finie" : "lancee") : "pleine" });
+        server.close(4000, "fermee");
+        return accept101(client);
+      }
+      s.p.push({ uid: me.uid, ps: me.ps, av: me.av, sc: {}, ab: false, bot: false });
+      if (s.ph === "new") { s.ph = "wait"; s.until = Date.now() + ms(WAIT_MS); }
+      i = s.p.length - 1;
+      s.ev = { k: "join", p: i };
+      if (s.p.length >= MAX_P || (s.ph === "seul" && s.p.length >= 2)) this.start();
+    } else if (me.av && s.p[i].av !== me.av) s.p[i].av = me.av;
+    await this.commit(true);
+    return accept101(client);
+  }
+  humans() { return this.s.p.filter(x => !x.bot); }
+  online() { const u = new Set(); for (const w of this.ctx.getWebSockets()) if (w.readyState === 1) { const a = w.deserializeAttachment() || {}; if (a.uid) u.add(a.uid); } return u; }
+  pub(on) {
+    const s = this.s;
+    return { id: s.id, ph: s.ph, until: s.until, cur: s.cur, rd: s.rd, th: s.th, v: s.v, h: s.h, dl: s.dl, stage: s.stage, seq: s.seq, ev: s.ev,
+      p: s.p.map(x => ({ ps: x.ps, av: x.av, sc: x.sc, ab: x.ab, bot: x.bot, left: !!x.left, on: x.bot || on.has(x.uid), tot: total(x.sc) })) };
+  }
+  broadcast() {
+    const on = this.online(), base = this.pub(on), now = Date.now();
+    for (const w of this.ctx.getWebSockets()) {
+      if (w.readyState !== 1) continue; const a = w.deserializeAttachment() || {};
+      send(w, { t: "s", s: base, me: this.s.p.findIndex(x => x.uid === a.uid), now });
+    }
+  }
+  async commit(lobby) {
+    const s = this.s; s.seq++;
+    await this.ctx.storage.put("s", s);
+    await this.schedule();
+    this.broadcast();
+    if (lobby) await this.toLobby();
+  }
+  async toLobby() {
+    const s = this.s, open = s.ph === "wait" || s.ph === "seul";
+    try { await this.env.LOBBY.get(this.env.LOBBY.idFromName("main")).roomState(s.id, { n: s.p.length, u: s.p.map(x => x.uid), open, until: s.until, seul: s.ph === "seul", end: s.ph === "seul" ? s.until + ms(SEUL_MS) : s.until + ms(SEUL_MS) + 5000 }); } catch (e) { console.log("lobby", e && e.message); }
+  }
+  async schedule() {
+    const s = this.s; let t = 0;
+    if (s.ph === "wait") t = s.until;
+    else if (s.ph === "seul") t = s.until + ms(SEUL_MS);
+    else if (s.ph === "play") t = s.bot || s.dl;
+    else if (s.ph === "end") t = s.end + KEEP_END;
+    if (t) await this.ctx.storage.setAlarm(Math.max(t, Date.now() + 50)); else await this.ctx.storage.deleteAlarm();
+  }
+  start() {
+    const s = this.s;
+    s.ph = "play"; s.stage = STAGES[crypto.getRandomValues(new Uint8Array(1))[0] % STAGES.length];
+    s.cur = 0; s.rd = 1; this.turn(ms(VS_MS));
+    s.ev = { k: "start" };
+  }
+  turn(extra) {
+    const s = this.s, t = Date.now();
+    s.th = 0; s.v = []; s.h = [];
+    s.dl = t + extra + ms(TURN_MS);
+    s.bot = s.p[s.cur].ab ? t + extra + ms(1200) : 0;
+  }
+  next() {
+    const s = this.s;
+    s.cur++; if (s.cur >= s.p.length) { s.cur = 0; s.rd++; }
+    if (s.rd > ROUNDS) return this.finish();
+    /* plus personne de vivant à la table : on arrête là */
+    if (this.humans().every(x => x.ab) && !this.humans().some(x => this.online().has(x.uid))) return this.finish(true);
+    this.turn(ms(NEXT_MS));
+  }
+  finish(abandon) {
+    const s = this.s; s.ph = "end"; s.end = Date.now(); s.bot = 0; s.dl = 0;
+    const rank = s.p.map((x, i) => ({ i, t: total(x.sc) })).sort((a, b) => b.t - a.t);
+    s.ev = { k: "end", rank: rank.map(r => r.i), abandon: !!abandon, last: s.ev && s.ev.k === "pick" ? s.ev : null };
+  }
+  roll(v, h) { const s = this.s; s.v = v; s.h = h; s.th++; s.ev = { k: "roll", p: s.cur, th: s.th }; }
+  pick(k) {
+    const s = this.s, pl = s.p[s.cur], p = pts(k, s.v);
+    pl.sc[k] = p; s.ev = { k: "pick", p: s.cur, c: k, pts: p, v: s.v.slice() };
+    this.next();
+  }
+  /* un coup du robot : lancer, ou inscrire la meilleure case */
+  botStep() {
+    const s = this.s, pl = s.p[s.cur];
+    if (s.th === 0) { this.roll(dice(5), []); s.bot = Date.now() + ms(BOT_MS); return; }
+    const keep = s.th >= 3 ? null : botKeep(s.v, pl.sc);
+    if (keep === null || keep.length === 5) { s.bot = 0; return this.pick(botPick(pl.sc, s.v)); }
+    this.roll([...keep, ...dice(5 - keep.length)], keep); s.bot = Date.now() + ms(BOT_MS);
+  }
+  async alarm() {
+    const s = this.s; if (!s) return;
+    const t = Date.now();
+    if (s.ph === "wait" && t >= s.until - 20) {
+      if (s.p.length >= 2) this.start(); else { s.ph = "seul"; s.ev = { k: "seul" }; }
+      return this.commit(true);
+    }
+    if (s.ph === "seul" && t >= s.until + ms(SEUL_MS) - 20) { s.ph = "end"; s.end = t; s.ev = { k: "end", rank: [], abandon: true }; return this.commit(true); }
+    if (s.ph === "end" && t >= s.end + KEEP_END - 20) { await this.ctx.storage.deleteAll(); this.s = null; return; }
+    if (s.ph !== "play") return this.schedule();
+    const pl = s.p[s.cur];
+    if (s.bot && t >= s.bot - 20) { this.botStep(); return this.commit(); }
+    if (!pl.ab && t >= s.dl - 20) {
+      /* 30 s écoulées : le joueur passe absent, le robot finit son tour (avec les dés déjà sortis) */
+      pl.ab = true; s.ev = { k: "absent", p: s.cur }; s.bot = t + ms(600);
+      return this.commit();
+    }
+    return this.schedule();
+  }
+  async webSocketMessage(ws, msg) {
+    const m = parse(msg), s = this.s; if (!m || !s) return;
+    const a = ws.deserializeAttachment() || {}, i = s.p.findIndex(x => x.uid === a.uid), pl = s.p[i];
+    if (m.t === "ping") return send(ws, { t: "pong", now: Date.now() });
+    if (!pl) return;
+    const mine = s.ph === "play" && i === s.cur && !pl.ab;
+    switch (m.t) {
+      case "roll": {
+        if (!mine || s.th >= 3 || !okVals(m.v) || !okHeld(m.h)) return this.nack(ws);
+        const h = s.th === 0 ? [] : m.h;
+        if (s.th > 0 && !within(h, s.v)) return this.nack(ws);   // un dé gardé ne change pas
+        if (!within(h, m.v)) return this.nack(ws);
+        this.roll(m.v, h); return this.commit();
+      }
+      case "hold": {
+        if (!mine || !s.th || !okHeld(m.h) || !within(m.h, s.v)) return;
+        s.h = m.h; s.ev = { k: "hold", p: i }; return this.commit();
+      }
+      case "pick": {
+        if (!mine || !s.th || !ALL.includes(m.k) || pl.sc[m.k] != null) return this.nack(ws);
+        this.pick(m.k); return this.commit();
+      }
+      case "back": {
+        if (!pl.ab || pl.left) return;
+        pl.ab = false; s.ev = { k: "back", p: i };
+        /* revenu pendant son propre tour avant que le robot ait lancé : il reprend la main */
+        if (s.ph === "play" && i === s.cur && s.th === 0) { s.bot = 0; s.dl = Math.max(s.dl, Date.now() + ms(15000)); }
+        return this.commit();
+      }
+      case "bot": {
+        if (s.ph !== "seul" && s.ph !== "wait") return;
+        s.p.push({ uid: "bot", ps: "Robot", av: null, sc: {}, ab: true, bot: true });
+        this.start(); return this.commit(true);
+      }
+      case "leave": {
+        if (s.ph === "wait" || s.ph === "seul") {
+          s.p.splice(i, 1); s.ev = { k: "leave" };
+          if (!s.p.length) { s.ph = "end"; s.end = Date.now(); }
+          return this.commit(true);
+        }
+        if (s.ph === "play") {
+          pl.ab = true; pl.left = true; s.ev = { k: "absent", p: i };
+          if (i === s.cur && !s.bot) s.bot = Date.now() + ms(600);
+          if (this.humans().every(x => x.left)) this.finish(true);
+          return this.commit();
+        }
+        return;
+      }
+    }
+  }
+  nack(ws) { const on = this.online(), a = ws.deserializeAttachment() || {}; send(ws, { t: "s", s: this.pub(on), me: this.s.p.findIndex(x => x.uid === a.uid), now: Date.now(), nack: true }); }
+  async webSocketClose(ws) {
+    try { ws.close(); } catch (e) { }
+    const s = this.s; if (!s) return;
+    const a = ws.deserializeAttachment() || {};
+    if (this.online().has(a.uid)) return; // encore connecté ailleurs
+    /* parti de la salle d'attente : sa place se libère */
+    if (s.ph === "wait" || s.ph === "seul") {
+      const i = s.p.findIndex(x => x.uid === a.uid);
+      if (i >= 0) { s.p.splice(i, 1); s.ev = { k: "leave" }; if (!s.p.length) { s.ph = "end"; s.end = Date.now(); } return this.commit(true); }
+    }
+    this.broadcast();
+  }
+  async webSocketError(ws) { return this.webSocketClose(ws); }
+}

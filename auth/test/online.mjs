@@ -1,0 +1,164 @@
+// Tests du jeu en ligne en local (wrangler dev, NET_SCALE=0.1 : tout va 10 fois plus vite)
+// Lancement : node test/online-run.mjs (démarre les clés, le serveur local, puis ce fichier)
+import { SignJWT, importPKCS8, jwtVerify, importJWK } from "jose";
+import fs from "fs";
+const B = "http://127.0.0.1:8787", W = "ws://127.0.0.1:8787", O = "http://localhost:8765";
+const sa = JSON.parse(fs.readFileSync("test/keys/sa.json"));
+const saPub = await importJWK(JSON.parse(fs.readFileSync("test/keys/sa_pub.jwk")), "RS256");
+const idKey = await importPKCS8(fs.readFileSync("test/keys/id_priv.pem", "utf8"), "RS256");
+let fails = 0; const ok = (c, m) => { console.log((c ? "✓ " : "✗ ") + m); if (!c) fails++; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const call = async (method, path, body, token) => {
+  const r = await fetch(B + path, { method, headers: { origin: O, "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}), "cf-connecting-ip": "9.9." + (Math.random() * 200 | 0) + "." + (Math.random() * 200 | 0) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, ...(await r.json()) };
+};
+async function idTokenFrom(custom) {
+  const { payload } = await jwtVerify(custom, saPub, { issuer: sa.client_email, audience: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit" });
+  return new SignJWT({ ...(payload.claims || {}) }).setProtectedHeader({ alg: "RS256", kid: "idk1" }).setIssuer("test-issuer").setAudience("yams-gaillon").setSubject(payload.uid).setIssuedAt().setExpirationTime("1h").sign(idKey);
+}
+const tag = Date.now() % 100000;
+async function member(name) {
+  const email = `${name.toLowerCase()}${tag}@exemple.fr`;
+  const c = (await call("POST", "/code/request", { email })).devCode;
+  const v = await call("POST", "/code/verify", { email, code: c });
+  let t = await idTokenFrom(v.token);
+  const p = await call("POST", "/pseudo", { pseudo: name + tag }, t);
+  return { ps: name + tag, token: await idTokenFrom(p.token) };
+}
+/* client WebSocket : garde le dernier état et les messages reçus */
+function client(path, token, av) {
+  return new Promise((res, rej) => {
+    const ws = new WebSocket(W + path + (av ? (path.includes("?") ? "&" : "?") + "av=" + av : ""), token ? ["yams", token] : ["yams"]);
+    const c = { ws, msgs: [], s: null, me: -1, send: o => ws.send(JSON.stringify(o)), closed: false };
+    ws.onmessage = e => { const m = JSON.parse(e.data); c.msgs.push(m); if (m.t === "s") { c.s = m.s; c.me = m.me; } };
+    ws.onopen = () => res(c); ws.onerror = e => rej(e); ws.onclose = () => { c.closed = true; };
+  });
+}
+const until = async (f, ms = 6000) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await wait(40); } return false; };
+
+const a = await member("Alice"), b = await member("Bruno"), c = await member("Chloe"), d = await member("Dede"), e = await member("Eve");
+
+/* ---------- salon : nombre de connectés, partie rapide, invitations ---------- */
+const anon = await client("/ws/lobby");
+ok(await until(() => anon.msgs.some(m => m.t === "n")), "salon : on reçoit le nombre de joueurs connectés (sans compte aussi)");
+const la = await client("/ws/lobby", a.token, "biker:2"), lb = await client("/ws/lobby", b.token), lc = await client("/ws/lobby", c.token);
+ok(await until(() => anon.msgs.filter(m => m.t === "n").pop()?.n >= 4), "salon : le nombre monte avec les connexions");
+anon.send({ t: "quick" });
+ok(await until(() => anon.msgs.some(m => m.t === "err" && m.e === "compte")), "partie rapide refusée sans compte");
+lc.send({ t: "busy", b: true });
+await wait(100);
+la.send({ t: "quick" });
+ok(await until(() => la.msgs.some(m => m.t === "go")), "partie rapide : une salle est ouverte");
+const room = la.msgs.find(m => m.t === "go").room;
+ok(/^[A-Z0-9]{6}$/.test(room), "code de salle à 6 caractères");
+ok(await until(() => lb.msgs.some(m => m.t === "inv" && m.room === room && m.from === a.ps)), "invitation reçue par un joueur connecté");
+await wait(200);
+ok(!lc.msgs.some(m => m.t === "inv"), "pas d'invitation pour un joueur déjà en partie");
+ok(!la.msgs.some(m => m.t === "inv"), "pas d'invitation pour soi-même");
+
+/* ---------- salle : sans compte refusé, entrées, démarrage ---------- */
+const refus = await new Promise(r => { const w = new WebSocket(W + "/ws/room?id=" + room, ["yams"]); w.onopen = () => r("ouvert"); w.onerror = () => r("refus"); w.onclose = () => r("refus"); });
+ok(refus === "refus", "salle refusée sans compte");
+const ra = await client("/ws/room?id=" + room, a.token, "biker:2");
+ok(await until(() => ra.s && ra.s.ph === "wait" && ra.s.p.length === 1 && ra.me === 0), "l'hôte est dans la salle d'attente");
+ok(ra.s.p[0].av === "biker:2" && ra.s.p[0].ps === a.ps, "avatar et pseudo de l'hôte");
+/* un autre joueur qui fait « partie rapide » entre automatiquement dans cette salle */
+await wait(150);
+lb.send({ t: "quick" });
+ok(await until(() => lb.msgs.some(m => m.t === "go" && m.room === room && m.deja)), "partie rapide : on rejoint la salle déjà ouverte");
+const rb = await client("/ws/room?id=" + room, b.token);
+ok(await until(() => ra.s.p.length === 2 && rb.me === 1), "deuxième joueur ajouté (vu par l'hôte)");
+ok(await until(() => ra.s.ph === "play", 4500), "au bout de 30 s (3 s ici) la partie se lance à 2");
+ok(["parvis", "eglise", "noel"].includes(ra.s.stage), "décor tiré au hasard");
+ok(ra.s.cur === 0 && ra.s.rd === 1 && ra.s.th === 0, "Alice commence, round 1");
+ok(await until(() => lb.msgs.some(m => m.t === "inv-off" && m.room === room)), "invitation retirée quand la partie démarre");
+const late = await client("/ws/room?id=" + room, c.token);
+ok(await until(() => late.msgs.some(m => m.t === "err" && m.e === "lancee")), "impossible d'entrer dans une partie lancée");
+
+/* ---------- tour : contrôles du serveur ---------- */
+rb.send({ t: "roll", v: [1, 2, 3, 4, 5], h: [] });
+await wait(150); ok(ra.s.th === 0, "un joueur qui n'a pas la main ne peut pas lancer");
+ra.send({ t: "pick", k: "chance" });
+await wait(150); ok(ra.s.p[0].sc.chance == null, "pas de case sans avoir lancé");
+ra.send({ t: "roll", v: [6, 6, 6, 2, 1], h: [] });
+ok(await until(() => ra.s.th === 1 && rb.s.v.join() === "6,6,6,2,1"), "lancer reçu par tout le monde");
+ra.send({ t: "hold", h: [6, 6, 6] });
+ok(await until(() => rb.s.h.join() === "6,6,6"), "dés gardés visibles chez les autres");
+ra.send({ t: "roll", v: [5, 5, 6, 3, 1], h: [6, 6, 6] });
+await wait(150); ok(ra.s.th === 1, "triche refusée : les dés gardés ne peuvent pas changer");
+ra.send({ t: "roll", v: [6, 6, 6, 6, 3], h: [6, 6, 6] });
+ok(await until(() => ra.s.th === 2), "relance avec les dés gardés");
+ra.send({ t: "pick", k: "six" });
+ok(await until(() => ra.s.p[0].sc.six === 24 && ra.s.cur === 1), "case inscrite, points comptés par le serveur, au suivant");
+ok(rb.s.ev.k === "pick" && rb.s.ev.c === "six" && rb.s.ev.pts === 24, "le coup est annoncé à tous");
+ok(ra.s.p[0].tot === 24, "total calculé par le serveur");
+
+/* ---------- absent : 30 s (3 s ici) puis le robot joue ---------- */
+ok(await until(() => rb.s.p[1].ab && rb.s.ev && (rb.s.ev.k === "absent" || rb.s.th > 0), 4500), "Bruno ne joue pas : il passe absent");
+ok(await until(() => Object.keys(rb.s.p[1].sc).length === 1 && rb.s.cur === 0, 4000), "le robot a joué son tour");
+/* Bruno revient : il reprend au tour suivant */
+rb.send({ t: "back" });
+ok(await until(() => !ra.s.p[1].ab), "Bruno est revenu");
+ra.send({ t: "roll", v: [1, 1, 2, 2, 2], h: [] });
+await until(() => ra.s.th === 1);
+ra.send({ t: "pick", k: "full" });
+ok(await until(() => ra.s.cur === 1 && ra.s.p[0].sc.full === 25), "full à 25");
+await wait(300);
+ok(!rb.s.p[1].ab && rb.s.th === 0, "Bruno a la main, le robot ne joue pas à sa place");
+rb.send({ t: "roll", v: [1, 2, 3, 4, 6], h: [] });
+await until(() => rb.s.th === 1);
+rb.send({ t: "pick", k: "petite" });
+ok(await until(() => rb.s.p[1].sc.petite === 30 && rb.s.cur === 0), "Bruno joue lui-même : petite suite 30");
+
+/* ---------- reconnexion : téléphone fermé puis rouvert ---------- */
+rb.ws.close();
+await wait(200);
+ok(await until(() => ra.s.p[1].on === false), "Bruno déconnecté (vu par Alice)");
+const rb2 = await client("/ws/room?id=" + room, b.token);
+ok(await until(() => rb2.s && rb2.me === 1 && rb2.s.ph === "play" && rb2.s.p[1].sc.petite === 30), "Bruno retrouve sa partie en cours");
+
+/* ---------- abandon : Alice quitte, Bruno quitte → partie close ---------- */
+ra.send({ t: "leave" });
+ok(await until(() => rb2.s.p[0].ab && rb2.s.p[0].left), "Alice a quitté : le robot joue pour elle");
+rb2.send({ t: "leave" });
+ok(await until(() => rb2.s.ph === "end" || ra.closed), "tout le monde est parti : partie close");
+
+/* ---------- 4 joueurs : départ immédiat ---------- */
+const go4 = await client("/ws/lobby", d.token), le = await client("/ws/lobby", e.token);
+const lc2 = await client("/ws/lobby", c.token);
+go4.send({ t: "quick" });
+await until(() => go4.msgs.some(m => m.t === "go"));
+const r4 = go4.msgs.find(m => m.t === "go").room;
+const p1 = await client("/ws/room?id=" + r4, d.token);
+await until(() => p1.s && p1.s.p.length === 1);
+const p2 = await client("/ws/room?id=" + r4, e.token), p3 = await client("/ws/room?id=" + r4, c.token);
+await until(() => p1.s.p.length === 3);
+ok(p1.s.ph === "wait", "à 3, on attend encore");
+const p4 = await client("/ws/room?id=" + r4, a.token);
+ok(await until(() => p1.s.ph === "play" && p1.s.p.length === 4, 1500), "à 4, la partie se lance tout de suite");
+const p5 = await client("/ws/room?id=" + r4, b.token);
+ok(await until(() => p5.msgs.some(m => m.t === "err")), "5e joueur refusé");
+
+/* ---------- seul au bout de 30 s : robot ---------- */
+lc2.send({ t: "quick" });
+await until(() => lc2.msgs.some(m => m.t === "go"));
+const rs = lc2.msgs.find(m => m.t === "go").room;
+const solo = await client("/ws/room?id=" + rs, c.token);
+ok(await until(() => solo.s && solo.s.ph === "seul", 4500), "personne d'autre : la salle passe « seul »");
+solo.send({ t: "bot" });
+ok(await until(() => solo.s.ph === "play" && solo.s.p[1].bot && solo.s.p[1].ps === "Robot"), "partie contre le robot");
+
+/* ---------- partie complète : 13 tours, fin et classement ---------- */
+for (let n = 0; n < 13; n++) {
+  await until(() => solo.s.cur === 0 && solo.s.th === 0 && solo.s.ph === "play", 8000);
+  const libre = ["un", "deux", "trois", "quatre", "cinq", "six", "brelan", "carre", "full", "petite", "grande", "yams", "chance"].find(k => solo.s.p[0].sc[k] == null);
+  solo.send({ t: "roll", v: [6, 6, 6, 6, 6], h: [] });
+  await until(() => solo.s.th === 1);
+  solo.send({ t: "pick", k: libre });
+  await until(() => solo.s.p[0].sc[libre] != null);
+}
+ok(await until(() => solo.s.ph === "end", 10000), "fin de partie après 13 tours chacun");
+ok(Object.keys(solo.s.p[0].sc).length === 13 && Object.keys(solo.s.p[1].sc).length === 13, "13 cases remplies pour chacun");
+ok(solo.s.ev.k === "end" && solo.s.ev.rank.length === 2, "classement de fin envoyé");
+console.log(fails ? `\n${fails} échec(s)` : "\nTout est bon");
+process.exit(fails ? 1 : 0);

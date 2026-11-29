@@ -8,6 +8,7 @@ import {
   generateRegistrationOptions, verifyRegistrationResponse,
   generateAuthenticationOptions, verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
+export { Lobby, Room } from "./online.js";
 
 const CODE_TTL = 15 * 60;          // secondes
 const CODE_MAX_TRIES = 5;
@@ -85,11 +86,14 @@ async function customToken(env, uid, pseudo) {
     .setIssuedAt().setExpirationTime("1h").sign(signKey);
 }
 async function requireUser(env, req) {
-  const c = cfg(env);
   const m = /^Bearer (.+)$/.exec(req.headers.get("authorization") || "");
   if (!m) throw new HttpError(401, "session");
+  return userFromToken(env, m[1]);
+}
+async function userFromToken(env, token) {
+  const c = cfg(env);
   try {
-    const { payload } = await jwtVerify(m[1], c.jwks, {
+    const { payload } = await jwtVerify(token, c.jwks, {
       issuer: env.ID_ISSUER || `https://securetoken.google.com/${c.project}`,
       audience: c.project,
     });
@@ -304,9 +308,34 @@ const ROUTES = {
   "POST /account/delete": (env, req) => accountDelete(env, req),
 };
 
+/* ---------- jeu en ligne : WebSocket vers le salon (lobby) ou une partie (room) ----------
+   Le jeton de session passe dans l'en-tête Sec-WebSocket-Protocol (« yams, <jeton> ») : jamais dans l'adresse. */
+const AV_RE = /^[a-z]{2,12}:[0-5]$/;
+async function wsRoute(env, req, url) {
+  const origin = req.headers.get("origin");
+  if (origin && !cfg(env).origins.includes(origin)) return new Response("origine", { status: 403 });
+  if ((req.headers.get("upgrade") || "").toLowerCase() !== "websocket") return new Response("websocket", { status: 426 });
+  const protos = (req.headers.get("sec-websocket-protocol") || "").split(",").map(x => x.trim()).filter(Boolean);
+  if (protos[0] !== "yams") return new Response("protocole", { status: 400 });
+  let user = null;
+  if (protos[1]) { try { user = await userFromToken(env, protos[1]); } catch (e) { user = null; } }
+  const room = url.pathname === "/ws/room";
+  if (room && (!user || !user.pseudo)) return new Response("compte", { status: 401 });
+  const h = new Headers(req.headers);
+  ["x-uid", "x-pseudo", "x-av"].forEach(k => h.delete(k));
+  if (user && user.pseudo) { h.set("x-uid", user.uid); h.set("x-pseudo", encodeURIComponent(user.pseudo)); }
+  const av = url.searchParams.get("av"); if (av && AV_RE.test(av)) h.set("x-av", av);
+  if (!room) return env.LOBBY.get(env.LOBBY.idFromName("main")).fetch(new Request(req, { headers: h }));
+  const id = String(url.searchParams.get("id") || "").toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(id)) return new Response("salle", { status: 400 });
+  const u = new URL(req.url); u.searchParams.set("id", id);
+  return env.ROOM.get(env.ROOM.idFromName(id)).fetch(new Request(u, { headers: h, method: "GET" }));
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname === "/ws/lobby" || url.pathname === "/ws/room") return wsRoute(env, req, url);
     const origin = req.headers.get("origin") || "";
     const allowed = cfg(env).origins.includes(origin);
     const cors = allowed ? {

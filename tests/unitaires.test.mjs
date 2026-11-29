@@ -180,5 +180,19 @@ for (let i = 0; i < 25; i++) {
 }
 t("double garanti : 25 essais, toujours au moins une paire", okDouble);
 
+/* ---------- jeu en ligne : le serveur compte les mêmes points que la feuille, sur tous les lancers possibles ---------- */
+const R = await import(new URL("auth/src/regles.js", racine));
+let pareil = true;
+F.S.settings = { ...F.DEFAULTS };
+for (let x = 0; x < 7776; x++) { const v = [0, 1, 2, 3, 4].map(i => 1 + Math.floor(x / 6 ** i) % 6);
+  for (const k of F.ALL) if (R.pts(k, v) !== F.compute(k, v).pts) { pareil = false; break } }
+t("en ligne : mêmes points que la feuille sur les 7776 lancers", pareil);
+t("en ligne : mêmes cases que la feuille", eq([...R.ALL].sort(), [...F.ALL].sort()));
+let robotOk = true;
+for (let i = 0; i < 300; i++) { const sc = {}; const libres = R.ALL.filter(() => Math.random() < .6); R.ALL.forEach(k => { if (!libres.includes(k)) sc[k] = 0 });
+  if (!libres.length) continue; const v = R.dice(5), k = R.botPick(sc, v), keep = R.botKeep(v, sc);
+  if (sc[k] != null || (keep && !R.within(keep, v))) robotOk = false }
+t("en ligne : le robot choisit toujours une case libre et garde des dés sortis", robotOk);
+
 console.log(`\n${n - f}/${n} tests unitaires réussis`);
 process.exit(f ? 1 : 0);

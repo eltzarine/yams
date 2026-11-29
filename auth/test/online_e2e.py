@@ -1,0 +1,176 @@
+# Jeu en ligne de bout en bout : 3 téléphones (navigateurs), le vrai site, le mini-serveur en local (wrangler dev, NET_SCALE=1 :
+# salle d'attente et tours de 15 s au lieu de 30 s), avec les vrais dés 3D.
+# Lancement (depuis auth/) : python3 test/online_e2e.py
+import re, json, time, sys, os, subprocess, threading, functools, urllib.request
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from playwright.sync_api import sync_playwright
+ICI = os.path.dirname(os.path.abspath(__file__)); AUTH = os.path.dirname(ICI); RACINE = os.path.dirname(AUTH)
+sys.path.insert(0, os.path.join(RACINE, "tests"))
+W = "https://yams-auth.cesar-poirrier.workers.dev"; L = "http://127.0.0.1:8787"
+fake = open(os.path.join(ICI, "fakefb.js")).read()
+fails = []
+def ok(c, m):
+    print(("✓ " if c else "✗ ") + m, flush=True)
+    if not c: fails.append(m)
+SHOT = "/tmp/enligne"; os.makedirs(SHOT, exist_ok=True)
+
+# ---------- serveurs de test ----------
+os.chdir(AUTH)
+subprocess.run(["node", "test/mkkeys.mjs"], check=True)
+open(".dev.vars", "a").write("\nNET_SCALE=1\n")
+subprocess.run("npx wrangler d1 migrations apply yams-auth --local", shell=True, check=True, env={**os.environ, "CI": "1"}, stdout=subprocess.DEVNULL)
+class Q(SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+jw = ThreadingHTTPServer(("127.0.0.1", 8799), functools.partial(Q, directory=os.path.join(ICI, "keys")))
+threading.Thread(target=jw.serve_forever, daemon=True).start()
+site = ThreadingHTTPServer(("127.0.0.1", 8765), functools.partial(Q, directory=RACINE))
+threading.Thread(target=site.serve_forever, daemon=True).start()
+B = "http://localhost:8765/"
+mint = subprocess.Popen(["node", "test/mint.mjs"], stdout=subprocess.DEVNULL)
+dev = subprocess.Popen(["npx", "wrangler", "dev", "--local", "--port", "8787", "--ip", "127.0.0.1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+for i in range(120):
+    try: urllib.request.urlopen(L + "/"); break
+    except Exception: time.sleep(.5)
+import socket
+for i in range(60):
+    try: socket.create_connection(("127.0.0.1", 8798), 1).close(); break
+    except Exception: time.sleep(.3)
+
+# jwks.json servi tel quel par le serveur de fichiers (le Worker lit http://localhost:8799/jwks.json)
+def api(method, path, body=None, tok=None):
+    h = {"origin": "http://localhost:8765", "content-type": "application/json", "cf-connecting-ip": f"7.7.{int(time.time()*1000)%250}.{len(fails)+1}"}
+    if tok: h["authorization"] = "Bearer " + tok
+    r = urllib.request.Request(L + path, data=json.dumps(body).encode() if body is not None else None, method=method, headers=h)
+    return json.load(urllib.request.urlopen(r))
+def mintTok(custom):
+    r = urllib.request.Request("http://127.0.0.1:8798/", data=custom.encode(), method="POST")
+    return json.load(urllib.request.urlopen(r))
+tag = str(int(time.time()) % 10000)
+def member(name, i):
+    e = f"{name.lower()}{tag}@exemple.fr"
+    c = api("POST", "/code/request", {"email": e})["devCode"]
+    v = api("POST", "/code/verify", {"email": e, "code": c})
+    t = mintTok(v["token"])["idToken"]
+    p = api("POST", "/pseudo", {"pseudo": name + tag}, t)
+    m = mintTok(p["token"])
+    return {"uid": m["uid"], "c": m["claims"], "t": m["idToken"], "ps": name + tag}
+
+UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+def phone(br, u, av):
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, user_agent=UA, service_workers="block", locale="fr-FR")
+    def route(r):
+        url = r.request.url
+        if "firebase-app-compat" in url: return r.fulfill(body=fake, content_type="application/javascript")
+        if "firebasejs" in url: return r.fulfill(body="", content_type="application/javascript")
+        if url.startswith("https://mint.test/"): return r.fulfill(response=r.fetch(url="http://127.0.0.1:8798/"))
+        if url.startswith(B) and url.split("?")[0] in (B, B + "index.html"):
+            resp = r.fetch(); h = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', '', resp.text()).replace('const AUTH_API="' + W + '"', 'const AUTH_API="' + L + '"')
+            return r.fulfill(response=resp, body=h)
+        if url.startswith(B) or url.startswith(L): return r.continue_()
+        return r.abort()
+    ctx.route("**/*", route)
+    d = __import__("datetime").date.today(); mon = d - __import__("datetime").timedelta(days=d.weekday())
+    ctx.add_init_script(f"""sessionStorage.setItem('fakeUser',{json.dumps(json.dumps({'uid': u['uid'], 'c': u['c'], 't': u['t']}))});
+      localStorage.setItem('yams_enligne','1');localStorage.setItem('yamsSon','0');localStorage.setItem('yamsMusique','0');localStorage.setItem('yamsDesBossVu','{{"nico":1,"bruno":1}}');
+      localStorage.setItem('yams_avatar_{u['uid']}','{av}');localStorage.setItem('yamsDefiSemaine','{mon.isoformat()}');""")
+    pg = ctx.new_page(); pg.errs = []; pg.nom = u["ps"]; pg.logs = []
+    pg.on("console", lambda m: pg.logs.append(m.text))
+    pg.on("websocket", lambda ws: (pg.logs.append("WS " + ws.url[:60]), ws.on("framereceived", lambda f: pg.logs.append("<< " + str(f)[:140])), ws.on("framesent", lambda f: pg.logs.append(">> " + str(f)[:100]))))
+    pg.on("pageerror", lambda e: (pg.errs.append(str(e)), print(u["ps"], "ERREUR JS", e, (e.stack or "")[:600], flush=True)))
+    return pg
+def attend(pg, js, ms=30000):
+    try: pg.wait_for_function("(()=>{try{return !!(" + js + ")}catch(e){return false}})()", timeout=ms); return True
+    except Exception: return False
+def entrer(pg):
+    pg.goto(B); pg.evaluate("localStorage.setItem('yams-saison-vue',SEASON.key);localStorage.setItem('yams-podium-vu',SEASON.key)"); pg.reload()
+    attend(pg, "!document.getElementById('dLoad')", 20000)
+    if pg.locator("#btnPlay").count(): pg.click("#btnPlay")
+    attend(pg, "!!document.getElementById('netGo')", 15000)
+from commun import coin_libre, double_tap
+
+try:
+    us = [member("Alice", 0), member("Bruno", 1), member("Chloe", 2)]
+    with sync_playwright() as p:
+        br = p.chromium.launch(args=["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required",
+                                     "--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults"])
+        A, Bp, C = phone(br, us[0], "motard:2"), phone(br, us[1], "mamie:4"), phone(br, us[2], "rockeuse:1")
+        for pg in (A, Bp, C): entrer(pg)
+        ok(all(pg.locator("#netBox").count() for pg in (A, Bp, C)), "bloc « Partie rapide » sur l'accueil (accès de test)")
+        ok(attend(A, "/3 joueurs connectés/.test(document.getElementById('netN').textContent)", 10000), "nombre de joueurs connectés : 3")
+        A.locator("#netBox").scroll_into_view_if_needed(); A.wait_for_timeout(300); A.screenshot(path=SHOT + "/01-accueil.png")
+        A.click("#netGo")
+        ok(attend(A, "document.querySelector('.nwait:not([hidden]) .nw-seat.on.me')", 8000), "salle d'attente ouverte, Alice assise")
+        t1 = time.time(); ok(attend(Bp, "document.querySelector('.ninv:not([hidden])')", 8000), "Bruno reçoit l'invitation à l'écran"); print("  (invitation en %.1f s)" % (time.time() - t1))
+        t0 = time.time()
+        ok(us[0]["ps"] in Bp.inner_text(".ninv"), "invitation : pseudo d'Alice")
+        Bp.click(".ninv .ni-ok"); C.evaluate("document.getElementById('netGo').click()")
+        print("  (Bruno et Chloé ont cliqué en %.1f s)" % (time.time() - t0))
+        ok(attend(A, "document.querySelectorAll('.nwait .nw-seat.on').length>=2", 8000), "Bruno arrive dans la salle (vu par Alice)")
+        r3 = attend(A, "document.querySelectorAll('.nwait .nw-seat.on').length===3", 8000)
+        if not r3:
+            C.screenshot(path=SHOT + "/dbg-chloe.png")
+            print("DBG chloe:", C.evaluate("({wait:document.querySelector('.nwait')&&document.querySelector('.nwait').innerText.slice(0,200),inv:document.querySelector('.ninv')&&!document.querySelector('.ninv').hidden,acc:typeof meName==='function'&&meName()})"), C.logs[-8:])
+            for q in (A, Bp): print("DBG", q.nom, [l for l in q.logs if "WS" in l or "leave" in l or '"ph"' in l][:14])
+        ok(r3, "Chloé fait « Partie rapide » et entre dans la même salle")
+        A.wait_for_timeout(600); A.screenshot(path=SHOT + "/03-salle.png")
+        r = attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&document.getElementById('story').classList.contains('multi')", 35000)
+        if not r: print("DBG A", [l[:300] for l in A.logs[-12:]], A.evaluate("document.querySelector('.nwait')&&document.querySelector('.nwait').hidden"))
+        ok(r, "au bout du décompte : la partie démarre à 3")
+        A.wait_for_timeout(1800); A.screenshot(path=SHOT + "/04-vs3.png")
+        ok(A.locator("#sVs .f").count() == 3, "écran VS à 3 joueurs")
+        ok(attend(A, "/À toi/.test(document.getElementById('sKo').textContent)||/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000), "Alice a la main")
+        ok(attend(Bp, "document.querySelector('#sChips .nchip.cur')&&!document.getElementById('sChips').hidden", 5000), "vignettes des joueurs en haut du plateau (Bruno)")
+        A.wait_for_timeout(500)
+        # Alice lance ses dés 3D
+        for essai in range(5):
+            x, y = coin_libre(A, "#sZone"); double_tap(A, x, y)
+            attend(A, "!document.querySelector('#sGrid .sc.wait')||/relancer/.test(document.getElementById('sHint').textContent)", 20000)
+            if not A.locator("#sGrid .sc.wait").count(): break
+            A.wait_for_timeout(300)
+        ok(attend(Bp, "document.querySelectorAll('#sFlat .fd').length===5", 6000), "Bruno voit les dés d'Alice à plat sur son tapis")
+        vA = A.evaluate("yamsDice.ready().then(b=>b.getRollResults()[0].rolls.map(r=>r.value).sort().join())")
+        vB = Bp.evaluate("[...document.querySelectorAll('#sFlat .fd')].map(d=>d.querySelectorAll('b.p').length).sort().join()")
+        ok(vA == vB, f"mêmes valeurs chez Bruno ({vB}) que sur le tapis d'Alice ({vA})")
+        Bp.wait_for_timeout(700); Bp.screenshot(path=SHOT + "/05-bruno-regarde.png"); A.screenshot(path=SHOT + "/05-alice-joue.png")
+        c = A.locator("#sGrid .sc.hot");
+        if not c.count(): c = A.locator("#sGrid .sc:not(.done)")
+        k = c.first.get_attribute("data-k"); c.first.click()
+        ok(attend(Bp, f"document.querySelector('#sGrid .sc[data-k={k}]')&&document.querySelector('#sGrid .sc[data-k={k}]').classList.contains('hot')", 5000) or attend(Bp, "/"+us[0]["ps"]+"/.test(document.getElementById('sScore').textContent)", 3000), "le coup d'Alice s'affiche chez Bruno")
+        # Bruno ne joue pas : absent au bout de 15 s, le robot joue
+        ok(attend(Bp, "/Bruno/.test(document.querySelector('#sChips .nchip.cur').textContent)||document.querySelector('#sChips .nchip.cur.me')", 8000), "au tour de Bruno")
+        Bp.wait_for_timeout(2500); Bp.screenshot(path=SHOT + "/06-tour-bruno-chrono.png")
+        ok(attend(Bp, "!document.getElementById('sBackNet').hidden", 40000), "30 s sans jouer : Bruno passe absent, bouton « Reprendre la main »")
+        ok(attend(A, "document.querySelector('#sChips .nchip.ab small')", 3000), "Alice voit « robot » sur la vignette de Bruno")
+        Bp.wait_for_timeout(1500); Bp.screenshot(path=SHOT + "/07-absent.png"); A.screenshot(path=SHOT + "/07-alice-voit-robot.png")
+        Bp.click("#sBackNet")
+        ok(attend(Bp, "document.getElementById('sBackNet').hidden", 5000), "Bruno reprend la main")
+        # Chloé ferme l'appli et revient : elle retrouve sa partie
+        C.goto(B)
+        ok(attend(C, "!document.getElementById('story').hidden&&document.getElementById('story').classList.contains('net')", 15000), "Chloé rouvre l'appli : elle retrouve la partie en cours")
+        C.wait_for_timeout(1500); C.screenshot(path=SHOT + "/08-chloe-reprise.png")
+        ok(not A.errs and not Bp.errs and not C.errs, "aucune erreur JS " + str((A.errs + Bp.errs + C.errs)[:3]))
+        # partie à 2 contre le robot : l'écran VS à 2 et la fin de partie
+        A.click("#sQuit"); A.wait_for_timeout(300); A.screenshot(path=SHOT + "/09-quitter.png"); A.click("#sLeave"); A.wait_for_timeout(1200)
+        ok(A.locator("#story").is_hidden(), "Alice quitte la partie (le robot finira pour elle)")
+        ok(attend(C, "document.querySelector('#sChips .nchip.ab')&&/robot/.test(document.getElementById('sChips').textContent)", 5000), "Chloé voit qu'Alice est remplacée par le robot")
+        # partie à 2 : Alice relance une partie rapide, personne ne vient → robot ; écran VS à 2, plateau à 2
+        A.evaluate("document.getElementById('netGo').click()")
+        ok(attend(A, "document.querySelector('.nwait:not([hidden])')&&/Personne/.test(document.querySelector('.nwait').textContent)", 40000), "seule au bout de 30 s : « Personne… »")
+        A.wait_for_timeout(500); A.screenshot(path=SHOT + "/10-seule.png")
+        A.click(".nwait [data-a=bot]")
+        ok(attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&!document.getElementById('story').classList.contains('multi')", 8000), "partie contre le robot (plateau à 2)")
+        A.wait_for_timeout(2000); A.screenshot(path=SHOT + "/11-vs2.png")
+        ok(A.inner_text("#sNmB") == "Robot", "en face : le Robot")
+        ok(attend(A, "/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000), "à Alice de jouer")
+        x, y = coin_libre(A, "#sZone"); double_tap(A, x, y)
+        attend(A, "!document.querySelector('#sGrid .sc.wait')", 20000); A.wait_for_timeout(800)
+        c = A.locator("#sGrid .sc.hot");
+        if not c.count(): c = A.locator("#sGrid .sc:not(.done)")
+        c.first.click()
+        ok(attend(A, "document.querySelectorAll('#sFlat .fd').length===5", 12000), "le robot lance : ses dés à plat sur le tapis")
+        A.wait_for_timeout(600); A.screenshot(path=SHOT + "/12-robot-joue.png")
+        br.close()
+finally:
+    dev.terminate(); mint.terminate(); site.shutdown(); jw.shutdown()
+print("ÉCHEC" if fails else "Tout est bon", fails)
+sys.exit(1 if fails else 0)
