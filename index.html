@@ -434,6 +434,11 @@ header .iconbtn.acctbtn.on{border-color:var(--gold);color:#fff}
 header .acctbtn .ini{background:var(--gold);background-image:none;color:#1B2620}
 /* logo Yam's Club dans les en-têtes */
 header h1.brand{line-height:0;overflow:visible}
+/* logo jamais écrasé : il rétrécit en gardant ses proportions ; en-tête du spectateur (4 boutons) : compte en icône seule */
+header h1.brand img{object-fit:contain;object-position:left center}
+header.vhd .acctbtn .an{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+header.vhd .acctbtn{width:44px;padding:0;justify-content:center}
+header.vhd .acctbtn .avi{margin-left:0}
 header h1.brand img{height:clamp(40px,12vw,52px);width:auto;max-width:100%;display:block;filter:drop-shadow(0 0 4px rgba(255,46,170,.55))}
 /* accueil v2 : logo tout en haut, piste en cuir (rebord = murs des dés), « Jouer » et mention en bas */
 .splash{padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 50px);
@@ -2471,7 +2476,7 @@ function openQuitView(player){
 }
 function renderView(){
   const app=document.getElementById("app");document.getElementById("turn").innerHTML="";app.classList.remove("mode-turn");
-  const top=`<header><h1 class="brand"><img src="${LOGO}" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>${hasApp()?"":`<button class="iconbtn sq invite ico" id="btnInstallView" aria-label="Installer l'appli" title="Installer l'appli">${DL_ICON}</button>`}${VS==="ok"?`<button class="iconbtn sq" id="btnShareView" aria-label="Partager" title="Partager">${SHARE_ICON}</button>`:""}${typeof acctBtnHTML==="function"?acctBtnHTML():""}<button class="iconbtn sq" id="btnQuit" aria-label="Quitter" title="Quitter">${QUIT_ICON}</button></header>`;
+  const top=`<header class="vhd"><h1 class="brand"><img src="${LOGO}" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>${hasApp()?"":`<button class="iconbtn sq invite ico" id="btnInstallView" aria-label="Installer l'appli" title="Installer l'appli">${DL_ICON}</button>`}${VS==="ok"?`<button class="iconbtn sq" id="btnShareView" aria-label="Partager" title="Partager">${SHARE_ICON}</button>`:""}${typeof acctBtnHTML==="function"?acctBtnHTML():""}<button class="iconbtn sq" id="btnQuit" aria-label="Quitter" title="Quitter">${QUIT_ICON}</button></header>`;
   const box=(t,m,x)=>`${top}<div class="setup"><h2>${t}</h2><p>${m}</p>${x||""}</div>`;
   const jn=getJoin(VIEW),logged=typeof meName==="function"&&!!meName();
   const loginBtn=jn&&!jn.acct&&!logged?`<button class="secondary" id="vLogin">Me connecter pour jouer avec mon pseudo</button>`:"";

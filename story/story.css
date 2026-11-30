@@ -422,3 +422,6 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 /* repasse : bouton des bornes sur une ligne ; salle d'attente avec le logo en tête, comme les autres écrans arcade */
 .storybox button{letter-spacing:.06em;white-space:nowrap;max-width:100%}
 .nwait .nw-logo{position:absolute;left:12px;top:calc(10px + env(safe-area-inset-top,0px));height:44px;width:auto;image-rendering:auto}
+
+/* ligne au-dessus de la grille : bandeau sombre pour rester lisible sur tous les décors (neige de Noël comprise) */
+.story .sinfo{margin:0 0 6px;padding:5px 8px;border-radius:var(--r-s);background:rgba(10,6,4,.78)}
