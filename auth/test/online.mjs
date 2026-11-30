@@ -177,6 +177,23 @@ ok(solo.s.ph === "wait", "seul, même prêt et au bout de 30 s (3 s ici) : la sa
 solo.send({ t: "bot" });
 ok(await until(() => solo.s.ph === "play" && solo.s.p[1].bot && solo.s.p[1].ps === "Robot"), "partie contre le robot");
 
+/* ---------- contre le robot (ou un boss) : on reste invitable, pour rejoindre une vraie partie ---------- */
+lc2.send({ t: "busy", b: true, bot: true });
+lb.send({ t: "busy", b: true });
+await wait(150);
+le.send({ t: "quick" });
+ok(await until(() => le.msgs.some(m => m.t === "go")), "Eve ouvre une salle");
+const r5 = le.msgs.filter(m => m.t === "go").pop().room;
+ok(await until(() => lc2.msgs.some(m => m.t === "inv" && m.room === r5)), "Chloé, contre le robot, reçoit l'invitation");
+await wait(200);
+ok(!lb.msgs.some(m => m.t === "inv" && m.room === r5), "Bruno, en vraie partie, ne la reçoit pas");
+const re5 = await client("/ws/room?id=" + r5, e.token);
+await until(() => re5.s && re5.s.p.length === 1);
+await wait(200);
+go4.send({ t: "busy", b: true, bot: true });
+ok(await until(() => go4.msgs.some(m => m.t === "inv" && m.room === r5)), "Dédé lance un combat : la salle qui attend déjà lui est proposée tout de suite");
+re5.send({ t: "leave" });
+
 /* ---------- partie complète : 13 tours, fin et classement ---------- */
 for (let n = 0; n < 13; n++) {
   await until(() => solo.s.cur === 0 && solo.s.th === 0 && solo.s.ph === "play", 8000);

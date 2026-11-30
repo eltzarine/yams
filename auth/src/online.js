@@ -65,25 +65,36 @@ export class Lobby extends DurableObject {
   async webSocketMessage(ws, msg) {
     const m = parse(msg), a = ws.deserializeAttachment() || {};
     if (!m) return;
-    if (m.t === "busy") { a.busy = !!m.b; ws.serializeAttachment(a); return; }
+    if (m.t === "busy") {
+      /* bot : il joue contre le robot (partie rapide) ou contre un boss du mode histoire. Il reste invitable : un panneau
+         lui propose de rejoindre une vraie partie. S'il commence à l'instant et qu'une salle attend déjà quelqu'un, on la lui propose. */
+      const was = a.bot; a.busy = !!m.b; a.bot = !!m.bot; ws.serializeAttachment(a);
+      if (a.bot && !was && a.uid) { this.prune(); const r = this.best(a.uid); if (r) send(ws, { t: "inv", room: r[0], from: r[1].host, av: r[1].av, until: Date.now() + ms(INV_MS) }); }
+      return;
+    }
     if (m.t === "quick") {
       if (!a.uid) return send(ws, { t: "err", e: "compte" });
       this.prune();
       const t = Date.now();
       /* une salle déjà ouverte par d'autres : on y entre directement (la plus remplie d'abord) */
-      const r = Object.entries(this.rooms).filter(([, r]) => r.open && r.n < MAX_P && (r.on ?? r.n) > 0 && !(r.u || []).includes(a.uid) && r.until - t > ms(2500))
-        .sort((x, y) => (y[1].on ?? y[1].n) - (x[1].on ?? x[1].n) || x[1].until - y[1].until)[0];
+      const r = this.best(a.uid);
       if (r) return send(ws, { t: "go", room: r[0], deja: true });
       const id = roomId();
       this.rooms[id] = { n: 0, on: 0, u: [], open: true, until: t + ms(LOBBY_MS), end: t + ms(LOBBY_MS) + 5000, host: a.ps, av: a.av };
       await this.ctx.storage.put("rooms", this.rooms);
       send(ws, { t: "go", room: id });
-      /* invitation sur l'écran des joueurs connectés qui ne sont pas déjà en partie */
+      /* invitation sur l'écran des joueurs connectés qui ne sont pas déjà en partie (ou qui jouent contre le robot / un boss) */
       for (const w of this.open()) {
         if (w === ws) continue; const b = w.deserializeAttachment() || {};
-        if (b.uid && !b.busy && b.uid !== a.uid) send(w, { t: "inv", room: id, from: a.ps, av: a.av, until: t + ms(INV_MS) });
+        if (b.uid && (!b.busy || b.bot) && b.uid !== a.uid) send(w, { t: "inv", room: id, from: a.ps, av: a.av, until: t + ms(INV_MS) });
       }
     }
+  }
+  /* salle d'attente ouverte où il y a quelqu'un de connecté (la plus remplie d'abord) */
+  best(uid) {
+    const t = Date.now();
+    return Object.entries(this.rooms).filter(([, r]) => r.open && r.n < MAX_P && (r.on ?? r.n) > 0 && !(r.u || []).includes(uid) && r.until - t > ms(2500))
+      .sort((x, y) => (y[1].on ?? y[1].n) - (x[1].on ?? x[1].n) || x[1].until - y[1].until)[0];
   }
   async webSocketClose(ws) { try { ws.close(); } catch (e) { } this.later(); }
   async webSocketError(ws) { this.later(); }

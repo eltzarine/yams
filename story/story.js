@@ -777,6 +777,7 @@ const NKEY_ON="yams_enligne",NKEY_ROOM="yams_net_room";
 const netOn=()=>{try{return localStorage.getItem(NKEY_ON)!=="0"}catch(e){return true}}; /* ouvert à tous ; ?enligne=0 le masque sur ce téléphone */
 const WSB=()=>(typeof AUTH_API==="string"?AUTH_API:"https://yams-auth.cesar-poirrier.workers.dev").replace(/^http/,"ws");
 const STAGE={parvis:"story/parvis.png",eglise:"story/eglise.webp",noel:"story/noel_stage.png"};
+let iEl=null;
 const NET={rx:0,ping:0,lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0};
 const myUid=()=>{try{return Acc.user&&meName()?Acc.user.uid:null}catch(e){return null}};
 const myAvCode=()=>{try{return Acc.avatar||""}catch(e){return""}};
@@ -802,7 +803,9 @@ async function lobby(){if(!netOn()||document.hidden||NET.lob)return;
   ws.onclose=()=>{if(NET.lob===ws)NET.lob=null;if(document.hidden||!netOn())return;clearTimeout(NET.lobT);NET.lobT=setTimeout(lobby,Math.min(30000,2000*2**NET.lobTry++))}}
 function lobbyReset(){const w=NET.lob;NET.lob=null;if(w)try{w.close()}catch(e){}lobby()}
 const lsend=o=>{if(NET.lob&&NET.lob.readyState===1)NET.lob.send(JSON.stringify(o))};
-const busy=()=>lsend({t:"busy",b:!!(NET.room||(root&&!root.hidden))});
+/* contre un robot (partie rapide contre le Robot, ou combat du mode histoire) : on reste invitable, par le panneau du haut */
+const vsBot=()=>!!(root&&!root.hidden&&(NET.open?NET.s&&NET.s.p.some(p=>p.bot):!NET.room));
+const busy=()=>{const b=!!(NET.room||(root&&!root.hidden)),bot=b&&vsBot();lsend({t:"busy",b,bot});if(!bot&&iEl&&iEl.classList.contains("top"))hideInv()};
 function paintN(){const el=document.getElementById("netN");if(!el)return;const n=NET.lobN;
   el.textContent=n==null?"connexion…":n+" joueur"+(n>1?"s":"")+" connecté"+(n>1?"s":"")}
 document.addEventListener("visibilitychange",()=>{if(!netOn())return;
@@ -873,17 +876,25 @@ async function invite(btn){const id=NET.room;if(!id)return;const url=location.or
   finally{if(navigator.share&&window.__yamsApresPartage)window.__yamsApresPartage();setTimeout(roomFresh,400)}
   try{await navigator.clipboard.writeText(text+" "+url);btn.textContent="Lien copié !";ga("enligne_invitation",{methode:"copie"})}catch(e){btn.textContent="Code : "+id}}
 
-/* ---------- invitation reçue (écran des joueurs connectés) ---------- */
-let iEl=null,iT=0;
-function showInv(m){if(NET.room||(root&&!root.hidden))return;NET.inv=m;
+/* ---------- invitation reçue (écran des joueurs connectés) ----------
+   Sur l'accueil : bandeau en bas, 1 min. Pendant une partie contre le robot ou un combat du mode histoire : panneau qui
+   descend du haut, « Rejoindre » (la partie en cours s'arrête) ou ✕ (plus reproposé pour cette salle), sans limite de temps. */
+let iT=0;const iNo=new Set();
+function showInv(m){const top=vsBot();if(!top&&(NET.room||(root&&!root.hidden)))return;if(top&&iNo.has(m.room))return;NET.inv=m;
   if(!iEl){iEl=document.createElement("div");iEl.className="ninv";iEl.setAttribute("role","alertdialog");document.body.appendChild(iEl);
-    iEl.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b||!NET.inv)return;const r=NET.inv.room;
-      if(b.dataset.a==="ok"){ga("enligne_invitation_acceptee");hideInv();joinRoom(r,true)}else{ga("enligne_invitation_refusee");hideInv()}})}
-  iEl.innerHTML=`${avSvg(m.av,40,m.from)}<div class="ni-t"><b>${E(m.from||"Un joueur")}</b> lance une partie rapide en ligne</div>
+    iEl.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b||!NET.inv)return;const r=NET.inv.room,t=iEl.classList.contains("top");
+      if(b.dataset.a==="ok"){ga(t?"enligne_panneau_rejoint":"enligne_invitation_acceptee",t?{depuis:NET.open?"robot":"histoire"}:undefined);hideInv();
+        if(t){if(NET.open)rsend({t:"leave"});setTimeout(()=>{close();joinRoom(r,true)},NET.open?150:0)}else joinRoom(r,true)}
+      else{if(t){iNo.add(r);ga("enligne_panneau_ferme")}else ga("enligne_invitation_refusee");hideInv()}})}
+  iEl.classList.toggle("top",top);
+  iEl.innerHTML=top?`${avSvg(m.av,40,m.from)}<div class="ni-t"><b>${E(m.from||"Un joueur")}</b> cherche une partie en ligne<small>Quitte ${NET.open?"le robot":"ce combat"} pour jouer contre un vrai joueur</small></div>
+    <button class="ni-ok" data-a="ok" type="button">Rejoindre</button><button class="ni-no" data-a="no" type="button" aria-label="Fermer">✕</button>`
+    :`${avSvg(m.av,40,m.from)}<div class="ni-t"><b>${E(m.from||"Un joueur")}</b> lance une partie rapide en ligne</div>
     <button class="ni-ok" data-a="ok" type="button">Rejoindre</button><button class="ni-no" data-a="no" type="button" aria-label="Refuser">✕</button><i class="ni-bar"></i>`;
-  const left=Math.max(1000,m.until-sNow());const bar=iEl.querySelector(".ni-bar");bar.style.transition="none";bar.style.width="100%";void bar.offsetWidth;bar.style.transition=`width ${left}ms linear`;bar.style.width="0%";
-  iEl.hidden=false;iEl.classList.remove("in");void iEl.offsetWidth;iEl.classList.add("in");sfx.combo(30);
-  clearTimeout(iT);iT=setTimeout(hideInv,left)}
+  clearTimeout(iT);
+  if(!top){const left=Math.max(1000,m.until-sNow());const bar=iEl.querySelector(".ni-bar");bar.style.transition="none";bar.style.width="100%";void bar.offsetWidth;bar.style.transition=`width ${left}ms linear`;bar.style.width="0%";iT=setTimeout(hideInv,left)}
+  else ga("enligne_panneau_vu",{depuis:NET.open?"robot":"histoire"});
+  iEl.hidden=false;iEl.classList.remove("in");void iEl.offsetWidth;iEl.classList.add("in");sfx.combo(30)}
 function hideInv(){NET.inv=null;clearTimeout(iT);if(iEl)iEl.hidden=true}
 
 /* ---------- écran de jeu ---------- */
