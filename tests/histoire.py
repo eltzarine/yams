@@ -72,7 +72,7 @@ with sync_playwright() as p:
         x,y=coin_libre(pg,"#sZone");double_tap(pg,x,y)
         attend(pg,"!document.querySelector('#sGrid .sc.wait')||/relancer/.test(document.getElementById('sHint').textContent)",60000)
         if not pg.locator("#sGrid .sc.wait").count():break
-    etat=f"prêt={pret}, {essai+1} essai(s), {time.time()-t1:.0f} s, consigne « {pg.inner_text('#sHint')} »"
+    etat=f"prêt={pret}, {essai+1} essai(s), {time.time()-t1:.0f} s, consigne « {pg.inner_text('#sHint')} », dés={len(des(pg))}, cases en attente={pg.locator('#sGrid .sc.wait').count()}, hud « {pg.inner_text('#sHud')} »"
     ok(not pg.locator("#sGrid .sc.wait").count() and len(des(pg))==5,"dés de Nico (flammes) : lancer joué normalement ("+etat+")")
     pg.click("#sQuit");pg.wait_for_timeout(800)
     ok(pg.locator("#sModal:not([hidden]) #sLeave").count()==1,"quitter en plein combat : confirmation demandée")
