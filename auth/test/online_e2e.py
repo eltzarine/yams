@@ -17,7 +17,7 @@ SHOT = "/tmp/enligne"; os.makedirs(SHOT, exist_ok=True)
 # ---------- serveurs de test ----------
 os.chdir(AUTH)
 subprocess.run(["node", "test/mkkeys.mjs"], check=True)
-open(".dev.vars", "a").write("\nNET_SCALE=1\n")
+open(".dev.vars", "a").write("\nNET_SCALE=1\nNET_ORDER=fixe\n")  # fixe : le premier arrivé commence (les vérifications suivent Alice)
 subprocess.run("npx wrangler d1 migrations apply yams-auth --local", shell=True, check=True, env={**os.environ, "CI": "1"}, stdout=subprocess.DEVNULL)
 class Q(SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -152,6 +152,13 @@ try:
         ok(r, "tout le monde est prêt : la partie démarre à 3")
         A.wait_for_timeout(1800); A.screenshot(path=SHOT + "/04-vs3.png")
         ok(A.locator("#sVs .f").count() == 3, "écran VS à 3 joueurs")
+        # après le VS : tirage « Qui commence ? » du serveur, le même sur les 3 téléphones, sans « Relancer », fermé tout seul
+        WIN = "(()=>{const x=document.querySelector('.sov.arc.onl .acard.win .an');return x?x.textContent:''})()"
+        ok(all(attend(P, WIN, 12000) for P in (A, Bp, C)), "tirage « Qui commence ? » affiché sur les 3 téléphones")
+        g = [P.evaluate(WIN) for P in (A, Bp, C)]; A.screenshot(path=SHOT + "/04b-tirage.png")
+        ok(len(set(g)) == 1 and g[0].startswith("Alice"), "même gagnant partout : " + str(g))
+        ok(A.locator(".sov.arc.onl #rlAgain").count() == 0 and A.locator(".sov.arc.onl #rlGo").count() == 0, "en ligne : pas de bouton « Relancer »")
+        ok(attend(A, "!document.querySelector('.sov.arc.onl')", 8000), "le tirage se ferme tout seul")
         r = attend(A, "/À toi/.test(document.getElementById('sKo').textContent)||/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000)
         if not r: print("DBG main", A.evaluate("({ko:document.getElementById('sKo').textContent,hint:document.getElementById('sHint').textContent,net:JSON.stringify(window.__yamsNet),vs:document.getElementById('sVs').className})"), [l[:200] for l in A.logs if not l.startswith('>>')][-15:])
         ok(r, "Alice a la main")

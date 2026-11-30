@@ -3,7 +3,7 @@ import { spawn, execSync } from "child_process";
 import http from "http";
 import fs from "fs";
 execSync("node test/mkkeys.mjs", { stdio: "inherit" });
-fs.appendFileSync(".dev.vars", "\nNET_SCALE=0.1\nFS_TOKEN_URL=http://127.0.0.1:8797/token\nFS_BASE=http://127.0.0.1:8797/v1\n");
+fs.appendFileSync(".dev.vars", "\nNET_SCALE=0.1\nNET_ORDER=fixe\nFS_TOKEN_URL=http://127.0.0.1:8797/token\nFS_BASE=http://127.0.0.1:8797/v1\n");
 /* faux Firestore : on note les écritures du classement */
 const writes = [];
 const fake = http.createServer(async (q, r) => { let b = ""; for await (const c of q) b += c;

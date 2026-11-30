@@ -15,7 +15,7 @@ export const LOBBY_MS = 900000; // salle d'attente : fermée au bout de 15 min s
 export const INV_MS = 60000;    // invitation affichée chez les joueurs connectés
 export const PING_MS = 15000;   // sans nouvelles d'un téléphone qui envoie des pings depuis 15 s : hors ligne (connexion morte)
 export const BEAT_MS = 5000;    // en salle d'attente, on revérifie qui est encore là toutes les 5 s
-export const VS_MS = 8000;      // écran VS + « Ready ? Fight ! » avant le premier tour
+export const VS_MS = 13500;     // écran VS + tirage « Qui commence ? » + « Ready ? Fight ! » avant le premier tour
 export const NEXT_MS = 1800;    // pause après une case inscrite (le coup s'affiche chez tout le monde)
 export const BOT_MS = 3200;     // entre deux lancers du robot (le temps de voir ses dés rouler chez tout le monde)
 export const MAX_P = 4, ROUNDS = 13;
@@ -168,7 +168,7 @@ export class Room extends DurableObject {
   }
   pub(on) {
     const s = this.s;
-    return { id: s.id, ph: s.ph, until: s.until, cur: s.cur, rd: s.rd, th: s.th, v: s.v, h: s.h, dl: s.dl, ext: !!s.ext, h0: s.h0 || 0, stage: s.stage, seq: s.seq, ev: s.ev,
+    return { id: s.id, ph: s.ph, until: s.until, cur: s.cur, rd: s.rd, th: s.th, v: s.v, h: s.h, dl: s.dl, ext: !!s.ext, h0: s.h0 || 0, dw: s.dw || 0, stage: s.stage, seq: s.seq, ev: s.ev,
       p: s.p.map(x => ({ ps: x.ps, av: x.av, sc: x.sc, ab: x.ab, bot: x.bot, left: !!x.left, rdy: !!x.rdy, on: x.bot || on.has(x.uid), tot: total(x.sc) })) };
   }
   broadcast(sync) {
@@ -208,6 +208,11 @@ export class Room extends DurableObject {
     s.ph = "play"; s.stage = STAGES[crypto.getRandomValues(new Uint8Array(1))[0] % STAGES.length];
     s.h0 = s.p.filter(x => !x.bot).length; // joueurs humains au départ (le classement ne compte que les parties à 2 humains ou plus)
     s.t0 = Date.now(); // début de la partie (fiche parties_enligne)
+    /* qui commence : tiré au sort à chaque partie. L'ordre de la salle tourne pour que le gagnant joue en premier
+       (on garde l'ordre d'arrivée, juste décalé) ; dw = place du gagnant dans l'ordre d'avant, pour que tous les
+       téléphones rejouent le même tirage. NET_ORDER=fixe (tests) : le premier arrivé commence. */
+    const n = s.p.length, w = this.env.NET_ORDER === "fixe" ? 0 : crypto.getRandomValues(new Uint32Array(1))[0] % n;
+    s.p = s.p.slice(w).concat(s.p.slice(0, w)); s.dw = w;
     s.cur = 0; s.rd = 1; this.turn(ms(VS_MS));
     s.ev = { k: "start" };
   }

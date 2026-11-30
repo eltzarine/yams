@@ -208,7 +208,7 @@ const myAv=s=>typeof window.myAvatarSVG==="function"?window.myAvatarSVG(s):"";
 function names(){const n=me(),av=myAv(34);$("#sAcct .an").textContent=n;$("#sAcct").setAttribute("aria-label","Mon compte : "+n);
   $("#sAcct > span:first-child").outerHTML=av?`<span class="sav">${myAv(26)}</span>`:`<span class="sui" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>`;
   $("#sPfMe").innerHTML=av?`<div class="av">${av}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`;$("#sNmMe").textContent=n}
-function close(){
+function close(){document.querySelectorAll(".sov.arc.onl").forEach(x=>x.remove()); /* tirage en ligne encore affiché */
   if(NET.open)netClose();
   G.phase="off";fxOff();unfreeze();skinOff();if(G.reactGo)G.reactGo();mus.stop(.4);root.hidden=true;
   if(shared){const f=inflight;shareQ=shareQ.then(()=>f).then(()=>window.yamsDice.give());shared=false;box=null;boxP=null} /* rend le tapis à l'accueil une fois le lancer en cours fini */
@@ -224,7 +224,14 @@ function vs(){const b=B(),n=me(),v=$("#sVs");
   <b class="sark">VS</b>
   <div class="f"><small>${b.lieu}</small><img class="sprite" src="${b.sprite}" alt="${b.nom}"><b class="sark">${b.nom}</b><small>${b.titre}</small></div>`;
   v.classList.remove("off");clearTimeout(vsT);vsT=setTimeout(skipVs,4900)}
-function skipVs(){if(G.phase!=="vs")return;clearTimeout(vsT);$("#sVs").classList.add("off");G.phase="ready";
+function skipVs(){if(G.phase!=="vs")return;clearTimeout(vsT);
+  /* partie en ligne : après le VS, le tirage « Qui commence ? » (fait par le serveur, rejoué à l'identique sur chaque téléphone,
+     sans « Relancer »), puis « Ready ? Fight ! » */
+  if(CH===4&&!G.drew&&window.openArcadeDraw&&NET.s&&NET.s.p.length>1){G.drew=true;G.phase="draw";$("#sVs").classList.add("off");
+    const ps=NET.s.p,n=ps.length,dw=((NET.s.dw|0)%n+n)%n,pre=ps.map((_,i)=>ps[(i-dw+n)%n]); /* ordre de la salle avant le tirage */
+    ga("enligne_tirage",{joueurs:n});
+    openArcadeDraw(pre.map(p=>p.ps),{winner:dw,bare:true,heads:pre.map(p=>avSvg(p.av,72,p.ps))}).then(()=>{if(G.phase!=="draw")return;G.phase="vs";skipVs()});return}
+  $("#sVs").classList.add("off");G.phase="ready";
   voice("rf"); /* un seul fichier : « Ready ? » à 0,1 s, « Fight ! » à 1,8 s */
   vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko("Round 1","Ready ?");
   vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko(CH===4?NP().length+" joueurs":B().court+" vs "+me(),"Fight !");sfx.bell1();
@@ -625,7 +632,7 @@ async function share(btn,a,b,won,bs){const app=location.origin+location.pathname
   finally{if(navigator.share&&window.__yamsApresPartage)window.__yamsApresPartage()}
   try{await navigator.clipboard.writeText(text+" "+url);sent("copie","envoye");btn.textContent="Copié ! Colle-le où tu veux"}catch(e){sent("copie","echec");btn.textContent="Partage indisponible"}}
 function modal(html,bind){const m=$("#sModal"),bx=$("#sBox");bx.innerHTML=html;m.hidden=false;if(bind)bind(bx);const f=bx.querySelector("button");if(f)f.focus()}
-function askQuit(){if(CH===4&&G.phase!=="end"&&G.phase!=="off")return netQuit();if(G.phase==="end"||(G.phase==="vs"||G.phase==="ready")&&!G.throws&&G.turn===1&&!Object.keys(G.me).length){G.phase="off";clearTimeout(vsT);return close()}
+function askQuit(){if(CH===4&&G.phase!=="end"&&G.phase!=="off")return netQuit();if(G.phase==="end"||(G.phase==="vs"||G.phase==="draw"||G.phase==="ready")&&!G.throws&&G.turn===1&&!Object.keys(G.me).length){G.phase="off";clearTimeout(vsT);return close()}
   modal(`<h3 class="sark">Quitter le combat ?</h3><p>Tu abandonnes ce combat contre ${B().court}.</p>
   <button class="sbtn red" id="sLeave" type="button">Quitter le combat</button><button class="sbtn" id="sStay" type="button">Continuer le combat</button>`,
   m=>{m.querySelector("#sStay").onclick=()=>{$("#sModal").hidden=true};m.querySelector("#sLeave").onclick=()=>{ga("histoire_abandon",{boss:B().id,tour:G.turn,score:total(G.me),boss_score:total(G.bot),ecart:total(G.me)-total(G.bot),...stats()});close()}})}
@@ -872,7 +879,7 @@ function qAck(s){if(!NET.out.length)return;
   NET.out=NET.out.filter(o=>o.t!=="roll"||o.n>s.th)}
 function netResync(prev,s,nack){G.netPicked=false;
   if(nack)NET.out=[];else qAck(s);
-  if(G.phase==="vs"||G.phase==="ready"){syncScores();chips();return}
+  if(G.phase==="vs"||G.phase==="draw"||G.phase==="ready"){syncScores();chips();return}
   if(s.ph==="end"){NET.out=[];clearTimeout(NET.nxT);return netTurn()}
   const mine=iAct(s),same=!!(prev&&prev.seq===s.seq);
   /* le serveur n'a pas tout reçu : mes coups repartent, mon écran ne bouge pas */
@@ -940,7 +947,7 @@ function openNet(s){if(!root)build();loadSeed();CH=4;NET.open=true;NET.turnKey="
   root.classList.add("net");root.classList.toggle("multi",s.p.length>2);
   names();const o=opp();if(o){$("#sNmB").textContent=o.ps;$("#sPfB").innerHTML=avSvg(o.av,34,o.ps)}
   root.hidden=false;document.documentElement.classList.add("story-on");busy();
-  G.gen=(G.gen||0)+1;Object.assign(G,{phase:"vs",turn:s.rd,throws:0,me:{...s.p[NET.me].sc},bot:o?{...o.sc}:{},busy:false,vals:[],tut:0,warned:false,warnK:null,pending:null,botLast:null,t0:Date.now(),rollMs:[],nBroken:0,
+  G.gen=(G.gen||0)+1;Object.assign(G,{phase:"vs",drew:false,turn:s.rd,throws:0,me:{...s.p[NET.me].sc},bot:o?{...o.sc}:{},busy:false,vals:[],tut:0,warned:false,warnK:null,pending:null,botLast:null,t0:Date.now(),rollMs:[],nBroken:0,
     pw:{me:{},bot:{}},frozen:new Set(),extra:false,dbl:false,arm:null,react:false,hold:false,atk:false});G.locked.clear();G.broken.clear();
   NB.court=o?o.ps:"";paintHud();grid();say("");hint("");hud();chips();
   mus.pos=0;mus.load();
@@ -973,7 +980,7 @@ function netTurn(force){const s=NET.s;if(!s||!NET.open)return;if(s.ph==="end")re
 function syncScores(){const s=NET.s,o=opp();G.me={...s.p[NET.me].sc};if(o)G.bot={...o.sc}}
 function netEvent(prev,s){const ev=s.ev||{},pl=s.p[ev.p];
   if(prev&&s.ext&&!prev.ext&&prev.rd===s.rd&&prev.cur===s.cur)bonusFx();
-  if(G.phase==="vs"||G.phase==="ready"){syncScores();chips();return}
+  if(G.phase==="vs"||G.phase==="draw"||G.phase==="ready"){syncScores();chips();return}
   if(ev.k==="roll"&&ev.p!=null&&!(iAct(s)&&ev.p===NET.me)){const v=s.v.slice(),h=(s.h||[]).slice(),sc={...s.p[ev.p].sc},th=s.th;
     play3d(()=>ev.tr?jobHuman(ev.tr):jobBank(v,h)).then(()=>{if(!NET.open||NET.s.cur!==ev.p)return;G.throws=th;G.vals=v;
       const bt=best(sc,v);if(bt){pop(`${pl.ps} · ${SAY[bt.k]} ?`);setTimeout(()=>sfx.combo(bt.p),350)}grid();hud();chips()});return}
@@ -1075,7 +1082,7 @@ function netTint(){const s=NET.s,ms=live().sort(byId);if(!s||ms.length!==5||iAct
   const win=new Set(),pl=s.p[s.cur],bt=s.th&&pl?best(pl.sc,s.v):null;if(bt){const u=UPPER.find(x=>x[0]===bt.k);for(let i=0;i<5;i++)if(!u||sl[i]===u[2])win.add(i)}
   ms.forEach((d,i)=>tint(d,held.has(i)?"on":win.has(i)&&s.th?"win":"base"));const p=peek();let n=0;const f=()=>{try{p.scene.render()}catch(e){}if(++n<6)requestAnimationFrame(f)};f()}
 /* chrono du tour : fine barre en haut du tapis + secondes pour moi */
-function netTick(){const s=NET.s,bar=$("#sNetT"),off=$("#sNetOff");if(off)off.hidden=!netLag();if(!s||s.ph!=="play"||G.phase==="vs"||G.phase==="ready"){bar.hidden=true;return}
+function netTick(){const s=NET.s,bar=$("#sNetT"),off=$("#sNetOff");if(off)off.hidden=!netLag();if(!s||s.ph!=="play"||G.phase==="vs"||G.phase==="draw"||G.phase==="ready"){bar.hidden=true;return}
   const pl=s.p[s.cur],tot=TURN+(s.ext?BONUS:0),left=Math.max(0,Math.min(tot,s.dl-sNow()));
   if(pl.ab){bar.hidden=true;return}bar.hidden=false;bar.firstElementChild.style.width=(left/tot*100)+"%";bar.classList.toggle("hot",left<10000);
   bar.querySelector("b").textContent=Math.ceil(left/1000)+" s";

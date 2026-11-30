@@ -194,10 +194,12 @@ header h1{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:cl
 .who1{width:100%;height:50px;border:1.5px solid var(--gold);border-radius:var(--r-m);background:transparent;color:var(--ink);font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 10px}
 .who1 svg{width:22px;height:22px;color:var(--gold)}
 .prow{position:relative}
-/* tirage « Qui commence ? » façon arcade (sélection de combattant) : lancé tout seul à chaque début de partie */
+.startchip{position:absolute;right:62px;top:50%;transform:translateY(-50%);background:var(--gold);color:#1B2620;border-radius:var(--r-s);padding:2px 8px;font-size:14px;font-weight:700;pointer-events:none}
+/* tirage « Qui commence ? » façon arcade (sélection de combattant) : bouton en partie classique, automatique en partie en ligne */
 .sov .snd{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;z-index:2;width:44px;height:44px;border:1.5px solid rgba(255,255,255,.35);border-radius:50%;background:transparent;color:#FFFFFF;display:grid;place-items:center}
 .sov .snd svg{width:20px;height:20px}
 .sov.arc{background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 4px),radial-gradient(ellipse 90% 60% at 50% 40%,#2a1a52,#0d0a22 70%,#050310);color:#fff}
+.sov.arc.onl{z-index:66} /* en ligne : par-dessus le combat arcade (60) et la salle d'attente (65) */
 .sov.arc .in{padding-top:calc(40px + env(safe-area-inset-top,0px))}
 .arc .atitle{margin:0;font:400 38px/1 "Bungee","Barlow Condensed",sans-serif;color:var(--gold);transform:skewX(-8deg);
   -webkit-text-stroke:1px var(--leather);text-shadow:0 3px 0 #C4320A,0 6px 0 var(--leather),0 0 22px rgba(255,140,0,.55)}
@@ -233,6 +235,10 @@ header h1{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:cl
 .arc .abar{width:100%;height:8px;margin-top:18px;background:#17122f;border:2px solid #3e3470;overflow:hidden}
 .arc .abar i{display:block;height:100%;background:var(--gold);transform-origin:left;animation:a-bar var(--t) linear both}
 @keyframes a-bar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.arc .abtns{width:100%;display:flex;flex-direction:column;align-items:center;margin-top:18px}
+.arc .abtns .go{height:var(--h-l);border:2px solid var(--leather);border-radius:var(--r-s);font:400 22px/1 "Bungee","Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;box-shadow:0 3px 0 var(--night)}
+.arc .abtns .go:active{transform:translateY(2px);box-shadow:0 1px 0 var(--night)}
+.arc .abtns .again{font:400 14px/1 "Bungee",sans-serif;letter-spacing:.08em;text-transform:uppercase}
 .arc .ago{margin-top:10px;font:400 16px/1 "Bungee",sans-serif;letter-spacing:.12em;color:#fff;opacity:.85}
 .add{width:100%;height:46px;border:1px dashed var(--line-strong);border-radius:var(--r-m);background:transparent;font-weight:600;color:var(--muted);margin:4px 0 16px}
 .primary{width:100%;height:52px;border:0;border-radius:var(--r-m);background:var(--felt);color:var(--felt-ink);font-weight:700;font-size:18px}
@@ -774,7 +780,8 @@ thead th .gtag{display:block;font-size:12px;line-height:1.1;margin:1px 0 0}
 .follow input.jname{height:48px;padding:0 14px;text-align:left;font-family:inherit;font-size:18px;font-weight:500;letter-spacing:0;text-transform:none;margin:0 0 12px}
 .joined{border:1px solid var(--felt);border-radius:var(--r-m);padding:10px 12px;margin:0 0 6px;font-size:16px;line-height:1.4}
 .mechip{position:absolute;right:62px;top:50%;transform:translateY(-50%);background:var(--felt);color:var(--felt-ink);border-radius:var(--r-s);padding:2px 8px;font-size:14px;font-weight:700;pointer-events:none}
-.prow.me .add.addme{border-color:var(--felt);color:var(--felt);font-weight:700}
+.prow.me .startchip{right:62px}
+.add.addme{border-color:var(--felt);color:var(--felt);font-weight:700}
 .splash .acctchip{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;display:inline-flex;align-items:center;gap:7px;height:38px;max-width:60vw;padding:0 14px 0 6px;border:1.5px solid rgba(255,255,255,.4);border-radius:var(--r-pill);background:rgba(0,0,0,.15);color:var(--felt-ink);font-weight:600;font-size:15px;animation:fadeup .6s 1.1s both;z-index:2}
 .splash .acctchip[hidden]{display:none}
 .splash .acctchip .av{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:none}
@@ -1395,11 +1402,12 @@ function setupHTML(){
   <h2>Qui joue ?</h2><p>Ajoute les joueurs dans l'ordre du tour. Glisse ⠿ pour changer l'ordre. Les noms tapés à la main jouent en invité (#guest).</p>
   ${(()=>{const me=typeof meName==="function"?meName():null;const meIn=me&&S.players.some(n=>pkey(n)===pkey(me));
   return `<div id="plist" data-me="${esc(me||"")}">${S.players.map((n,i)=>{const k=kd[i],mine=k==="me",acct=k==="acct",pend=k==="pend",joined=!!joinOf(n),ro=mine||acct||pend||joined,
-    val=k==="guest"?baseN(n):n,jid=joined?joinOf(n):null,jx=jid&&joinLeft(jid)<=JOIN_WARN;
-    return `<div class="prow${mine?" me":acct?" ac":pend?" pd":val?" g":""}" data-row="${i}"><button class="grip" data-grip="${i}" aria-label="Déplacer ${esc(val)||"Joueur "+(i+1)} (flèches haut/bas)">⠿</button>${typeof avHead==="function"?avHead(n):""}<input value="${esc(val)}" data-i="${i}" aria-label="Nom du joueur ${i+1}${mine?" (moi)":acct?" (compte)":val?" (invité)":""}" placeholder="Joueur ${i+1}" maxlength="${k==="guest"?GUEST_MAX:30}" autocomplete="off" enterkeyhint="next"${ro?" readonly":""}>${jx?`<span class="pdchip" data-jexp="${esc(jid)}">${joinLabel(jid)}</span>`:mine?`<span class="mechip">moi</span>`:acct?`<span class="acchip">compte</span>`:pend?`<span class="pdchip" data-pend="${esc(pkey(n))}">${pendLabel(n)}</span>`:val?`<span class="gchip">${GUEST}</span>`:""}<button data-del="${i}" aria-label="${mine?"Me retirer de la partie":"Retirer"}">×</button></div>`}).join("")}</div>
+    st=i===0&&ui.starter&&pkey(n)===pkey(ui.starter),val=k==="guest"?baseN(n):n,jid=joined?joinOf(n):null,jx=jid&&joinLeft(jid)<=JOIN_WARN;
+    return `<div class="prow${mine?" me":acct?" ac":pend?" pd":val?" g":""}" data-row="${i}"><button class="grip" data-grip="${i}" aria-label="Déplacer ${esc(val)||"Joueur "+(i+1)} (flèches haut/bas)">⠿</button>${typeof avHead==="function"?avHead(n):""}<input value="${esc(val)}" data-i="${i}" aria-label="Nom du joueur ${i+1}${mine?" (moi)":acct?" (compte)":val?" (invité)":""}" placeholder="Joueur ${i+1}" maxlength="${k==="guest"?GUEST_MAX:30}" autocomplete="off" enterkeyhint="next"${ro?" readonly":""}>${jx?`<span class="pdchip" data-jexp="${esc(jid)}">${joinLabel(jid)}</span>`:st?`<span class="startchip">commence</span>`:mine?`<span class="mechip">moi</span>`:acct?`<span class="acchip">compte</span>`:pend?`<span class="pdchip" data-pend="${esc(pkey(n))}">${pendLabel(n)}</span>`:val?`<span class="gchip">${GUEST}</span>`:""}<button data-del="${i}" aria-label="${mine?"Me retirer de la partie":"Retirer"}">×</button></div>`}).join("")}</div>
   ${me&&!meIn?`<button class="add addme" id="addMe">+ M’ajouter (${esc(me)})</button>`:""}`})()}
   ${matesHTML()}
   <button class="add" id="addP">Ajouter un joueur</button>
+  <button class="who1" id="btnWho">${DIE_ICON}Qui commence ?</button>
   <button class="primary" id="go"${pendCount()?" disabled":""}>${pendCount()?"En attente des invités…":"Commencer la partie"}</button></div>`;
 }
 function bindSetup(){
@@ -1419,14 +1427,15 @@ function bindSetup(){
   bindInvite();
   const jq=document.getElementById("btnJoinQR");if(jq)jq.onclick=openInvite;
   if(typeof bindAcctBtn==="function")bindAcctBtn();
+  document.getElementById("btnWho").onclick=openRoulette;
   document.getElementById("addP").onclick=()=>{if(S.players.length>=12)return;S.players.push("");save();render();const ins=document.querySelectorAll("#plist input");ins[ins.length-1].focus()};
   document.getElementById("go").onclick=()=>{
     if(pendCount())return;
     const kd=rowKinds();addPartners(S.players.filter((_,i)=>kd[i]==="acct"));
-    const names=finalNames().filter(Boolean).slice(0,12);
-    if(!names.length){S.players=[""];render();return}
-    startWithDraw(names,order=>{S.players=order;resetGame();S.started=true;save();render();
-      if(window.gtag)gtag("event","partie_commencee",{joueurs:S.players.length})});
+    S.players=finalNames().filter(Boolean).slice(0,12);
+    if(!S.players.length){S.players=[""];render();return}
+    ui.starter=null;resetGame();S.started=true;save();render();
+    if(window.gtag)gtag("event","partie_commencee",{joueurs:S.players.length});
   };
 }
 
@@ -1563,8 +1572,7 @@ function openEnd(){
     <button class="primary" id="again">Rejouer avec les mêmes joueurs</button>
     <button class="secondary" id="look">Voir la feuille</button>`,
   sh=>{
-    sh.querySelector("#again").onclick=()=>{closeSheet();
-      startWithDraw(S.players.slice(),order=>{S.players=order;resetGame();save();render();if(window.gtag)gtag("event","partie_commencee",{joueurs:S.players.length,rejouer:"oui"})})};
+    sh.querySelector("#again").onclick=()=>{resetGame();save();closeSheet();render();if(window.gtag)gtag("event","partie_commencee",{joueurs:S.players.length,rejouer:"oui"})};
     sh.querySelector("#look").onclick=closeSheet;
   });
 }
@@ -1585,52 +1593,65 @@ function tone(f,at,dur,type,vol){const a=audioCtx();if(!a)return;const t=a.curre
   o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.02)}
 function fanfare(){[[523,0,.14],[659,.14,.14],[784,.28,.14],[1047,.44,.55]].forEach(([f,a,d])=>{tone(f,a,d,"triangle",.18);tone(f/2,a,d,"sine",.08)})}
-/* Tirage arcade : le curseur « P1 » saute de joueur en joueur (bips 8-bit), ralentit, s'arrête sur celui qui commence,
-   puis la partie démarre toute seule. Pas de « Relancer » : le tirage est officiel.
-   opt.winner : gagnant déjà connu (téléphone d'un joueur qui a rejoint : on rejoue l'animation du tirage fait par l'hôte).
-   Renvoie une promesse résolue avec l'index du gagnant à la fin de l'animation. */
+/* Tirage arcade : le curseur « P1 » saute de joueur en joueur (bips 8-bit), ralentit, s'arrête sur celui qui commence.
+   Partie classique (opt.manual) : boutons « C'est parti » et « Relancer », rien ne part tout seul.
+   Partie en ligne : gagnant tiré par le serveur (opt.winner), même animation sur tous les téléphones (le nombre de pas ne dépend
+   que du nombre de joueurs et du gagnant), pas de « Relancer », l'écran se ferme tout seul.
+   opt.heads : avatars déjà dessinés (en ligne) ; opt.bare : pas de blocage de la page (le combat arcade la tient déjà).
+   Renvoie une promesse résolue avec l'index du gagnant quand l'écran se ferme. */
 let arcO=null;
 function openArcadeDraw(names,opt){opt=opt||{};
   return new Promise(done=>{
-  if(arcO){arcO.remove();arcO=null;unlockPage()}
-  const n=names.length,cols=n<=2?2:n<=4?2:n<=9?3:4,av=n<=4?72:n<=9?54:44;
-  audioCtx(); // débloque le son sur iPhone (le toucher « Commencer » vient d'avoir lieu)
-  if(typeof avNeed==="function")avNeed(names);
-  const o=overlay(`<div class="aflash" id="aFlash"></div><button class="snd" id="rlSnd" aria-label="${soundOn()?"Couper le son":"Activer le son"}">${soundOn()?SND_ON:SND_OFF}</button>
+  if(arcO){arcO.remove();if(!arcO.bare)unlockPage();arcO=null}
+  const n=names.length,cols=n<=4?2:n<=9?3:4,av=n<=4?72:n<=9?54:44;
+  audioCtx(); // débloque le son sur iPhone (il faut un toucher)
+  if(!opt.heads&&typeof avNeed==="function")avNeed(names);
+  const html=`<div class="aflash" id="aFlash"></div>${opt.bare?"":`<button class="snd" id="rlSnd" aria-label="${soundOn()?"Couper le son":"Activer le son"}">${soundOn()?SND_ON:SND_OFF}</button>`}
     <div class="in"><h1 class="atitle">Qui commence ?</h1><p class="asub">Tirage au sort</p>
-    <div class="agrid" style="--c:${cols};--av:${av}px">${names.map((x,i)=>`<div class="acard" data-i="${i}">${typeof avHead==="function"?avHead(x):""}<span class="an">${nm(x)}</span></div>`).join("")}</div>
-    <div class="ares" id="aRes" aria-live="polite"></div><div class="grow"></div></div>`);
+    <div class="agrid" style="--c:${cols};--av:${av}px">${names.map((x,i)=>`<div class="acard" data-i="${i}">${opt.heads?opt.heads[i]||"":typeof avHead==="function"?avHead(x):""}<span class="an">${nm(x)}</span></div>`).join("")}</div>
+    <div class="ares" id="aRes" aria-live="polite"></div><div class="grow"></div></div>`;
+  let o;if(opt.bare){o=document.createElement("div");o.className="sov";o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");o.innerHTML=html;document.body.appendChild(o);o.bare=true;o.classList.add("onl")}
+  else o=overlay(html);
   o.classList.add("arc");arcO=o;
-  const cells=[...o.querySelectorAll(".acard")],T=[],at=(f,ms)=>T.push(setTimeout(f,ms));
+  const cells=[...o.querySelectorAll(".acard")],res=o.querySelector("#aRes");let T=[],idx=-1,w=-1;
+  const at=(f,ms)=>T.push(setTimeout(f,ms)),clear=()=>{T.forEach(clearTimeout);T=[]};
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let w=opt.winner;if(!(Number.isInteger(w)&&w>=0&&w<n)){const r=new Uint32Array(1);crypto.getRandomValues(r);w=r[0]%n}
+  const close=()=>{clear();if(arcO===o)arcO=null;if(o.bare){o.classList.add("hide");setTimeout(()=>o.remove(),350)}else closeOverlay(o);done(w)};
   const show=i=>cells.forEach((c,k)=>c.classList.toggle("on",k===i));
-  let t=0,idx=-1;
-  if(!reduce){const steps=n*3+w+1;
-    for(let s=1;s<=steps;s++){const p=s/steps;t+=55+300*p*p*p;
-      at(()=>{idx=(idx+1)%n;show(idx);tone(1000+400*(1-s/steps),0,.04,"square",.05)},t)}}
-  t+=reduce?300:380;
-  at(()=>{
-    cells.forEach((c,k)=>{c.classList.remove("on");c.classList.toggle("win",k===w);c.classList.toggle("dim",k!==w)});
-    const fl=o.querySelector("#aFlash");fl.classList.remove("go");void fl.offsetWidth;fl.classList.add("go");
-    const order=names.slice(w).concat(names.slice(0,w)),HOLD=opt.spect?2600:2400;
-    o.querySelector("#aRes").innerHTML=`<span class="p1">Player 1</span><span class="who">${nm(names[w])} commence !</span>
-      ${n>2?`<div class="ord">${order.map((x,i)=>`<span><b>${i+1}</b>${nm(x)}</span>`).join("")}</div>`:""}
-      <div class="abar" style="--t:${HOLD}ms"><i></i></div><p class="ago">${opt.spect?"La partie commence":"C’est parti !"}</p>`;
-    fanfare();try{navigator.vibrate&&navigator.vibrate([60,40,120])}catch(e){}
-    at(()=>{T.forEach(clearTimeout);if(arcO===o)arcO=null;closeOverlay(o);done(w)},HOLD);
-  },t);
-  o.querySelector("#rlSnd").onclick=e=>{const on=!soundOn();try{localStorage.setItem(SOUND_KEY,on?"1":"0")}catch(_){}
+  const spin=()=>{
+    clear();cells.forEach(c=>c.classList.remove("win","dim","on"));res.innerHTML="";
+    let x=opt.winner;if(!(Number.isInteger(x)&&x>=0&&x<n)){const r=new Uint32Array(1);crypto.getRandomValues(r);x=r[0]%n}
+    let t=0;idx=-1;
+    if(!reduce){const steps=n*3+x+1;
+      for(let s=1;s<=steps;s++){const p=s/steps;t+=55+300*p*p*p;
+        at(()=>{idx=(idx+1)%n;show(idx);tone(1000+400*(1-s/steps),0,.04,"square",.05)},t)}}
+    t+=reduce?300:380;
+    at(()=>{w=x;
+      cells.forEach((c,k)=>{c.classList.remove("on");c.classList.toggle("win",k===w);c.classList.toggle("dim",k!==w)});
+      const fl=o.querySelector("#aFlash");fl.classList.remove("go");void fl.offsetWidth;fl.classList.add("go");
+      const order=names.slice(w).concat(names.slice(0,w)),HOLD=2400;
+      res.innerHTML=`<span class="p1">Player 1</span><span class="who">${nm(names[w])} commence !</span>
+        ${n>2?`<div class="ord">${order.map((y,i)=>`<span><b>${i+1}</b>${nm(y)}</span>`).join("")}</div>`:""}
+        ${opt.manual?`<div class="abtns"><button class="go" id="rlGo">C’est parti</button><button class="again" id="rlAgain">Relancer</button></div>`
+          :`<div class="abar" style="--t:${HOLD}ms"><i></i></div>`}`;
+      fanfare();try{navigator.vibrate&&navigator.vibrate([60,40,120])}catch(e){}
+      if(opt.manual){res.querySelector("#rlGo").onclick=close;res.querySelector("#rlAgain").onclick=spin;res.querySelector("#rlGo").focus({preventScroll:true})}
+      else at(close,HOLD);
+    },t);
+  };
+  const sb=o.querySelector("#rlSnd");if(sb)sb.onclick=e=>{const on=!soundOn();try{localStorage.setItem(SOUND_KEY,on?"1":"0")}catch(_){}
     const b=e.currentTarget;b.innerHTML=on?SND_ON:SND_OFF;b.setAttribute("aria-label",on?"Couper le son":"Activer le son");if(on)audioCtx()};
+  spin();
   });
 }
-/* Début de partie (Commencer ou Rejouer) : tirage arcade dès 2 joueurs, puis la partie démarre dans l'ordre tiré. */
-let drawing=false;
-function startWithDraw(names,start){
-  if(names.length<2){start(names);return}
-  if(drawing)return;drawing=true;
+window.openArcadeDraw=openArcadeDraw;
+/* partie classique : bouton « Qui commence ? » ; le tirage range les joueurs dans l'ordre et marque celui qui commence */
+function openRoulette(){
+  const names=S.players.map(n=>String(n).trim().slice(0,30)).filter(Boolean).slice(0,12);
+  if(names.length<2){toast("Ajoute au moins deux joueurs pour le tirage.");return}
   if(window.gtag)gtag("event","qui_commence",{joueurs:names.length});
-  openArcadeDraw(names).then(w=>{drawing=false;start(names.slice(w).concat(names.slice(0,w)))});
+  openArcadeDraw(names,{manual:true}).then(w=>{if(w<0)return;
+    S.players=names.slice(w).concat(names.slice(0,w));ui.starter=names[w];save();render();toast(`${names[w]} commence !`)});
 }
 
 /* ---------- saisons : 1 saison = 1 mois calendaire ---------- */
@@ -2487,15 +2508,7 @@ function watchLive(){
     if(js===lastRaw&&VS==="ok")return;lastRaw=js; // relecture identique : rien à redessiner
     const g=cleanLive(raw);
     if(!g){VS="missing";render();return}
-    /* l'hôte vient de lancer une partie (Commencer, ou Rejouer : feuille remise à zéro) : on rejoue son tirage ici,
-       sur l'ordre d'avant, en s'arrêtant sur celui qui commence. Pas au 1er chargement (partie déjà en cours). */
-    const had=VS==="ok",wasOn=had&&S.started,hadScores=wasOn&&Object.values(S.scores||{}).some(r=>r&&Object.keys(r).length),
-      nowEmpty=!Object.values(g.scores||{}).some(r=>r&&Object.keys(r).length),
-      newGame=had&&g.started&&nowEmpty&&(!wasOn||hadScores)&&g.players.length>=2,
-      before=(S.players||[]).filter(Boolean);
     Object.assign(S,g);VS="ok";
-    if(newGame){const w=before.findIndex(n=>n===g.players[0]),same=before.length===g.players.length&&g.players.every(n=>before.includes(n));
-      openArcadeDraw(same&&w>=0?before:g.players,{winner:same&&w>=0?w:0,spect:true})}
     const sig=g.started&&g.last?`${g.last.p}|${g.last.k}|${g.last.v}`:"";
     const changed=lastSeen!==null&&sig&&sig!==lastSeen;lastSeen=sig;
     render();

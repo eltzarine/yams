@@ -77,6 +77,7 @@ rb.send({ t: "ready", b: true });
 ok(await until(() => ra.s.ph === "play", 1500), "tout le monde est prêt : la partie se lance à 2");
 ok(["parvis", "eglise", "noel"].includes(ra.s.stage), "décor tiré au hasard");
 ok(ra.s.cur === 0 && ra.s.rd === 1 && ra.s.th === 0, "Alice commence, round 1");
+ok(ra.s.dw === 0 && rb.s.dw === 0 && ra.s.p[0].ps === rb.s.p[0].ps, "tirage « Qui commence ? » transmis à tous (NET_ORDER=fixe : le premier arrivé)");
 ok(await until(() => lb.msgs.some(m => m.t === "inv-off" && m.room === room)), "invitation retirée quand la partie démarre");
 const late = await client("/ws/room?id=" + room, c.token);
 ok(await until(() => late.msgs.some(m => m.t === "err" && m.e === "lancee")), "impossible d'entrer dans une partie lancée");
