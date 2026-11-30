@@ -33,7 +33,7 @@ jobs:
         if: steps.source.outputs.build_type == 'workflow'
         run: |
           mkdir _site
-          cp -r index.html manifest.json sw.js qrcode.js jsqr.js webauthn.js avatars.js noel.js icons dice logo-yams-club.webp logo-noel.webp piste.webp papier-cadeau.webp des-chargement.webp story nico og-club.jpg og-nico.jpg nico-gagne og-nico-gagne.jpg bruno og-bruno.jpg bruno-gagne og-bruno-gagne.jpg _site/
+          cp -r index.html manifest.json sw.js qrcode.js jsqr.js webauthn.js avatars.js noel.js icons dice logo-yams-club.webp logo-noel.webp piste.webp ciel-etoiles.svg neige-fine.svg neige.svg des-chargement.webp story nico og-club.jpg og-nico.jpg nico-gagne og-nico-gagne.jpg bruno og-bruno.jpg bruno-gagne og-bruno-gagne.jpg _site/
           # version du service worker gravée dans la page (diagnostic « Version affichée »)
           v=$(sed -n 's/^const VERSION = "yams-\(v[0-9]*\)";.*/\1/p' sw.js)
           [ -n "$v" ] || { echo "::error::VERSION introuvable dans sw.js"; exit 1; }
