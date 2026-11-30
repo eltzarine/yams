@@ -150,15 +150,17 @@ try:
         r = attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&document.getElementById('story').classList.contains('multi')", 10000)
         if not r: print("DBG A", [l[:300] for l in A.logs[-12:]], A.evaluate("document.querySelector('.nwait')&&document.querySelector('.nwait').hidden"))
         ok(r, "tout le monde est prêt : la partie démarre à 3")
-        A.wait_for_timeout(1800); A.screenshot(path=SHOT + "/04-vs3.png")
-        ok(A.locator("#sVs .f").count() == 3, "écran VS à 3 joueurs")
-        # après le VS : tirage « Qui commence ? » du serveur, le même sur les 3 téléphones, sans « Relancer », fermé tout seul
+        # d'abord le tirage « Qui commence ? » du serveur, le même sur les 3 téléphones, sans « Relancer », fermé tout seul ; puis le VS
         WIN = "(()=>{const x=document.querySelector('.sov.arc.onl .acard.win .an');return x?x.textContent:''})()"
+        ok(A.locator("#sVs:not(.off)").count() == 0 and attend(A, "document.querySelector('.sov.arc.onl')", 3000), "tirage avant l'écran VS")
         ok(all(attend(P, WIN, 12000) for P in (A, Bp, C)), "tirage « Qui commence ? » affiché sur les 3 téléphones")
-        g = [P.evaluate(WIN) for P in (A, Bp, C)]; A.screenshot(path=SHOT + "/04b-tirage.png")
+        g = [P.evaluate(WIN) for P in (A, Bp, C)]; A.screenshot(path=SHOT + "/04a-tirage.png")
         ok(len(set(g)) == 1 and g[0].startswith("Alice"), "même gagnant partout : " + str(g))
         ok(A.locator(".sov.arc.onl #rlAgain").count() == 0 and A.locator(".sov.arc.onl #rlGo").count() == 0, "en ligne : pas de bouton « Relancer »")
         ok(attend(A, "!document.querySelector('.sov.arc.onl')", 8000), "le tirage se ferme tout seul")
+        ok(attend(A, "document.querySelector('#sVs:not(.off) .f')", 3000), "puis l'écran VS")
+        A.wait_for_timeout(1500); A.screenshot(path=SHOT + "/04-vs3.png")
+        ok(A.locator("#sVs .f").count() == 3, "écran VS à 3 joueurs")
         r = attend(A, "/À toi/.test(document.getElementById('sKo').textContent)||/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000)
         if not r: print("DBG main", A.evaluate("({ko:document.getElementById('sKo').textContent,hint:document.getElementById('sHint').textContent,net:JSON.stringify(window.__yamsNet),vs:document.getElementById('sVs').className})"), [l[:200] for l in A.logs if not l.startswith('>>')][-15:])
         ok(r, "Alice a la main")

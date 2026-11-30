@@ -224,14 +224,7 @@ function vs(){const b=B(),n=me(),v=$("#sVs");
   <b class="sark">VS</b>
   <div class="f"><small>${b.lieu}</small><img class="sprite" src="${b.sprite}" alt="${b.nom}"><b class="sark">${b.nom}</b><small>${b.titre}</small></div>`;
   v.classList.remove("off");clearTimeout(vsT);vsT=setTimeout(skipVs,4900)}
-function skipVs(){if(G.phase!=="vs")return;clearTimeout(vsT);
-  /* partie en ligne : après le VS, le tirage « Qui commence ? » (fait par le serveur, rejoué à l'identique sur chaque téléphone,
-     sans « Relancer »), puis « Ready ? Fight ! » */
-  if(CH===4&&!G.drew&&window.openArcadeDraw&&NET.s&&NET.s.p.length>1){G.drew=true;G.phase="draw";$("#sVs").classList.add("off");
-    const ps=NET.s.p,n=ps.length,dw=((NET.s.dw|0)%n+n)%n,pre=ps.map((_,i)=>ps[(i-dw+n)%n]); /* ordre de la salle avant le tirage */
-    ga("enligne_tirage",{joueurs:n});
-    openArcadeDraw(pre.map(p=>p.ps),{winner:dw,bare:true,heads:pre.map(p=>avSvg(p.av,72,p.ps))}).then(()=>{if(G.phase!=="draw")return;G.phase="vs";skipVs()});return}
-  $("#sVs").classList.add("off");G.phase="ready";
+function skipVs(){if(G.phase!=="vs")return;clearTimeout(vsT);$("#sVs").classList.add("off");G.phase="ready";
   voice("rf"); /* un seul fichier : « Ready ? » à 0,1 s, « Fight ! » à 1,8 s */
   vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko("Round 1","Ready ?");
   vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko(CH===4?NP().length+" joueurs":B().court+" vs "+me(),"Fight !");sfx.bell1();
@@ -631,7 +624,7 @@ async function share(btn,a,b,won,bs){const app=location.origin+location.pathname
   catch(e){if(e&&e.name==="AbortError"){sent("partage","annule");return}}
   finally{if(navigator.share&&window.__yamsApresPartage)window.__yamsApresPartage()}
   try{await navigator.clipboard.writeText(text+" "+url);sent("copie","envoye");btn.textContent="Copié ! Colle-le où tu veux"}catch(e){sent("copie","echec");btn.textContent="Partage indisponible"}}
-function modal(html,bind){const m=$("#sModal"),bx=$("#sBox");bx.innerHTML=html;m.hidden=false;if(bind)bind(bx);const f=bx.querySelector("button");if(f)f.focus()}
+function modal(html,bind){const m=$("#sModal"),bx=$("#sBox");bx.innerHTML=html;m.hidden=false;if(bind)bind(bx);const f=bx.querySelector("button");if(f)f.focus({preventScroll:true})} /* sans défilement : sinon le volet, encore hors écran, est remonté au milieu puis redescend */
 function askQuit(){if(CH===4&&G.phase!=="end"&&G.phase!=="off")return netQuit();if(G.phase==="end"||(G.phase==="vs"||G.phase==="draw"||G.phase==="ready")&&!G.throws&&G.turn===1&&!Object.keys(G.me).length){G.phase="off";clearTimeout(vsT);return close()}
   modal(`<h3 class="sark">Quitter le combat ?</h3><p>Tu abandonnes ce combat contre ${B().court}.</p>
   <button class="sbtn red" id="sLeave" type="button">Quitter le combat</button><button class="sbtn" id="sStay" type="button">Continuer le combat</button>`,
@@ -956,7 +949,7 @@ function openNet(s){if(!root)build();loadSeed();CH=4;NET.open=true;NET.turnKey="
   /* partie qui vient de démarrer : écran VS ; reprise en cours de partie : directement sur le plateau */
   const fresh=s.rd===1&&s.cur===0&&s.th===0&&Object.keys(s.p[0].sc).length===0&&s.dl-sNow()>TURN-1500;
   ga("enligne_partie_debut",{joueurs:s.p.length,reprise:fresh?"non":"oui"});
-  if(fresh){mus.play("entree");netVs(s)}else{mus.play("match",.8);$("#sVs").classList.add("off");netGo()}}
+  if(fresh){netDraw(s,()=>{mus.play("entree");netVs(NET.s||s)})}else{mus.play("match",.8);$("#sVs").classList.add("off");netGo()}}
 const TURN=30000,BONUS=20000;
 function netVs(s){const v=$("#sVs"),ps=s.p,n=ps.length;
   const f=(p,i)=>`<div class="f${i===NET.me?" me":""}" style="--i:${i}"><div class="big">${avSvg(p.av,150,p.ps)}</div><b class="sark">${E(p.ps)}</b><small>${p.bot?"Robot":i===NET.me?"Toi":"En ligne"}</small></div>`;
@@ -964,6 +957,13 @@ function netVs(s){const v=$("#sVs"),ps=s.p,n=ps.length;
   v.innerHTML=n===2?`${f(ps[NET.me],NET.me)}<b class="sark">VS</b>${f(ps[1-NET.me],1-NET.me)}`
     :`${ps.map(f).join("")}<b class="sark vsx">VS</b>`;
   v.classList.remove("off");G.phase="vs";clearTimeout(vsT);vsT=setTimeout(skipVs,4900)}
+/* partie en ligne qui démarre : d'abord le tirage « Qui commence ? » (fait par le serveur, rejoué à l'identique sur chaque
+   téléphone, sans « Relancer »), puis l'écran VS */
+function netDraw(s,then){const ps=s.p,n=ps.length;$("#sVs").classList.add("off");
+  if(G.drew||n<2||!window.openArcadeDraw)return then();
+  G.drew=true;G.phase="draw";const gen=G.gen,dw=((s.dw|0)%n+n)%n,pre=ps.map((_,i)=>ps[(i-dw+n)%n]); /* ordre de la salle avant le tirage */
+  ga("enligne_tirage",{joueurs:n});
+  openArcadeDraw(pre.map(p=>p.ps),{winner:dw,bare:true,heads:pre.map(p=>avSvg(p.av,72,p.ps))}).then(()=>{if(G.gen===gen&&G.phase==="draw"&&NET.open)then()})}
 function netGo(){G.phase="watch0";netTurn(true)}
 /* bascule le plateau sur le tour en cours (le mien ou celui d'un autre) */
 function netTurn(force){const s=NET.s;if(!s||!NET.open)return;if(s.ph==="end")return netEnd();
