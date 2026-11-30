@@ -169,6 +169,10 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{background:var(--bg);color:var(--ink);font-family:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
 button,input,a{touch-action:manipulation}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-select:none}
+/* appli, pas page web : un appui long ne surligne rien et n'ouvre pas « Copier / Rechercher » (sauf dans les champs de saisie) */
+html{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+img,svg,canvas{-webkit-user-drag:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 button:focus-visible,input:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
 .facebtn:disabled,.primary:disabled{opacity:.4;cursor:default}
 .sheet:focus{outline:none}
@@ -851,6 +855,16 @@ thead th .gtag{display:block;font-size:12px;line-height:1.1;margin:1px 0 0}
 .sov.xmas .cd b.g{color:#ff6b5b}
 .sov.xmas .go{background:var(--red);color:#fff}
 .sov.xmas .tip .emo{font-size:22px}
+/* présentation Christmas compacte : tient dans un écran de téléphone sans rien faire défiler (même sur un petit écran) */
+.sov.xmas .in{padding-top:calc(26px + env(safe-area-inset-top,0px));padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.sov.xmas .xscene{zoom:.74;margin:8px 0 0}
+.sov.xmas h1{margin-top:6px;font-size:32px}
+.sov.xmas .lead{margin-top:10px;font-size:16px;line-height:1.35}
+.sov.xmas .cdl{margin:14px 0 8px}
+.sov.xmas .cd div{padding:8px 0 7px}.sov.xmas .cd b{font-size:32px}.sov.xmas .cd small{margin-top:2px}
+.sov.xmas .tip{margin-top:12px;padding:8px 12px;font-size:15px;line-height:1.3}
+.sov.xmas .grow{min-height:12px}
+.sov.xmas .again{margin-top:2px}
 @media (prefers-reduced-motion:reduce){.xs-vrai,.xs-vol,.xs-pan,.xs-cost,.xs-puff,.xs-bonk,.xs-stars{display:none}.xs-ko{opacity:1;transform:rotate(90deg)}.xs-faux,.xs-ho{opacity:1}}
 
 /* entrée : ciel de nuit étoilé de Noël avec neige fine qui tombe, sous le tapis */
@@ -892,6 +906,26 @@ html.noel .sbar .j{background:var(--red);color:#fff}
 .ncal{border:2px solid var(--brass)!important;border-radius:var(--r-s)!important;background:rgba(10,6,4,.45)!important}
 .ncal .nd,.ndoor,.ntoday{border-radius:var(--r-s)!important}
 .ndoor .gift{width:16px;height:16px;opacity:.9}
+/* classement des dégâts sur le Faux Père Noël : top 3 dans la card (même recette que le classement de Nico), liste complète dans le volet */
+.noelbox .nrk{display:block;margin:12px 0 0;padding:8px 10px 6px;border-radius:var(--r-s);background:rgba(0,0,0,.45);border:1px solid rgba(233,185,73,.35);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.noelbox .nrk:active{transform:scale(.98)}
+.noelbox .nrk-h{display:flex;justify-content:space-between;align-items:baseline;font:600 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#E9B949;margin-bottom:4px}
+.noelbox .nrk-h .arr{letter-spacing:.08em;color:#c8b48f}
+.noelbox .nrk ol{list-style:none;margin:0;padding:0}
+.noelbox .nrk li{display:flex;align-items:center;gap:8px;padding:3px 0;font:600 16px/1.15 "Barlow Condensed",sans-serif;color:#eadfc8}
+.noelbox .nrk li>b{width:16px;font:400 14px/1 "Bungee",sans-serif;color:#c8b48f}
+.noelbox .nrk li:first-child>b{color:var(--gold)}
+.noelbox .nrk li .rav{width:22px;height:22px}.noelbox .nrk li .rav.ini,.nrkall .rav.ini{background:rgba(255,255,255,.12);color:#c8b48f;font:600 12px/1 "Barlow Condensed",sans-serif}
+.noelbox .nrk .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.noelbox .nrk li em{font:400 14px/1 "Bungee",sans-serif;font-style:normal;color:var(--gold)}
+.noelbox .nrk li.moi .nm{color:#fff;text-decoration:underline;text-decoration-color:rgba(255,225,77,.6);text-underline-offset:3px}
+.noelbox .nrk-e,.noelbox .nrk-me{margin:2px 0 2px;font:600 14px/1.25 "Barlow Condensed",sans-serif;color:#c8b48f}
+.noelbox .nrk-me b{color:var(--gold)}
+.nrk-inv{display:inline!important;font:600 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#a89878;margin-left:4px}
+.nrkall li .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrkall li em{font:400 16px/1 "Bungee",sans-serif;font-style:normal;color:var(--gold)}
+.nrkall li.moi .nm{color:var(--gold)}
+.sheet .nrk-me{margin:10px 0 4px;font-size:16px}.sheet .nrk-me b{color:var(--gold)}
 /* volet en habillage arcade */
 .sheet.arc{background:var(--wood);color:var(--cream);border-top:2px solid var(--brass)}
 .sheet.arc h3{font:400 22px/1.1 "Bungee","Barlow Condensed",sans-serif;color:var(--gold)}
@@ -1779,7 +1813,7 @@ function showXmas(s,preview){return new Promise(done=>{
       <img class="xs xs-faux" src="story/noel_sprite.png" alt=""><span class="xs-ho">Ho ho ho !</span>
     </div>
     <h1 class="x-u1">Saison<br>${esc(th.n)}</h1>
-    <p class="lead x-u2">Un imposteur a assommé le Père Noël et lui a volé son costume&nbsp;! Tout le club l'affronte&nbsp;: chaque partie lui enlève des points de vie. Faites-lui perdre ses <b>${PV}&nbsp;PV</b> avant le 24 au soir pour sauver Noël.</p>
+    <p class="lead x-u2">Un imposteur a assommé le Père Noël et volé son costume&nbsp;! Chaque partie du club lui enlève des points de vie&nbsp;: faites-lui perdre ses <b>${PV}&nbsp;PV</b> avant le 24 au soir.</p>
     <p class="cdl x-u2">Pour sauver Noël, il reste</p>
     <div class="cd" id="introCd"><div class="x-p1"><b class="g">${l.d}</b><small>jour${l.d>1?"s":""}</small></div><div class="x-p2"><b>${p2(l.h)}</b><small>heures</small></div><div class="x-p3"><b>${p2(l.m)}</b><small>minutes</small></div></div>
     <div class="tip x-u3"><span class="emo" aria-hidden="true">🎁</span><span>Calendrier de l'Avent&nbsp;: chaque jour un bonus de dégâts. Et le classement du mois continue, le leader porte le bonnet.</span></div>
@@ -1827,6 +1861,28 @@ async function seasonFlow(){
   if(window.YAMS_NOEL&&SEASON.key!=="2026-12"&&!xp){try{localStorage.setItem("yams_noel_intro_apercu","1")}catch(e){}await showXmas(seasonOf(new Date(2026,11,1)),true)}
   if(seen!==SEASON.key)await showIntro();
 }
+
+/* changement de saison appli ouverte (ex. Movember → Christmas à minuit) : dès qu'on a fini ce qu'on faisait
+   (partie terminée, combat ou partie en ligne quittés, volet fermé), l'appli se recharge sur la nouvelle saison
+   et enchaîne aussitôt le podium de la saison finie puis la présentation de la nouvelle. */
+const SWITCH_KEY="yams-saison-bascule";
+function seasonBusy(){
+  if(S.started&&!finished())return true;
+  const st=document.getElementById("story");if(st&&!st.hidden)return true;
+  if(document.querySelector(".nwait:not([hidden]),.sov"))return true;
+  const sh=document.getElementById("sheet");if(sh&&!sh.inert)return true;
+  return false}
+function seasonSwitchCheck(){
+  if(VIEW||seasonOf().key===SEASON.key||seasonBusy())return;
+  try{sessionStorage.setItem(SWITCH_KEY,"1")}catch(e){}
+  if(window.gtag)gtag("event","saison_bascule",{saison:seasonOf().key});
+  location.reload()}
+setInterval(seasonSwitchCheck,15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)seasonSwitchCheck()});
+document.addEventListener("click",()=>setTimeout(seasonSwitchCheck,600),true);
+/* juste après le rechargement : podium et présentation sans attendre « Jouer » */
+function seasonSwitchResume(){let on=null;try{on=sessionStorage.getItem(SWITCH_KEY);sessionStorage.removeItem(SWITCH_KEY)}catch(e){}
+  if(on&&!VIEW)setTimeout(seasonFlow,400)}
 
 /* ---------- historique partagé ---------- */
 let DB=null,HIST=null,HERR=false;
@@ -2019,6 +2075,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   watchHist(); // saison en cours, chargée dès le départ (bandeau, leader, scores de fin de partie)
   watchRecord();
   prevPromise=loadPrev();
+  seasonSwitchResume();
   if(S.started&&finished())syncGame();
   flushOutbox();
   setTimeout(checkCurrent,8000); // laisse d'abord Firebase envoyer ce qu'il avait gardé

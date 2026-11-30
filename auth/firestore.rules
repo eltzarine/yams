@@ -218,7 +218,8 @@ service cloud.firestore {
       allow read: if true;
       allow create: if request.auth != null
         && cid.matches('^(p_g[a-z0-9]{6,24}|c_[A-Za-z0-9]{1,20}[a-z0-9]{6,12})$')
-        && request.resource.data.keys().hasOnly(['degats', 'type', 'jour', 'owner', 'at'])
+        && request.resource.data.keys().hasOnly(['degats', 'type', 'jour', 'owner', 'at', 'j'])
+        && (!('j' in request.resource.data) || (request.resource.data.j is list && request.resource.data.j.size() <= 12))
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.at == request.time
         && request.time >= timestamp.date(2026, 11, 30) + duration.value(23, 'h')

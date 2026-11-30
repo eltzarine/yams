@@ -610,9 +610,9 @@ function end3(a,b,won){
     <div class="sres"><div><small>${E(me())}</small>${a}</div><div><small>Faux Noël</small>${b}</div></div>
     ${window.Noel?`<p class="srank1">Il lui reste <b>${left.toLocaleString("fr-FR")} PV</b>. ${left>0?"Tout le club tape, continue !":"Noël est sauvé !"}</p>`:""}
     <div class="snico"><img src="${BOSSES[2].head}" alt=""><p>${won?"« Aïe ! Mon nombril… Tu vas me le payer. »":"« Ho ho ho ! Les cadeaux restent dans ma hotte ! »"}</p></div>
-    <button class="sbtn gold" id="sShare" type="button">Partager · dégâts x2 pendant 24 h</button>
+    ${window.Noel&&left>0?`<button class="sbtn gold" id="sShare" type="button">${E(Noel.shareLabel())}</button>`:""}
     <button class="sbtn" id="sAgain" type="button">Retaper</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
-    m=>{m.querySelector("#sShare").onclick=e=>{if(window.Noel)Noel.share(e.currentTarget)};m.querySelector("#sAgain").onclick=()=>{$("#sModal").hidden=true;open(3)};m.querySelector("#sBack").onclick=()=>close()})},1800)}
+    m=>{const sb=m.querySelector("#sShare");if(sb)sb.onclick=e=>{if(window.Noel)Noel.share(e.currentTarget,{deg:h?h.degats:0})};m.querySelector("#sAgain").onclick=()=>{$("#sModal").hidden=true;open(3)};m.querySelector("#sBack").onclick=()=>close()})},1800)}
 async function share(btn,a,b,won,bs){const app=location.origin+location.pathname.replace(/[^/]*$/,""),br=bs==="bruno";
   /* victoire : page « J'ai battu … », défaite : page « … m'a mis une raclée » (chacune son aperçu dans les messageries et sa campagne de suivi) */
   const url=app+(br?"bruno":"nico")+(won?"/":"-gagne/");

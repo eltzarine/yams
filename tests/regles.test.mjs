@@ -164,6 +164,8 @@ await t("noël : coup au nom d'un autre refusé",assertFails(coup(tom,"p_gyyy888
 await t("noël : dégâts trop gros refusés",assertFails(coup(tom,"p_gxxx777xxx",{degats:500000})));
 await t("noël : combat trop gros refusé",assertFails(coup(tom,"c_uTmmmm0000aa",{type:"combat",degats:9000})));
 await t("noël : champ inconnu refusé",assertFails(coup(tom,"p_gwww666www",{x:1})));
+await t("noël : coup avec la part de chaque joueur",(open?assertSucceeds:assertFails)(coup(tom,"p_gpartsabc12",{j:[{n:"Tom",d:600,m:true},{n:"Léa",d:634,m:false}]})));
+await t("noël : 12 joueurs max dans le détail",assertFails(coup(tom,"p_gpartsabc13",{j:Array.from({length:13},(_,i)=>({n:"J"+i,d:1,m:false}))})));
 await t("noël : coup jamais modifié",assertFails(updateDoc(doc(tom,"noel_coups/p_gabc123xyz"),{degats:99999})));
 await t("noël : coup jamais effacé",assertFails(deleteDoc(doc(tom,"noel_coups/p_gabc123xyz"))));}
 await env.cleanup();

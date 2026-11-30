@@ -96,6 +96,25 @@ with sync_playwright() as p:
     pg.locator("#storyRank2").scroll_into_view_if_needed();pg.screenshot(path="/tmp/classement_bruno.png")
     pg.click("#storyRank2");pg.wait_for_timeout(1200)
     ok(pg.locator("#sheet #brunoRank").count()==1 and pg.locator("#sheet .rank li").count()==3,"classement complet Bruno ouvert (3 joueurs)")
+    # ---- saison de Noël : classement des dégâts sur le Faux Père Noël (cumul par joueur, comptes et invités à part) ----
+    pg.evaluate("closeSheet()");pg.wait_for_timeout(400)
+    if pg.evaluate("!!(window.Noel&&Noel.visible())"):
+        I=lambda n:{"integerValue":str(n)}
+        def J(*xs):return {"arrayValue":{"values":[{"mapValue":{"fields":{"n":sval(n),"d":I(d),"m":{"booleanValue":m}}}} for n,d,m in xs]}}
+        docs=[{"name":"x/p_g1","fields":{"degats":I(900),"j":J(("Jojo",500,True),("Léa",400,False))}},
+              {"name":"x/p_g2","fields":{"degats":I(700),"j":J(("Jojo",300,True),("César",400,True))}},
+              {"name":"x/c_uA1","fields":{"degats":I(250),"j":J(("César",99999,True))}},  # part plus grosse que le coup : ramenée au coup
+              {"name":"x/p_g3","fields":{"degats":I(100)}}]                               # ancien coup sans détail : ignoré
+        pg.route(re.compile(r"documents/noel_coups\?"),lambda r:r.fulfill(body=json.dumps({"documents":docs}),content_type="application/json"))
+        pg.evaluate("Noel.load(true)");pg.wait_for_timeout(1200)
+        rows=pg.locator("#noelRank li").all_inner_texts()
+        ok(len(rows)==3 and rows[0].startswith("1") and "Jojo" in rows[0] and "800" in rows[0],"Noël : top dégâts, Jojo 1er avec 800 "+str(rows))
+        ok(len(rows)==3 and "César" in rows[1] and "650" in rows[1],"Noël : part ramenée au coup (César 650) "+str(rows))
+        ok(len(rows)==3 and "Léa" in rows[2] and "invité" in rows[2].lower(),"Noël : les invités figurent au classement "+str(rows))
+        pg.locator("#noelRank").scroll_into_view_if_needed();pg.screenshot(path="/tmp/noel_classement.png")
+        pg.click("#noelRank");pg.wait_for_timeout(900)
+        ok(pg.locator("#sheet #noelRankAll").count()==1 and pg.locator("#sheet .nrkall li").count()==3,"Noël : classement complet des dégâts ouvert")
+        pg.screenshot(path="/tmp/noel_classement_complet.png");pg.evaluate("closeSheet()");pg.wait_for_timeout(400)
     ok(not pg.errs,"aucune erreur JS")
     # ---- téléphone en « version pour ordinateur » (page de 980 px sur un écran de 360) : le zoom de rattrapage ne doit pas
     # grossir la hauteur des volets, sinon le haut sort de l'écran et on ne peut plus faire défiler (saison, classements, compte…) ----
