@@ -147,7 +147,7 @@ function build(){
   const b=BOSSES[0];
   root.innerHTML=`<div class="scr">
   <header class="stop"><h1 class="brand"><img src="${typeof LOGO==="string"?LOGO:"logo-yams-club.webp"}" alt="Yam’s Club" width="1086" height="362"></h1>
-    <button class="sib acct on" id="sAcct" type="button"><span aria-hidden="true">👤</span><span class="an"></span></button>
+    <button class="sib acct on" id="sAcct" type="button"><span class="sui" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="an"></span></button>
     <button class="sib" id="sGear" type="button" aria-label="Réglages" title="Réglages">${GEAR}</button>
     <button class="sib" id="sQuit" type="button" aria-label="Quitter le combat" title="Quitter">${XICON}</button></header>
   <section class="shud" aria-label="Score">
@@ -206,7 +206,7 @@ function open(ch){
 /* avatar « habitué » du joueur s'il en a choisi un, sinon son initiale */
 const myAv=s=>typeof window.myAvatarSVG==="function"?window.myAvatarSVG(s):"";
 function names(){const n=me(),av=myAv(34);$("#sAcct .an").textContent=n;$("#sAcct").setAttribute("aria-label","Mon compte : "+n);
-  $("#sAcct > span:first-child").outerHTML=av?`<span class="sav">${myAv(26)}</span>`:`<span aria-hidden="true">👤</span>`;
+  $("#sAcct > span:first-child").outerHTML=av?`<span class="sav">${myAv(26)}</span>`:`<span class="sui" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>`;
   $("#sPfMe").innerHTML=av?`<div class="av">${av}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`;$("#sNmMe").textContent=n}
 function close(){
   if(NET.open)netClose();
@@ -626,8 +626,8 @@ async function share(btn,a,b,won,bs){const app=location.origin+location.pathname
   try{await navigator.clipboard.writeText(text+" "+url);sent("copie","envoye");btn.textContent="Copié ! Colle-le où tu veux"}catch(e){sent("copie","echec");btn.textContent="Partage indisponible"}}
 function modal(html,bind){const m=$("#sModal"),bx=$("#sBox");bx.innerHTML=html;m.hidden=false;if(bind)bind(bx);const f=bx.querySelector("button");if(f)f.focus()}
 function askQuit(){if(CH===4&&G.phase!=="end"&&G.phase!=="off")return netQuit();if(G.phase==="end"||(G.phase==="vs"||G.phase==="ready")&&!G.throws&&G.turn===1&&!Object.keys(G.me).length){G.phase="off";clearTimeout(vsT);return close()}
-  modal(`<h3 class="sark">Quitter ?</h3><p>Le combat contre ${B().nom} sera abandonné.</p>
-  <button class="sbtn gold" id="sStay" type="button">Continuer le combat</button><button class="sbtn" id="sLeave" type="button">Quitter</button>`,
+  modal(`<h3 class="sark">Quitter le combat ?</h3><p>Tu abandonnes face à ${B().nom}. Ce combat ne comptera pas.</p>
+  <button class="sbtn red" id="sLeave" type="button">Quitter le combat</button><button class="sbtn" id="sStay" type="button">Continuer le combat</button>`,
   m=>{m.querySelector("#sStay").onclick=()=>{$("#sModal").hidden=true};m.querySelector("#sLeave").onclick=()=>{ga("histoire_abandon",{boss:B().id,tour:G.turn,score:total(G.me),boss_score:total(G.bot),ecart:total(G.me)-total(G.bot),...stats()});close()}})}
 function gear(){modal(`<h3 class="sark">Réglages</h3>
   <label class="stog">Conseils de Nico<input type="checkbox" id="sTips" ${tipsOn()?"checked":""}></label>
@@ -1111,8 +1111,8 @@ function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=fals
   if(root){root.classList.remove("net","multi");$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetT").hidden=true;$("#sNetOff").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
 /* lecture seule pour les tests automatiques : dernier état reçu du serveur */
 try{Object.defineProperty(window,"__yamsNet",{get:()=>NET.s?JSON.parse(JSON.stringify({room:NET.room,out:NET.out.length,lag:netLag(),th:NET.s.th,ext:NET.s.ext,v:NET.s.v,cur:NET.s.cur,me:NET.me,ev:NET.s.ev&&{k:NET.s.ev.k,v:NET.s.ev.v}})):null})}catch(e){}
-function netQuit(){modal(`<h3 class="sark">Quitter ?</h3><p>Le robot jouera à ta place jusqu'à la fin de la partie.</p>
-  <button class="sbtn gold" id="sStay" type="button">Continuer la partie</button><button class="sbtn" id="sLeave" type="button">Quitter</button>`,
+function netQuit(){modal(`<h3 class="sark">Quitter la partie ?</h3><p>Le robot jouera à ta place jusqu'à la fin de la partie.</p>
+  <button class="sbtn red" id="sLeave" type="button">Quitter la partie</button><button class="sbtn" id="sStay" type="button">Continuer la partie</button>`,
   m=>{m.querySelector("#sStay").onclick=()=>{$("#sModal").hidden=true};m.querySelector("#sLeave").onclick=()=>{ga("enligne_abandon",{tour:G.turn});rsend({t:"leave"});setTimeout(()=>{netClose();close()},150)}})}
 
 /* ---------- bloc sur l'accueil ---------- */
