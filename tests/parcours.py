@@ -91,7 +91,17 @@ with sync_playwright() as p:
     ok("Léa" in names and G.locator(".joined").count()==1 and G.locator("#vRejoin").count()==0,"Léa a rejoint à nouveau "+str(names))
     K=mk("Max");boot(K);K.click("#cJoin");K.fill("#fcode",code);K.fill("#jname","Max");K.click("#jgo");K.wait_for_url("**partie=*",timeout=10000);K.wait_for_selector(".joined",timeout=10000)
     A.wait_for_timeout(2500)
-    A.click("#go");A.wait_for_timeout(1500)
+    A.click("#go");A.wait_for_selector(".sov.arc",timeout=3000)
+    ok(A.locator(".sov.arc .acard").count()>=2 and A.locator("#btnWho").count()==0,"Commencer : tirage arcade lancé tout seul, plus de bouton « Qui commence ? »")
+    A.wait_for_selector(".sov.arc .acard.win",timeout=12000)
+    ok(A.locator(".sov.arc .acard.win").count()==1 and A.locator("#rlAgain").count()==0,"tirage : un seul joueur commence, pas de bouton Relancer")
+    ordre=A.locator(".sov.arc .acard.win .an").inner_text().strip()
+    J.wait_for_selector(".sov.arc",timeout=8000);J.wait_for_selector(".sov.arc .acard.win",timeout=12000)
+    ok(J.locator(".sov.arc .acard.win .an").inner_text().strip()==ordre,"Jojo (a rejoint) voit le même tirage : "+ordre+" commence")
+    A.wait_for_selector(".sov.arc",state="detached",timeout=8000);A.wait_for_timeout(800)
+    p0=A.evaluate("S.started&&S.players[0]")
+    ok(bool(p0) and p0.replace("#guest","").upper()==ordre.replace("#GUEST","").replace("#guest","").upper(),"partie lancée toute seule, "+ordre+" en 1er")
+    J.wait_for_selector(".sov.arc",state="detached",timeout=8000)
     A.click("#tabBoard");A.wait_for_timeout(300);A.click('td.cell button[data-p="0"][data-k="chance"]');A.fill("#man","20");A.click("#manOk");A.wait_for_timeout(2500)
     J.wait_for_timeout(1500)
     ok(J.locator('td.cell[data-p="0"][data-k="chance"]').inner_text()=="20","Jojo voit le score de César en direct")
@@ -103,7 +113,7 @@ with sync_playwright() as p:
     ok("spectateur" in S_.inner_text("#app") and S_.locator("th.mine").count()==0,"partie commencée → spectateur")
     d,st=rq("GET",f"direct/{code}/joueurs");ok(not any(fields(x).get("pseudo","").startswith("Zed") for x in d.get("documents",[])),"le spectateur n'a rien écrit")
     # finir la partie → historique (règles « parties »)
-    A.evaluate("S.players.forEach((_,p)=>{S.scores[p]=S.scores[p]||{};ALL.forEach(k=>{if(S.scores[p][k]==null)S.scores[p][k]=p+1})});save();render()");A.wait_for_timeout(4000)
+    A.evaluate("S.players.forEach((n,p)=>{S.scores[p]=S.scores[p]||{};ALL.forEach(k=>{if(S.scores[p][k]==null)S.scores[p][k]=n.startsWith('Max')?9:p+1})});save();render()");A.wait_for_timeout(4000)
     d,st=rq("GET","parties");docs=[fields(x) for x in d.get("documents",[])] if st==200 else []
     mine=[x for x in docs if "Léa" in [r["n"] for r in x.get("ranking",[])]]
     ok(bool(mine) and mine[0].get("owner")=="uA","partie finie enregistrée, propriétaire = compte de l'hôte")
@@ -133,7 +143,7 @@ with sync_playwright() as p:
     names=A.eval_on_selector_all("#plist input","e=>e.map(x=>x.value)")
     ok("Léa" not in names and "Max" not in names and "Jojo" in names and not A.is_disabled("#go"),"Léa et Max sans réponse : retirée, Commencer débloqué "+str(names))
     # hôte sans compte : identité anonyme invisible
-    H=mk("Hôte sans compte");boot(H);H.click("#cCreate");H.wait_for_selector("#plist input");H.fill("#plist input >> nth=0","Paul");H.fill("#plist input >> nth=1","Zoé");H.click("#go");H.wait_for_timeout(800)
+    H=mk("Hôte sans compte");boot(H);H.click("#cCreate");H.wait_for_selector("#plist input");H.fill("#plist input >> nth=0","Paul");H.fill("#plist input >> nth=1","Zoé");H.click("#go");H.wait_for_selector(".sov.arc",timeout=3000);H.wait_for_selector(".sov.arc",state="detached",timeout=15000);H.wait_for_timeout(500)
     H.evaluate("S.players.forEach((_,p)=>{S.scores[p]={};ALL.forEach(k=>S.scores[p][k]=3)});save();render()");H.wait_for_timeout(5000)
     d,st=rq("GET","parties");docs=[fields(x) for x in d.get("documents",[])]
     pz=[x for x in docs if "Zoé#guest" in [r["n"] for r in x.get("ranking",[])]]
