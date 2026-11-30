@@ -375,3 +375,4 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .rank.nrk li .nr-vd{font-size:15px;color:var(--muted)}
 .rank.nrk li em{color:#c48a00}
 .story .srank1 b{color:#FFE14D}
+.storybox .nb-beta{position:absolute;top:10px;right:10px;padding:3px 8px;border-radius:6px;background:#E9B949;color:#2a1608;font:700 11px/1 "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 2px 0 rgba(0,0,0,.35)}

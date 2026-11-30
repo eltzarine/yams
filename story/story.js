@@ -1058,7 +1058,7 @@ function netQuit(){modal(`<h3 class="sark">Quitter ?</h3><p>Le robot jouera à t
   m=>{m.querySelector("#sStay").onclick=()=>{$("#sModal").hidden=true};m.querySelector("#sLeave").onclick=()=>{ga("enligne_abandon",{tour:G.turn});rsend({t:"leave"});setTimeout(()=>{netClose();close()},150)}})}
 
 /* ---------- bloc sur l'accueil ---------- */
-const netHTML=()=>netOn()?`<div class="storybox net" id="netBox"><div class="nb-ic" aria-hidden="true">${[0,1,2,3].map(i=>`<i style="--i:${i}"></i>`).join("")}</div>
+const netHTML=()=>netOn()?`<div class="storybox net" id="netBox"><span class="nb-beta">Bêta</span><div class="nb-ic" aria-hidden="true">${[0,1,2,3].map(i=>`<i style="--i:${i}"></i>`).join("")}</div>
   <small>En ligne · <i class="nb-dot"></i><span id="netN"></span></small><h2>Partie rapide</h2>
   <p>De 2 à 4 joueurs, tours de 30 s. On démarre dès qu'il y a du monde.</p>
   <button id="netGo" type="button">Trouver des adversaires</button><div id="netRank">${nRankBox()}</div></div>`:"";

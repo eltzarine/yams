@@ -898,6 +898,12 @@ th.nx2::after{right:auto;left:2px}
 .priv p{margin:0 0 12px;font-size:15px;line-height:1.45}
 /* volet ouvert depuis l’écran d’accueil : au-dessus de l’accueil */
 body:has(#splash:not(.hide)) .backdrop{z-index:60}body:has(#splash:not(.hide)) .sheet{z-index:61}body:has(#splash:not(.hide)) .toast{z-index:62}
+/* même espace (14 px) entre tous les blocs de l'accueil ; en-tête fixe en haut, logo plus grand */
+header{position:sticky;top:0;z-index:9;margin-bottom:14px}
+thead th{top:calc(var(--hdrh,env(safe-area-inset-top,0px)) + var(--updh,0px))!important} /* sous l'en-tête fixe */
+header h1.brand img{height:clamp(56px,16vw,68px)}
+.sbar,.keep,.noelbox{margin-bottom:14px}
+.storywrap .storybox{margin-top:14px}
 </style>
 </head>
 <body>
@@ -2618,7 +2624,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
   const hud=document.createElement("div");hud.className="dhud";hud.setAttribute("aria-live","polite");
   /* le monde 3D de CE tapis (le combat a le sien) : on le retrouve par son canvas */
   /* le monde 3D du tapis (retrouvé par son canvas). Pendant un combat, le tapis est prêté au combat : l'accueil ne le touche plus. */
-  let myWorld=null,suspended=false;const worldPeek=()=>{if(!myWorld)myWorld=(globalThis.__yamsWorlds||[]).find(w=>{const c=w.yamsPeek().canvas;return c&&c.closest&&c.closest("#dice3d")})||null;const w=myWorld||(!globalThis.__yamsWorlds&&globalThis.__yamsWorld);return w&&w.yamsPeek()}; /* repli : ancien fichier de dés encore en cache */
+  let myWorld=null,suspended=false;const worldPeek=()=>{if(!myWorld)myWorld=(globalThis.__yamsWorlds||[]).find(w=>{const c=w.yamsPeek().canvas;return c&&c.closest&&(c.closest("#dice3d")||suspended&&box&&c===box.canvas)})||null; /* aussi quand le tapis est prêté au combat */const w=myWorld||(!globalThis.__yamsWorlds&&globalThis.__yamsWorld);return w&&w.yamsPeek()}; /* repli : ancien fichier de dés encore en cache */
   const peek=()=>suspended?null:worldPeek();
   const rolls=()=>{const r=box&&box.getRollResults()[0];return r?r.rolls:[]};
   const allIds=()=>rolls().map(x=>x.rollId);
@@ -3323,5 +3329,10 @@ var PAGE_VERSION="__YAMS_PAGE_VERSION__"; /* remplacé par la version de sw.js �
   });
 })();
 </script>
+<script>/* hauteur de l'en-tête fixe (pour caler dessous la ligne de titres de la feuille) */
+(()=>{const app=document.getElementById("app");if(!app||!window.ResizeObserver)return;let cur=null;
+  const ro=new ResizeObserver(()=>{if(cur&&cur.isConnected)document.documentElement.style.setProperty("--hdrh",cur.offsetHeight+"px")});
+  const watch=()=>{const h=app.querySelector(":scope > header");if(h===cur)return;if(cur)ro.unobserve(cur);cur=h;if(h)ro.observe(h);else document.documentElement.style.removeProperty("--hdrh")};
+  new MutationObserver(watch).observe(app,{childList:true});watch()})();</script>
 </body>
 </html>
