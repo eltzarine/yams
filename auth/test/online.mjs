@@ -123,8 +123,30 @@ ok(await until(() => rb.s.p[1].sc.petite === 30 && rb.s.cur === 0), "Bruno joue 
 rb.ws.close();
 await wait(200);
 ok(await until(() => ra.s.p[1].on === false), "Bruno déconnecté (vu par Alice)");
+const seq0 = ra.s.seq, nA = ra.msgs.length;
 const rb2 = await client("/ws/room?id=" + room, b.token);
 ok(await until(() => rb2.s && rb2.me === 1 && rb2.s.ph === "play" && rb2.s.p[1].sc.petite === 30), "Bruno retrouve sa partie en cours");
+ok(rb2.msgs.find(m => m.t === "s").sync === true, "reconnexion : l'état reçu est marqué « sync » (rien à rejouer)");
+ok(await until(() => ra.s.p[1].on === true) && ra.s.seq === seq0, "reconnexion : les autres le revoient en ligne, sans nouvel état (le dernier coup n'est pas rejoué)");
+ok(!ra.msgs.slice(nA).some(m => m.sync || m.nack), "reconnexion : pas de « sync » pour les autres");
+
+/* ---------- coups renvoyés après une coupure : numérotés, jamais joués deux fois ---------- */
+ra.send({ t: "roll", n: 2, v: [3, 3, 3, 1, 2], h: [] });
+ok(await until(() => ra.msgs.some(m => m.nack)) && ra.s.th === 0, "lancer n° 2 alors que le n° 1 s'est perdu : refusé, le téléphone se recale");
+ra.send({ t: "roll", n: 1, v: [3, 3, 3, 1, 2], h: [] });
+ok(await until(() => ra.s.th === 1), "lancer n° 1 reçu");
+const seq1 = ra.s.seq, nS = ra.msgs.filter(m => m.sync).length;
+ra.send({ t: "roll", n: 1, v: [3, 3, 3, 1, 2], h: [] });
+ok(await until(() => ra.msgs.filter(m => m.sync).length === nS + 1) && ra.s.th === 1 && ra.s.seq === seq1, "le même lancer renvoyé : confirmé, pas rejoué");
+const nN = ra.msgs.filter(m => m.nack).length;
+ra.send({ t: "pick", k: "trois", n: 2, rd: ra.s.rd });
+ok(await until(() => ra.msgs.filter(m => m.nack).length === nN + 1) && ra.s.p[0].sc.trois == null, "case choisie sur un lancer que le serveur n'a pas reçu : refusée (pas de points sur d'anciens dés)");
+const rdA = ra.s.rd;
+ra.send({ t: "pick", k: "trois", n: 1, rd: rdA });
+ok(await until(() => ra.s.p[0].sc.trois === 9 && ra.s.cur === 1), "case inscrite avec son numéro de lancer");
+const seq2 = ra.s.seq, nS2 = ra.msgs.filter(m => m.sync).length;
+ra.send({ t: "pick", k: "trois", n: 1, rd: rdA });
+ok(await until(() => ra.msgs.filter(m => m.sync).length === nS2 + 1) && ra.s.seq === seq2 && ra.s.cur === 1, "la même case renvoyée : confirmée, pas rejouée");
 
 /* ---------- abandon : Alice quitte, Bruno quitte → partie close ---------- */
 ra.send({ t: "leave" });

@@ -36,6 +36,9 @@ const okTr = tr => !!tr && typeof tr === "object" && Array.isArray(tr.f) && tr.f
   && ["w", "h", "k"].every(k => tr[k] == null || (typeof tr[k] === "number" && tr[k] >= 0 && tr[k] < 10000));
 const accept101 = client => new Response(null, { status: 101, webSocket: client, headers: { "sec-websocket-protocol": "yams" } });
 const dec = x => { try { return x ? decodeURIComponent(x) : null; } catch (e) { return null; } };
+/* journal du serveur (Cloudflare, Observability) : qui s'est connecté, qui a perdu la connexion, quel chrono a sauté */
+const log = (k, o) => { try { console.log(JSON.stringify({ k, ...o })); } catch (e) { } };
+const same = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
 const who = req => ({ uid: req.headers.get("x-uid") || null, ps: dec(req.headers.get("x-pseudo")), av: req.headers.get("x-av") || null });
 
 /* ======================= Lobby ======================= */
@@ -126,6 +129,14 @@ export class Room extends DurableObject {
     this.ctx.acceptWebSocket(server, [me.uid]);
     server.serializeAttachment({ uid: me.uid, pg: 0 });
     let i = s.p.findIndex(x => x.uid === me.uid);
+    log("connexion", { salle: s.id, ps: me.ps, ph: s.ph, retour: i >= 0 });
+    /* reconnexion en cours de partie : rien n'a changé dans la partie, donc pas de nouvel état (sinon tout le monde
+       rejouerait le dernier coup). Il reçoit l'état actuel, marqué « sync » ; les autres le revoient juste en ligne. */
+    if (i >= 0 && (s.ph === "play" || s.ph === "end")) {
+      if (me.av && s.p[i].av !== me.av) { s.p[i].av = me.av; await this.ctx.storage.put("s", s); }
+      this.broadcast(server);
+      return accept101(client);
+    }
     if (i < 0) {
       const fermee = !(s.ph === "new" || s.ph === "wait" || s.ph === "seul");
       if (fermee || s.p.length >= MAX_P) {
@@ -158,12 +169,12 @@ export class Room extends DurableObject {
     return { id: s.id, ph: s.ph, until: s.until, cur: s.cur, rd: s.rd, th: s.th, v: s.v, h: s.h, dl: s.dl, ext: !!s.ext, h0: s.h0 || 0, stage: s.stage, seq: s.seq, ev: s.ev,
       p: s.p.map(x => ({ ps: x.ps, av: x.av, sc: x.sc, ab: x.ab, bot: x.bot, left: !!x.left, rdy: !!x.rdy, on: x.bot || on.has(x.uid), tot: total(x.sc) })) };
   }
-  broadcast() {
+  broadcast(sync) {
     const on = this.online(), base = this.pub(on), now = Date.now();
     this.lastOn = [...on].sort().join();
     for (const w of this.ctx.getWebSockets()) {
       if (w.readyState !== 1) continue; const a = w.deserializeAttachment() || {};
-      send(w, { t: "s", s: base, me: this.s.p.findIndex(x => x.uid === a.uid), now });
+      send(w, { t: "s", s: base, me: this.s.p.findIndex(x => x.uid === a.uid), now, ...(w === sync ? { sync: true } : {}) });
     }
   }
   async commit(lobby) {
@@ -213,11 +224,12 @@ export class Room extends DurableObject {
     const s = this.s; s.ph = "end"; s.end = Date.now(); s.bot = 0; s.dl = 0;
     const rank = s.p.map((x, i) => ({ i, t: total(x.sc) })).sort((a, b) => b.t - a.t);
     s.ev = { k: "end", rank: rank.map(r => r.i), abandon: !!abandon, last: s.ev && s.ev.k === "pick" ? s.ev : null };
+    log("fin", { salle: s.id, abandon: !!abandon, scores: s.p.map(x => x.ps + " " + total(x.sc)).join(", ") });
   }
   roll(v, h, tr) { const s = this.s; s.v = v; s.h = h; s.th++; s.ev = { k: "roll", p: s.cur, th: s.th }; if (tr) s.ev.tr = { f: tr.f, w: tr.w, h: tr.h, k: tr.k }; }
   pick(k) {
     const s = this.s, pl = s.p[s.cur], p = pts(k, s.v);
-    pl.sc[k] = p; s.ev = { k: "pick", p: s.cur, c: k, pts: p, v: s.v.slice() };
+    pl.sc[k] = p; pl.lp = { rd: s.rd, k }; s.ev = { k: "pick", p: s.cur, c: k, pts: p, v: s.v.slice() };
     this.next();
   }
   /* un coup du robot : lancer, ou inscrire la meilleure case */
@@ -247,6 +259,7 @@ export class Room extends DurableObject {
     if (!pl.ab && t >= s.dl - 20) {
       /* 30 s écoulées : le joueur passe absent, le robot finit son tour (avec les dés déjà sortis) */
       pl.ab = true; s.ev = { k: "absent", p: s.cur }; s.bot = t + ms(600);
+      log("chrono", { salle: s.id, ps: pl.ps, rd: s.rd, lancers: s.th, enligne: this.online().has(pl.uid) });
       return this.commit();
     }
     return this.schedule();
@@ -264,10 +277,14 @@ export class Room extends DurableObject {
     const mine = s.ph === "play" && i === s.cur && !pl.ab;
     switch (m.t) {
       case "roll": {
-        if (!mine || s.th >= 3 || !okVals(m.v) || !okHeld(m.h)) return this.nack(ws);
+        /* n = numéro du lancer dans le tour. Un lancer déjà reçu, renvoyé après une coupure : on confirme, sans le rejouer.
+           Un lancer en avance (le précédent s'est perdu) est refusé : le téléphone se recale sur le serveur. */
+        if (mine && m.n != null && m.n === s.th && same(m.v, s.v)) return this.nack(ws, true);
+        if (mine && m.n != null && m.n !== s.th + 1) return this.nack(ws, false, m);
+        if (!mine || s.th >= 3 || !okVals(m.v) || !okHeld(m.h)) return this.nack(ws, false, m);
         const h = s.th === 0 ? [] : m.h;
-        if (s.th > 0 && !within(h, s.v)) return this.nack(ws);   // un dé gardé ne change pas
-        if (!within(h, m.v)) return this.nack(ws);
+        if (s.th > 0 && !within(h, s.v)) return this.nack(ws, false, m);   // un dé gardé ne change pas
+        if (!within(h, m.v)) return this.nack(ws, false, m);
         this.bonus(); this.roll(m.v, h, okTr(m.tr) ? m.tr : null); return this.commit();
       }
       case "hold": {
@@ -275,12 +292,16 @@ export class Room extends DurableObject {
         this.bonus(); s.h = m.h; s.ev = { k: "hold", p: i }; return this.commit();
       }
       case "pick": {
-        if (!mine || !s.th || !ALL.includes(m.k) || pl.sc[m.k] != null) return this.nack(ws);
+        /* case déjà inscrite pour ce round, renvoyée après une coupure : on confirme. Si le serveur n'a pas reçu
+           le dernier lancer (n = nombre de lancers vus par le joueur), la case est refusée : pas de points sur d'anciens dés. */
+        if (m.rd != null && pl.lp && pl.lp.rd === m.rd && pl.lp.k === m.k) return this.nack(ws, true);
+        if (mine && m.n != null && m.n !== s.th) return this.nack(ws, false, m);
+        if (!mine || !s.th || !ALL.includes(m.k) || pl.sc[m.k] != null) return this.nack(ws, false, m);
         this.pick(m.k); return this.commit();
       }
       case "back": {
         if (!pl.ab || pl.left) return;
-        pl.ab = false; s.ev = { k: "back", p: i };
+        pl.ab = false; s.ev = { k: "back", p: i }; log("retour", { salle: s.id, ps: pl.ps, rd: s.rd });
         /* revenu pendant son propre tour avant que le robot ait lancé : il reprend la main */
         if (s.ph === "play" && i === s.cur && s.th === 0) { s.bot = 0; s.dl = Math.max(s.dl, Date.now() + ms(15000)); }
         return this.commit();
@@ -302,7 +323,7 @@ export class Room extends DurableObject {
           return this.commit(true);
         }
         if (s.ph === "play") {
-          pl.ab = true; pl.left = true; s.ev = { k: "absent", p: i };
+          pl.ab = true; pl.left = true; s.ev = { k: "absent", p: i }; log("quitte", { salle: s.id, ps: pl.ps, rd: s.rd });
           if (i === s.cur && !s.bot) s.bot = Date.now() + ms(600);
           if (this.humans().every(x => x.left)) this.finish(true);
           return this.commit();
@@ -313,18 +334,24 @@ export class Room extends DurableObject {
   }
   /* il joue : 20 s de plus pour finir son tour (une seule fois par tour) */
   bonus() { const s = this.s; if (!s.ext) { s.ext = true; s.dl += ms(BONUS_MS); } }
-  nack(ws) { const on = this.online(), a = ws.deserializeAttachment() || {}; send(ws, { t: "s", s: this.pub(on), me: this.s.p.findIndex(x => x.uid === a.uid), now: Date.now(), nack: true }); }
-  async webSocketClose(ws) {
+  /* réponse à un seul téléphone : l'état actuel, « sync » (coup déjà reçu) ou « nack » (coup refusé : il se recale) */
+  nack(ws, sync, m) {
+    const on = this.online(), a = ws.deserializeAttachment() || {}, s = this.s, i = s.p.findIndex(x => x.uid === a.uid);
+    if (!sync && m) log("refus", { salle: s.id, ps: s.p[i] && s.p[i].ps, coup: m.t, n: m.n, lancers: s.th, rd: s.rd, main: i === s.cur, absent: !!(s.p[i] && s.p[i].ab) });
+    send(ws, { t: "s", s: this.pub(on), me: i, now: Date.now(), ...(sync ? { sync: true } : { nack: true }) });
+  }
+  async webSocketClose(ws, code, reason, clean) {
     try { ws.close(); } catch (e) { }
     const s = this.s; if (!s) return;
     const a = ws.deserializeAttachment() || {};
+    { const pl = s.p.find(x => x.uid === a.uid); log("coupure", { salle: s.id, ps: pl && pl.ps, ph: s.ph, code, propre: !!clean, autre: this.online().has(a.uid) }); }
     if (this.online().has(a.uid)) return; // encore connecté ailleurs
     /* salle d'attente : il garde sa place (appli mise de côté le temps d'envoyer l'invitation, réseau coupé…) et apparaît
        hors ligne ; la partie peut démarrer sans lui. Seul « Annuler » libère la place. */
     if (s.ph === "wait") { if (this.maybeStart()) return this.commit(true); this.broadcast(); return this.toLobby(); }
     this.broadcast();
   }
-  async webSocketError(ws) { return this.webSocketClose(ws); }
+  async webSocketError(ws) { return this.webSocketClose(ws, 0, "erreur", false); }
 }
 
 /* ======================= Classement en ligne =======================

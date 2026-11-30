@@ -73,6 +73,10 @@ def phone(br, u, av):
     ctx.add_init_script(f"""sessionStorage.setItem('fakeUser',{json.dumps(json.dumps({'uid': u['uid'], 'c': u['c'], 't': u['t']}))});
       localStorage.setItem('yams_enligne','1');localStorage.setItem('yamsSon','0');localStorage.setItem('yamsMusique','0');localStorage.setItem('yamsDesBossVu','{{"nico":1,"bruno":1}}');
       localStorage.setItem('yams_avatar_{u['uid']}','{av}');localStorage.setItem('yamsDefiSemaine','{mon.isoformat()}');""")
+    # coupure de réseau simulée : __coupe() rend muette la connexion de la partie (plus rien ne part ni n'arrive), comme une connexion morte
+    ctx.add_init_script(r"""(()=>{const W=window.WebSocket;window.__socks=[];const F=function(u,p){const w=new W(u,p);window.__socks.push(w);return w};F.prototype=W.prototype;
+      ['CONNECTING','OPEN','CLOSING','CLOSED'].forEach((k,i)=>F[k]=i);window.WebSocket=F;
+      window.__coupe=()=>{const w=window.__socks.filter(w=>/ws\/room/.test(w.url)&&w.readyState===1).pop();if(!w)return false;w.send=()=>{};w.onmessage=null;return true}})()""")
     pg = ctx.new_page(); pg.errs = []; pg.nom = u["ps"]; pg.logs = []
     pg.on("console", lambda m: pg.logs.append(m.text))
     pg.on("websocket", lambda ws: (pg.logs.append("WS " + ws.url[:60]), ws.on("framereceived", lambda f: pg.logs.append("<< " + str(f)[:140])), ws.on("framesent", lambda f: pg.logs.append(">> " + str(f)[:100]))))
@@ -98,7 +102,7 @@ def bouge(pg):
 try:
     us = [member("Alice", 0), member("Bruno", 1), member("Chloe", 2)]
     with sync_playwright() as p:
-        br = p.chromium.launch(args=["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required",
+        br = p.chromium.launch(channel=os.environ.get("YAMS_NAVIGATEUR") or None, args=["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required",
                                      "--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults"])
         A, Bp, C = phone(br, us[0], "motard:2"), phone(br, us[1], "mamie:4"), phone(br, us[2], "rockeuse:1")
         for pg in (A, Bp, C): entrer(pg)
@@ -218,8 +222,24 @@ try:
         ok(attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&!document.getElementById('story').classList.contains('multi')", 10000), "partie à 2 lancée (plateau à 2)")
         ok(attend(A, "/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000), "à Alice de jouer")
         ok(not A.locator("#sPfB.ab").count(), "Bruno est là : avatar normal")
-        x, y = coin_libre(A, "#sZone"); double_tap(A, x, y)
-        attend(A, "!document.querySelector('#sGrid .sc.wait')", 20000); A.wait_for_timeout(800)
+        # coupure de réseau chez Alice pendant son tour : son lancer part dans le vide, puis repart tout seul à la reconnexion
+        A.wait_for_timeout(1500)
+        ok(A.evaluate("__coupe()"), "connexion d'Alice coupée (simulation)")
+        for essai in range(5):
+            x, y = coin_libre(A, "#sZone"); double_tap(A, x, y)
+            attend(A, "!document.querySelector('#sGrid .sc.wait')||/relancer/.test(document.getElementById('sHint').textContent)", 20000)
+            if not A.locator("#sGrid .sc.wait").count(): break
+            A.wait_for_timeout(300)
+        ok(A.evaluate("__yamsNet.out===1&&__yamsNet.th===0"), "lancer d'Alice pendant la coupure : gardé en attente, le serveur ne l'a pas")
+        ok(attend(A, "!document.getElementById('sNetOff').hidden", 9000), "Alice voit « Reconnexion… »")
+        A.screenshot(path=SHOT + "/10b-reconnexion.png")
+        vA = A.evaluate(FACES)
+        ok(attend(A, "__yamsNet.out===0&&__yamsNet.th===1&&document.getElementById('sNetOff').hidden", 15000), "reconnexion : le lancer repart tout seul, le serveur l'a reçu")
+        ok(A.evaluate(FACES) == vA, "les dés d'Alice n'ont pas bougé à la reconnexion")
+        Bp.wait_for_timeout(4000)
+        vB = Bp.evaluate(FACES)
+        ok(vB == vA, f"Bruno voit le lancer d'Alice, mêmes dés ({vA} / {vB})")
+        A.wait_for_timeout(800)
         c = A.locator("#sGrid .sc.hot");
         if not c.count(): c = A.locator("#sGrid .sc:not(.done)")
         c.first.click()

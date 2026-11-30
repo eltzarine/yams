@@ -160,6 +160,7 @@ function build(){
   <section class="nchips" id="sChips" hidden aria-label="Joueurs"></section>
   <section class="szone" id="sZone" aria-label="Piste de dés">
     <div class="ntime" id="sNetT" hidden><i></i><b></b></div>
+    <div class="noff" id="sNetOff" hidden role="status"><i></i>Reconnexion…</div>
     <div class="sfelt"></div><img class="swm" src="logo-yams-club.webp" alt="" aria-hidden="true"><div class="spiste"></div>
     <div class="sdice" id="sdice"></div>
     <div class="ssay off" id="sSay"><p></p></div>
@@ -178,7 +179,7 @@ function build(){
   </div>`;
   document.body.appendChild(root);
   $("#sQuit").onclick=askQuit;$("#sAcct").onclick=()=>{if(typeof accTap==="function")accTap()};$("#sGear").onclick=gear;
-  $("#sZone").addEventListener("click",tap);$("#sBackNet button").addEventListener("click",e=>{e.stopPropagation();ga("enligne_retour");rsend({t:"back"})});
+  $("#sZone").addEventListener("click",tap);$("#sBackNet button").addEventListener("click",e=>{e.stopPropagation();ga("enligne_retour");NET.wantBack=true;rsend({t:"back"});backBar()});
   $("#sPowMe").addEventListener("click",e=>{e.stopPropagation();const k=e.target.closest("[data-p]");if(k)power(k.dataset.p)});
   $("#sPowB").addEventListener("click",e=>e.stopPropagation());["pointerdown","touchend","click"].forEach(ev=>root.addEventListener(ev,()=>{revive();audio();if(musicOn())ctx()},{passive:true}));
   $("#sGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(c&&G.phase==="me")choose(c.dataset.k)});
@@ -778,7 +779,7 @@ const netOn=()=>{try{return localStorage.getItem(NKEY_ON)!=="0"}catch(e){return 
 const WSB=()=>(typeof AUTH_API==="string"?AUTH_API:"https://yams-auth.cesar-poirrier.workers.dev").replace(/^http/,"ws");
 const STAGE={parvis:"story/parvis.png",eglise:"story/eglise.webp",noel:"story/noel_stage.png"};
 let iEl=null;
-const NET={rx:0,ping:0,lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0};
+const NET={out:[],outKey:"",wantBack:false,rx:0,ping:0,lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0};
 const myUid=()=>{try{return Acc.user&&meName()?Acc.user.uid:null}catch(e){return null}};
 const myAvCode=()=>{try{return Acc.avatar||""}catch(e){return""}};
 const avSvg=(code,size,name)=>{const sv=code&&window.YamsAvatar?YamsAvatar.svg(code,size):"";
@@ -814,6 +815,7 @@ document.addEventListener("visibilitychange",()=>{if(!netOn())return;
 /* retour dans l'appli (après le partage d'une invitation, une autre appli, l'écran verrouillé) : sur iPhone, la connexion
    peut sembler ouverte alors qu'elle est morte. On en rouvre toujours une neuve. */
 addEventListener("pageshow",e=>{if(e.persisted&&netOn()){lobbyReset();roomFresh()}});
+addEventListener("online",()=>{if(netOn())roomFresh()}); /* le réseau revient : connexion neuve tout de suite */
 function roomFresh(){if(NET.room&&!document.hidden)roomWs()}
 
 /* ---------- partie rapide ---------- */
@@ -826,14 +828,19 @@ function joinRoom(id,deja){if(!/^[A-Z0-9]{6}$/.test(id||""))return;if(NET.room&&
   NET.room=id;NET.want=null;saveRoom(id);hideInv();busy();if(deja)ga("enligne_salle_rejointe");roomWs();waitUI(true)}
 async function roomWs(){if(!NET.room)return;const id=NET.room,tok=await idTok();if(!tok){if(!myUid())askLogin(()=>joinRoom(id));return}
   if(NET.room!==id)return;if(NET.ws&&NET.ws.readyState<2)try{NET.ws.close()}catch(e){}
-  const av=myAvCode();const ws=new WebSocket(WSB()+"/ws/room?id="+id+(av?"&av="+encodeURIComponent(av):""),["yams",tok]);NET.ws=ws;
-  ws.onopen=()=>{NET.wsTry=0;NET.rx=Date.now();rsend({t:"ping"});pingOn()};
+  const av=myAvCode();const ws=new WebSocket(WSB()+"/ws/room?id="+id+(av?"&av="+encodeURIComponent(av):""),["yams",tok]);NET.ws=ws;let first=true;
+  /* réseau faible : une connexion qui ne s'ouvre pas en 6 s est abandonnée et on en retente une (sinon elle peut pendre une minute) */
+  const to=setTimeout(()=>{if(NET.ws!==ws||ws.readyState!==0)return;ga("enligne_connexion_lente");NET.wsTry++;try{ws.close()}catch(e){}if(NET.room&&!document.hidden)roomWs()},WS_OPEN_MS);
+  ws.onopen=()=>{clearTimeout(to);NET.wsTry=0;NET.rx=Date.now();rsend({t:"ping"});pingOn()};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(NET.ws!==ws)return;NET.rx=Date.now();
-    if(m.t==="s")onState(m);else if(m.t==="err")roomErr(m.e)};
-  ws.onclose=()=>{if(NET.ws!==ws||!NET.room||document.hidden)return;setTimeout(()=>{if(NET.ws===ws&&NET.room)roomWs()},Math.min(15000,800*2**NET.wsTry++))}}
-/* ping toutes les 5 s : le serveur sait qu'on est là, et sans réponse depuis 12 s on rouvre une connexion neuve */
+    if(m.t==="s"){const f=first;first=false;onState(m,f)}else if(m.t==="err")roomErr(m.e)};
+  ws.onclose=()=>{clearTimeout(to);if(NET.ws!==ws||!NET.room||document.hidden)return;setTimeout(()=>{if(NET.ws===ws&&NET.room)roomWs()},Math.min(8000,600*2**NET.wsTry++))}}
+const WS_OPEN_MS=6000,WS_DEAD_MS=10000,WS_LAG_MS=7000;
+/* ping toutes les 5 s : le serveur sait qu'on est là, et sans réponse depuis 10 s on rouvre une connexion neuve */
 function pingOn(){clearInterval(NET.ping);NET.ping=setInterval(()=>{if(!NET.room||!NET.ws){clearInterval(NET.ping);return}if(document.hidden)return;
-  if(NET.ws.readyState===1&&Date.now()-NET.rx>12000){ga("enligne_reconnexion");roomWs();return}rsend({t:"ping"})},5000)}
+  if(NET.ws.readyState===1&&Date.now()-NET.rx>WS_DEAD_MS){ga("enligne_reconnexion");roomWs();return}rsend({t:"ping"})},5000)}
+/* la connexion ne répond plus (ou se rouvre) : on le dit au joueur au lieu de le laisser jouer dans le vide */
+const netLag=()=>!!(NET.open&&NET.room&&NET.s&&NET.s.ph==="play"&&(!NET.ws||NET.ws.readyState!==1||Date.now()-NET.rx>WS_LAG_MS));
 const rsend=o=>{if(NET.ws&&NET.ws.readyState===1){NET.ws.send(JSON.stringify(o));return true}return false};
 function leaveRoom(silent){if(!NET.room)return;rsend({t:"leave"});clearInterval(NET.ping);const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);setTimeout(()=>{try{w&&w.close()}catch(e){}},300);
   clearInterval(NET.timer);waitOff();busy();if(!silent)paintBox()}
@@ -842,15 +849,41 @@ function roomErr(e){const id=NET.room;NET.room=null;clearInterval(NET.ping);NET.
   if(typeof toast==="function")toast(e==="pleine"?"Cette partie est déjà complète.":e==="finie"?"Cette salle est fermée.":"Cette partie a déjà commencé. Lance une partie rapide !")}
 
 /* ---------- état reçu du serveur ---------- */
-function onState(m){const prev=NET.s,s=m.s;NET.s=s;NET.me=m.me;NET.off=m.now-Date.now();
+function onState(m,first){const prev=NET.s,s=m.s;NET.s=s;NET.me=m.me;NET.off=m.now-Date.now();
   if(m.me<0){roomErr("lancee");return}
   if(s.ph==="wait"||s.ph==="seul")return waitUI();
   waitOff();
   if(s.ph==="end"&&!NET.open){saveRoom(null);NET.room=null;clearInterval(NET.ping);try{NET.ws.close()}catch(e){}NET.ws=null;busy();
     if(s.ev&&s.ev.expire&&typeof toast==="function")toast("Salle fermée : la partie n'a pas commencé en 15 min.");return}
   if(!NET.open)return openNet(s);
-  if(prev&&prev.seq===s.seq)return;
+  backTry();
+  /* premier état d'une connexion neuve, coup déjà reçu (sync) ou refusé (nack) : on se recale, sans rien rejouer */
+  if(first||m.sync||m.nack)return netResync(prev,s,!!m.nack);
+  qAck(s);
+  if(prev&&prev.seq===s.seq){chips();backBar();return} /* seule la présence d'un joueur a changé */
   netEvent(prev,s)}
+/* ---------- coups en attente et recalage après une coupure ----------
+   Chaque lancer et chaque case reste en attente tant que le serveur ne l'a pas confirmé. Après une reconnexion, ce qui
+   n'est pas arrivé repart dans l'ordre (le serveur reconnaît un coup déjà reçu à son numéro et ne le rejoue pas). */
+const tkey=s=>s?s.rd+":"+s.cur:"";
+function qPush(o){const k=tkey(NET.s);if(NET.outKey!==k){NET.out=[];NET.outKey=k}NET.out.push(o);rsend(o)}
+function qAck(s){if(!NET.out.length)return;
+  if(NET.outKey!==tkey(s)||s.cur!==NET.me||s.p[NET.me].ab){NET.out=[];return} /* mon tour est passé, ou le robot l'a pris */
+  NET.out=NET.out.filter(o=>o.t!=="roll"||o.n>s.th)}
+function netResync(prev,s,nack){G.netPicked=false;
+  if(nack)NET.out=[];else qAck(s);
+  if(G.phase==="vs"||G.phase==="ready"){syncScores();chips();return}
+  if(s.ph==="end"){NET.out=[];clearTimeout(NET.nxT);return netTurn()}
+  const mine=iAct(s),same=!!(prev&&prev.seq===s.seq);
+  /* le serveur n'a pas tout reçu : mes coups repartent, mon écran ne bouge pas */
+  if(mine&&NET.out.length){NET.out.forEach(o=>rsend(o));if(G.phase==="me"&&G.throws&&!G.pending)netHold();chips();backBar();return}
+  if(mine&&G.phase==="me"&&G.throws===s.th){chips();backBar();return} /* déjà d'accord avec le serveur */
+  if(!mine&&same&&G.phase!=="me"&&G.phase!=="wait"){chips();backBar();return}
+  /* sinon le plateau repart de l'état du serveur : à qui le tour, les dés sortis, les cases */
+  clearTimeout(NET.nxT);NET.turnKey="";netTurn(true);
+  if(!iAct(s)&&s.th>0){const v=s.v.slice(),h=(s.h||[]).slice(),cur=s.cur;play3d(()=>NET.s&&NET.s.cur===cur?jobBank(v,h):null).then(()=>{if(!NET.open||!NET.s||NET.s.cur!==cur)return;grid();hud();chips()})}}
+/* « Reprendre la partie » : redemandé à chaque nouvel état tant que le serveur ne m'a pas rendu la main */
+function backTry(){if(!NET.wantBack)return;const s=NET.s,pl=s&&s.p[NET.me];if(!pl||!pl.ab||pl.left||s.ph!=="play"){NET.wantBack=false;return}rsend({t:"back"})}
 
 /* ---------- salle d'attente : pas de chrono, chacun touche « Prêt » (dès 2 joueurs), inviter par message ---------- */
 let wEl=null;
@@ -956,11 +989,11 @@ function netEvent(prev,s){const ev=s.ev||{},pl=s.p[ev.p];
   netTurn()}
 /* mes coups partent au serveur */
 const heldVals=()=>rolls().filter(r=>G.locked.has(r.rollId)).map(r=>r.value);
-function netRoll(){const tr=G.lastTr;G.lastTr=null;if(G.throws===1)bankAdd(tr);rsend({t:"roll",v:G.vals.slice(),h:heldVals(),tr:tr||undefined})}
+function netRoll(){const tr=G.lastTr;G.lastTr=null;if(G.throws===1)bankAdd(tr);qPush({t:"roll",n:G.throws,v:G.vals.slice(),h:heldVals(),tr:tr||undefined})}
 function netHold(){rsend({t:"hold",h:heldVals()})}
 function netChoose(k){if(!iAct(NET.s))return;const p=pts(k,G.vals),had=upper(G.me)>=+ST.seuil;G.me[k]=p;G.netPicked=true;
   pop(p?`+${p} ${SAY[k]}`:`${SAY[k]} rayé`);hit(k,p,true);if(!had&&upper(G.me)>=+ST.seuil)setTimeout(()=>{ko("Cases 1 à 6","Prime +"+ST.prime);sfx.heavy()},500);
-  G.phase="wait";grid();paintHud();hud();hint("");rsend({t:"pick",k});ga("enligne_case",{tour:G.turn,case:k,points:p})}
+  G.phase="wait";grid();paintHud();hud();hint("");qPush({t:"pick",k,n:G.throws,rd:NET.s.rd});ga("enligne_case",{tour:G.turn,case:k,points:p})}
 /* ---------- dés des autres joueurs, en 3D ----------
    Celui qui lance enregistre le trajet de ses 5 dés (position + rotation, ~25 images/s) et l'envoie avec son lancer :
    chez les autres, les mêmes dés refont exactement le même lancer. Le robot (lancé par le serveur) n'a pas de téléphone :
@@ -1042,7 +1075,7 @@ function netTint(){const s=NET.s,ms=live().sort(byId);if(!s||ms.length!==5||iAct
   const win=new Set(),pl=s.p[s.cur],bt=s.th&&pl?best(pl.sc,s.v):null;if(bt){const u=UPPER.find(x=>x[0]===bt.k);for(let i=0;i<5;i++)if(!u||sl[i]===u[2])win.add(i)}
   ms.forEach((d,i)=>tint(d,held.has(i)?"on":win.has(i)&&s.th?"win":"base"));const p=peek();let n=0;const f=()=>{try{p.scene.render()}catch(e){}if(++n<6)requestAnimationFrame(f)};f()}
 /* chrono du tour : fine barre en haut du tapis + secondes pour moi */
-function netTick(){const s=NET.s,bar=$("#sNetT");if(!s||s.ph!=="play"||G.phase==="vs"||G.phase==="ready"){bar.hidden=true;return}
+function netTick(){const s=NET.s,bar=$("#sNetT"),off=$("#sNetOff");if(off)off.hidden=!netLag();if(!s||s.ph!=="play"||G.phase==="vs"||G.phase==="ready"){bar.hidden=true;return}
   const pl=s.p[s.cur],tot=TURN+(s.ext?BONUS:0),left=Math.max(0,Math.min(tot,s.dl-sNow()));
   if(pl.ab){bar.hidden=true;return}bar.hidden=false;bar.firstElementChild.style.width=(left/tot*100)+"%";bar.classList.toggle("hot",left<10000);
   bar.querySelector("b").textContent=Math.ceil(left/1000)+" s";
@@ -1059,8 +1092,9 @@ function oppAb(){const pf=$("#sPfB");if(!pf||!root||!root.classList.contains("ne
   pf.classList.toggle("ab",ab||off);let t=pf.querySelector("small");
   if(ab||off){if(!t){t=document.createElement("small");pf.appendChild(t)}t.textContent=ab?"robot":"hors ligne"}else if(t)t.remove()}
 /* revenu après une absence : bouton pour reprendre la main */
-function backBar(){const b=$("#sBackNet"),s=NET.s,pl=s&&s.p[NET.me];const show=!!(pl&&pl.ab&&!pl.left&&s.ph==="play");b.hidden=!show}
-function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);$("#sNetT").hidden=true;
+function backBar(){const b=$("#sBackNet"),s=NET.s,pl=s&&s.p[NET.me];const show=!!(pl&&pl.ab&&!pl.left&&s.ph==="play");b.hidden=!show;
+  if(!show)NET.wantBack=false;const bt=b.querySelector("button");if(bt)bt.textContent=NET.wantBack?"Reprise…":"Reprendre la partie"}
+function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);$("#sNetT").hidden=true;$("#sNetOff").hidden=true;NET.out=[];NET.wantBack=false;
   const s=NET.s,rank=(s.ev&&s.ev.rank&&s.ev.rank.length?s.ev.rank:s.p.map((_,i)=>i).sort((a,b)=>s.p[b].tot-s.p[a].tot)),place=rank.indexOf(NET.me),stay=s.p.filter(x=>!x.bot&&!x.left),top=stay.length?Math.max(...stay.map(x=>x.tot)):-1,mine=s.p[NET.me],won=!mine.left&&mine.tot===top&&!(s.ev&&s.ev.abandon);
   saveRoom(null);busy();paintHud();chips();hud();hint("");say("");
   ga("enligne_partie_fin",{joueurs:s.p.length,place:place+1,score:s.p[NET.me].tot,abandon:s.ev&&s.ev.abandon?"oui":"non"});
@@ -1072,11 +1106,11 @@ function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.time
     <p class="srank1" id="nBilan">${(s.h0||0)>=2?"Classement en ligne : mise à jour…":"Partie contre le robot : elle ne compte pas au classement."}</p>
     <button class="sbtn gold" id="nAgain" type="button">Rejouer en ligne</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
     m=>{if((s.h0||0)>=2)setTimeout(()=>loadNRank(true,()=>bilan()),2500);m.querySelector("#nAgain").onclick=()=>{ga("enligne_rejouer");$("#sModal").hidden=true;netClose();close();setTimeout(quick,300)};m.querySelector("#sBack").onclick=()=>{netClose();close()}})},1800)}
-function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
+function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;NET.out=[];NET.outKey="";NET.wantBack=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
   clearInterval(NET.ping);const pf=$("#sPfB");if(pf){pf.classList.remove("ab");const t=pf.querySelector("small");if(t)t.remove()}
-  if(root){root.classList.remove("net","multi");$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetT").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
+  if(root){root.classList.remove("net","multi");$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetT").hidden=true;$("#sNetOff").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
 /* lecture seule pour les tests automatiques : dernier état reçu du serveur */
-try{Object.defineProperty(window,"__yamsNet",{get:()=>NET.s?JSON.parse(JSON.stringify({room:NET.room,ext:NET.s.ext,v:NET.s.v,cur:NET.s.cur,me:NET.me,ev:NET.s.ev&&{k:NET.s.ev.k,v:NET.s.ev.v}})):null})}catch(e){}
+try{Object.defineProperty(window,"__yamsNet",{get:()=>NET.s?JSON.parse(JSON.stringify({room:NET.room,out:NET.out.length,lag:netLag(),th:NET.s.th,ext:NET.s.ext,v:NET.s.v,cur:NET.s.cur,me:NET.me,ev:NET.s.ev&&{k:NET.s.ev.k,v:NET.s.ev.v}})):null})}catch(e){}
 function netQuit(){modal(`<h3 class="sark">Quitter ?</h3><p>Le robot jouera à ta place jusqu'à la fin de la partie.</p>
   <button class="sbtn gold" id="sStay" type="button">Continuer la partie</button><button class="sbtn" id="sLeave" type="button">Quitter</button>`,
   m=>{m.querySelector("#sStay").onclick=()=>{$("#sModal").hidden=true};m.querySelector("#sLeave").onclick=()=>{ga("enligne_abandon",{tour:G.turn});rsend({t:"leave"});setTimeout(()=>{netClose();close()},150)}})}

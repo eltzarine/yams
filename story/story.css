@@ -305,6 +305,10 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .ntime b{position:absolute;right:0;top:9px;font:400 11px/1 "Bungee",sans-serif;color:#F4EFE3;text-shadow:0 1px 2px #000}
 .story .ntime.hot b{color:#ffb13b;animation:sglow .5s ease-in-out infinite}
 
+/* connexion perdue : petite pastille sous le chrono, le temps que l'appli se reconnecte */
+.story .noff{position:absolute;left:50%;top:22px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:rgba(20,16,14,.82);border:1px solid rgba(255,177,59,.55);font:600 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffb13b;white-space:nowrap;pointer-events:none;image-rendering:auto}
+.story .noff[hidden]{display:none}
+.story .noff i{width:8px;height:8px;border-radius:50%;background:#ffb13b;animation:sglow .7s ease-in-out infinite}
 /* absent : écran grisé, « Reprendre la partie » au centre (le jeu continue derrière, en gris) */
 .story .nabs{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:24px;background:rgba(20,16,14,.55);-webkit-backdrop-filter:grayscale(1) brightness(.75);backdrop-filter:grayscale(1) brightness(.75);image-rendering:auto}
 .story .nabs[hidden]{display:none}
