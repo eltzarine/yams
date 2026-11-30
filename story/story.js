@@ -626,7 +626,7 @@ async function share(btn,a,b,won,bs){const app=location.origin+location.pathname
   try{await navigator.clipboard.writeText(text+" "+url);sent("copie","envoye");btn.textContent="Copié ! Colle-le où tu veux"}catch(e){sent("copie","echec");btn.textContent="Partage indisponible"}}
 function modal(html,bind){const m=$("#sModal"),bx=$("#sBox");bx.innerHTML=html;m.hidden=false;if(bind)bind(bx);const f=bx.querySelector("button");if(f)f.focus()}
 function askQuit(){if(CH===4&&G.phase!=="end"&&G.phase!=="off")return netQuit();if(G.phase==="end"||(G.phase==="vs"||G.phase==="ready")&&!G.throws&&G.turn===1&&!Object.keys(G.me).length){G.phase="off";clearTimeout(vsT);return close()}
-  modal(`<h3 class="sark">Quitter le combat ?</h3><p>Tu abandonnes face à ${B().nom}. Ce combat ne comptera pas.</p>
+  modal(`<h3 class="sark">Quitter le combat ?</h3><p>Tu abandonnes ce combat contre ${B().court}.</p>
   <button class="sbtn red" id="sLeave" type="button">Quitter le combat</button><button class="sbtn" id="sStay" type="button">Continuer le combat</button>`,
   m=>{m.querySelector("#sStay").onclick=()=>{$("#sModal").hidden=true};m.querySelector("#sLeave").onclick=()=>{ga("histoire_abandon",{boss:B().id,tour:G.turn,score:total(G.me),boss_score:total(G.bot),ecart:total(G.me)-total(G.bot),...stats()});close()}})}
 function gear(){modal(`<h3 class="sark">Réglages</h3>
@@ -896,7 +896,7 @@ function waitUI(searching){if(!wEl){wEl=document.createElement("div");wEl.classN
   wEl.classList.toggle("seul",seul);
   const msg=!s?"Recherche d'une partie…":seul?"En attente d'adversaires. Invite tes potes, ou joue contre le robot en attendant."
     :me&&me.rdy?`Tu es prêt. On lance dès que tout le monde l'est (${nR}/${here.length}).`:`Touche « Prêt » quand tu veux lancer la partie (${nR}/${here.length} prêts).`;
-  wEl.innerHTML=`<div class="nw-box"><small>Jouer en ligne</small><h2 class="sark">Partie rapide</h2><p>${msg}</p>
+  wEl.innerHTML=`<img class="nw-logo" src="${typeof LOGO==="string"?LOGO:"logo-yams-club.webp"}" alt="Yam’s Club" width="1086" height="362"><div class="nw-box"><small>Jouer en ligne</small><h2 class="sark">Partie rapide</h2><p>${msg}</p>
     <div class="nw-seats">${[0,1,2,3].map(i=>{const p=ps[i];return p?`<div class="nw-seat on${i===NET.me?" me":""}${p.rdy&&p.on?" rdy":""}${p.on?"":" off"}">${avSvg(p.av,56,p.ps)}<b>${E(i===NET.me?"Toi":p.ps)}</b><em>${!p.on?"hors ligne":p.rdy?"✓ prêt":"…"}</em></div>`:`<div class="nw-seat"><span class="nav q">?</span><b>…</b></div>`}).join("")}</div>
     ${s&&!seul?`<button class="sbtn${me&&me.rdy?"":" gold"} nw-rdy" data-a="rdy" type="button">${me&&me.rdy?"Je ne suis plus prêt":"Prêt !"}</button>`:""}
     ${s&&seul&&ps.length===1?`<button class="sbtn gold" data-a="bot" type="button">Jouer contre le robot</button>`:""}

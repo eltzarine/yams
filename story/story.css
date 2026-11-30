@@ -335,7 +335,7 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .nwait[hidden]{display:none}
 .nwait .nw-box{width:100%;max-width:360px;text-align:center;image-rendering:auto}
 .nwait small{display:block;font:600 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#E9B949}
-.nwait h2{margin:6px 0 8px;font-size:40px;transform:skewX(-10deg);font-family:"Bungee","Barlow Condensed",sans-serif;font-weight:400;color:var(--gold);-webkit-text-stroke:1px #4A1404;text-shadow:0 2px 0 #C4320A,0 3px 0 #4A1404}
+.nwait h2{margin:6px 0 8px;font-size:28px;transform:skewX(-10deg);font-family:"Bungee","Barlow Condensed",sans-serif;font-weight:400;color:var(--gold);-webkit-text-stroke:1px #4A1404;text-shadow:0 2px 0 #C4320A,0 3px 0 #4A1404}
 .nwait p{margin:0 0 16px;color:#e8dcc4;font-size:16px;line-height:1.4}
 .nwait .nw-seats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
 .nwait .nw-seat{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
@@ -418,3 +418,7 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .arcband .arch{display:flex;align-items:baseline;gap:10px;margin:0 2px}
 .arcband .arch b{font:400 18px/1 "Bungee","Barlow Condensed",sans-serif;color:var(--gold)}
 .arcband .arch span{font-size:14px;color:#C8B48F}
+
+/* repasse : bouton des bornes sur une ligne ; salle d'attente avec le logo en tête, comme les autres écrans arcade */
+.storybox button{letter-spacing:.06em;white-space:nowrap;max-width:100%}
+.nwait .nw-logo{position:absolute;left:12px;top:calc(10px + env(safe-area-inset-top,0px));height:44px;width:auto;image-rendering:auto}

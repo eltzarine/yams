@@ -768,7 +768,9 @@ thead th .gtag{display:block;font-size:12px;line-height:1.1;margin:1px 0 0}
 .bioart{display:grid;place-items:center;margin:4px 0 18px;color:var(--felt)}
 .bioart .ic{width:72px;height:72px;stroke-width:1.6}
 .acc.welcome{text-align:center;align-items:stretch;padding-top:8px}
-.acc.welcome .wdice{font-size:56px;line-height:1;margin:0 0 6px}
+.acc.welcome .wdice{line-height:0;margin:0 0 8px}.acc.welcome .wdice svg{width:64px;height:64px;border-radius:var(--r-m);background:#2b5a3a}
+.tro{color:#B8860B;vertical-align:-3px;margin-right:2px}
+.tg.n6 .tc .nm{font-size:14px}
 /* ---------- saison de Noël : le Faux Père Noël ---------- */
 /* présentation Christmas : la scène du vol (≈ 4 s), puis le texte */
 .sov.xmas{background:linear-gradient(rgba(10,14,36,.55),rgba(10,14,36,.92) 55%),url(story/noel_stage.png) center top/cover;image-rendering:pixelated}
@@ -1889,7 +1891,7 @@ function histHTML(){
   <div class="tiles"><div><b>${HIST.length}</b><small>Partie${HIST.length>1?"s":""} jouée${HIST.length>1?"s":""}</small></div><div><b>${st?fmtAvg(st.avg):"–"}</b><small>Moyenne</small></div><div><b>${yams}</b><small>Yams réussi${yams>1?"s":""}</small></div></div>
   ${rec?`<div class="allrec"><div><span class="tag">Toutes saisons</span><span class="lb">Record absolu${rec.n?` · <strong>${nm(rec.n)}</strong>`:""}</span></div><b>${rec.t}</b></div>`:""}
   <div class="hsec">Parties de la saison</div>
-  <ul class="hist">${HIST.map(g=>`<li><div class="hd"><b>🏆 ${nm(g.winner)} · ${g.top}</b><small>${esc(fmtDate(g.date))}</small></div>
+  <ul class="hist">${HIST.map(g=>`<li><div class="hd"><b>${TROPHY_ICON} ${nm(g.winner)} · ${g.top}</b><small>${esc(fmtDate(g.date))}</small></div>
     <div class="rk">${(g.ranking||[]).map((x,i)=>i?`${nm(x.n)} ${x.t}`:`<strong>${nm(x.n)} ${x.t}</strong>`).join(" · ")}</div>
     ${g.sheet?`<button class="see" data-see="${esc(g.id)}">Voir la feuille →</button>`:""}</li>`).join("")}</ul>
   ${HIST.some(g=>!g.sheet)?`<p class="hint">La feuille détaillée n'existe pas pour les plus anciennes parties.</p>`:""}
@@ -1922,7 +1924,7 @@ function openPastSheet(g){
   const best=Math.max(...tot.map(t=>t.total));
   const cells=i=>P.map(x=>`<td class="cell ${x.v[i]===0?"zero":""}">${x.v[i]}</td>`).join("");
   openSheet(`<div class="hv">${CLOSE}<button class="back" id="hvBack">← Saison</button>
-    <h3 id="sheetTitle">🏆 ${nm(g.winner)} · ${g.top}</h3><div class="sub">${esc(fmtDate(g.date))}</div>
+    <h3 id="sheetTitle">${TROPHY_ICON} ${nm(g.winner)} · ${g.top}</h3><div class="sub">${esc(fmtDate(g.date))}</div>
     ${boardHTML(P.map((x,p)=>`<th scope="col" class="${tot[p].total===best?"lead":""}">${nm(x.n)}</th>`).join(""),UPPER.map((_,i)=>cells(i)),LOWER.map((_,i)=>cells(i+6)),tot,t=>t.prime?`<td class="got">+${t.prime}</td>`:`<td>–</td>`,"Prime")}</div>`,
   sh=>{sh.querySelector("#hvBack").onclick=openHist;sh.scrollTop=0});
   ui.sheet="histview";
@@ -1993,6 +1995,7 @@ const GEAR_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const NEW_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>`;
 const SHARE_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>`;
 const QUIT_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+const TROPHY_ICON=`<svg class="tro" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/></svg>`;
 const DICE_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/></svg>`;
 const USER_ICON=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>`;
 const QR_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>`;
@@ -2495,7 +2498,7 @@ function renderView(){
     let bar;
     if(over){
       const r=S.players.map((n,p)=>({n,t:tot[p].total})).sort((a,b)=>b.t-a.t);
-      bar=`<div class="on">Partie terminée · ${esc(VIEW)}</div><div class="who">${r[1]&&r[1].t===r[0].t?`Égalité à ${r[0].t} points`:`🏆 ${nm(r[0].n)} gagne`}</div>
+      bar=`<div class="on">Partie terminée · ${esc(VIEW)}</div><div class="who">${r[1]&&r[1].t===r[0].t?`Égalité à ${r[0].t} points`:`${TROPHY_ICON} ${nm(r[0].n)} gagne`}</div>
         <ol class="rank">${r.map((x,i)=>`<li><b>${i+1}</b>${typeof avHead==="function"?avHead(x.n):""}<span>${nm(x.n)}</span><em>${x.t}</em></li>`).join("")}</ol>`;
     }else{
       bar=`<div class="on"><i aria-hidden="true"></i>En direct · partie ${esc(VIEW)}</div>
@@ -3252,7 +3255,7 @@ function takeLoginNext(){const n=loginNext;loginNext=null;return n&&Date.now()-n
 function afterLogin(){const next=takeLoginNext();closeSheet();toast(`Content de te revoir, ${Acc.pseudo} 🎲`);if(window.splashGo)splashGo();if(next)setTimeout(next,0)}
 
 function accWelcome(){
-  openSheet(`<div class="acc welcome"><div class="wdice" aria-hidden="true">🎲</div>
+  openSheet(`<div class="acc welcome"><div class="wdice" aria-hidden="true">${window.myHeadSVG?myHeadSVG(64):""}</div>
     <h3 id="sheetTitle">Bienvenue, ${esc(Acc.pseudo)}</h3>
     <div class="sub">Ton compte est prêt. Tes prochaines parties compteront pour ton palmarès.${PK_OK?` Tu pourras activer ${BIO_T} dans « Mon compte ».`:""}</div>
     <button class="primary" id="accPlay">Jouer</button></div>`,
@@ -3263,7 +3266,7 @@ function accSignedIn(){
   openSheet(`${CLOSE}<h3 id="sheetTitle">${esc(Acc.pseudo)}</h3>
     <div class="sub">${Acc.email?esc(Acc.email):"Connecté"}</div>
     <div class="acc">
-      <div class="accav">${Acc.avatar?`<span class="avi">${myAvatarSVG(64)}</span>`:`<span class="avi none" aria-hidden="true">🍺</span>`}<div><b>${Acc.avatar?esc(YamsAvatar.parse(Acc.avatar).h.nom):"Pas encore d’avatar <span class=\"new\">Nouveau</span>"}</b><button class="ghost" id="accAv">${Acc.avatar?"Changer d’avatar":"Choisir mon habitué"}</button></div></div>
+      <div class="accav">${Acc.avatar?`<span class="avi">${myAvatarSVG(64)}</span>`:`<span class="avi" aria-hidden="true">${window.myHeadSVG?myHeadSVG(64):""}</span>`}<div><b>${Acc.avatar?esc(YamsAvatar.parse(Acc.avatar).h.nom):"Pas encore d’avatar <span class=\"new\">Nouveau</span>"}</b><button class="ghost" id="accAv">${Acc.avatar?"Changer d’avatar":"Choisir mon habitué"}</button></div></div>
       <div class="accrow"><span>${BIO_ICON}${BIO_T}</span>${!PK_OK?`<small>non disponible ici</small>`:Acc.passkeys?`<small class="on">✓ activé</small>`:`<button class="ghost" id="accBioOn">Activer</button>`}</div>
       <button class="secondary" id="accPriv">Données personnelles</button>
       <button class="secondary" id="accOut">Se déconnecter</button>
