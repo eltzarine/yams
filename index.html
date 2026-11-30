@@ -716,6 +716,10 @@ td.cell.mine{background:color-mix(in srgb,var(--gold) 14%,transparent)}
 .iconbtn.acctbtn.on{border-color:var(--felt);color:var(--felt)}
 .splash .acctchip .av{font-size:16px}
 .backlink{border:0;background:transparent;color:var(--muted);font-weight:600;font-size:16px;padding:0;margin:0 0 12px;height:32px}
+/* titre du bloc Club, sur le modèle du label « Arcade » */
+.choice .clh{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
+.choice .clh h2{margin:0}
+.choice .clh span{font-size:14px;color:var(--muted)}
 .choice .big{height:64px;font-size:22px;display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 0}
 .choice .big svg{width:22px;height:22px}
 .choice .hint{margin-top:16px}
@@ -2264,7 +2268,7 @@ function choiceHTML(){
   ${returnHTML()}
   ${keepHomeHTML()}
   ${window.Noel?Noel.html():""}
-  <div class="setup choice"><h2>On joue ?</h2>
+  <div class="setup choice"><div class="clh"><h2>Classique</h2><span>En vrai, avec ton plateau et tes potes</span></div>
   <button class="primary big" id="cCreate">${DICE_ICON}Créer une partie</button>
   <button class="secondary big" id="cJoin">${QR_ICON}Rejoindre une partie</button>
   <p class="hint">Rejoindre : scanne le QR code ou entre le code. Si la partie n'a pas commencé, tu joues ; sinon, tu la regardes en direct.</p></div>

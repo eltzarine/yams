@@ -9,19 +9,18 @@ def attend(pg,js,ms=20000):
     try:pg.wait_for_function(js,timeout=ms);return True
     except Exception:return False
 def lancer(pg):
-    """double tap sur un coin libre du tapis, attend la fin du lancer (un dé cassé est relancé) ; renvoie le texte affiché"""
-    import re as _re
-    for _ in range(8): # CI lente : les dés cassés y sont plus fréquents, on laisse plus d'essais
-        avant=pg.evaluate(TXT);m=_re.search(r"Lancer ([123])/3",avant)
-        if "cassé" in avant.lower():attendu=r"Lancer [123]/3|rejouer|cassé"
-        elif m and "rejouer" not in avant.lower():attendu="rejouer" if m.group(1)=="2" else "Lancer %d/3"%(int(m.group(1))+1)
-        else:attendu="Lancer 1/3"
-        attendu+="|Défi .*réussi" # le défi peut se valider sur n'importe quel lancer : son message remplace le compteur
-        x,y=coin_libre(pg,"#dice3d");double_tap(pg,x,y);pg.wait_for_timeout(300)
-        parti=attend(pg,f"/{attendu.replace('/',chr(92)+'/')}/i.test({TXT})&&!/Encore un tap/.test({TXT})")
-        pg.wait_for_timeout(500);t=pg.evaluate(TXT)
-        if parti and "cassé" not in t.lower():return t
-        # pas parti (machine lente : les 2 taps trop espacés) ou dé cassé : on retape 2 fois
+    """double tap sur un coin libre du tapis, attend la fin du lancer (un dé cassé est relancé) ; renvoie le texte affiché.
+    On suit les lancers terminés (événements lancer_accueil / lancer_casse du jeu) plutôt que le texte à l'écran :
+    après un dé cassé le texte ne change pas, et retaper trop tôt ou trop tard lançait un lancer de trop sur les machines lentes."""
+    EV="(()=>{const l=(window.dataLayer||[]).filter(e=>e[0]==='event'&&(e[1]==='lancer_accueil'||e[1]==='lancer_casse'));return[l.length,l.length?l[l.length-1][1]:'']})()"
+    t=""
+    for _ in range(12): # CI lente : les dés cassés y sont plus fréquents, et les 2 taps peuvent arriver trop espacés
+        n0=pg.evaluate(EV)[0]
+        x,y=coin_libre(pg,"#dice3d");double_tap(pg,x,y)
+        fini=attend(pg,f"{EV}[0]>{n0}",12000)
+        pg.wait_for_timeout(600);t=pg.evaluate(TXT)
+        if fini and pg.evaluate(EV)[1]=="lancer_accueil":return t
+        # pas parti (2 taps trop espacés) ou dé cassé : on retape 2 fois
     return t
 def garder(pg,d):pg.touchscreen.tap(d["x"],d["y"]);pg.wait_for_timeout(250)
 with sync_playwright() as p:
