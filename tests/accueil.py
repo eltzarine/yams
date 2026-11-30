@@ -56,7 +56,8 @@ with sync_playwright() as p:
             t=lancer(pg)
         reussi="locked" not in pg.get_attribute("#btnPlay","class")
     ok(reussi,f"défi 1 réussi en {tours} tour(s) : bouton « Entrer au Yam's Club » débloqué")
-    ok(attend(pg,"/Défi 2\\/20/i.test(document.getElementById('postit').innerText)",8000),"post-it suivant : défi 2/20")
+    # un lancer chanceux peut valider le défi 2 dans la foulée (brelan) : le post-it est alors déjà au défi 3
+    ok(attend(pg,"/Défi ([2-9]|1\\d|20)\\/20/i.test(document.getElementById('postit').innerText)",8000),"post-it suivant : défi 2/20 (ou plus loin) "+pg.inner_text("#postit")[:14])
     pg.click("#btnPlay");pg.wait_for_timeout(1500)
     if pg.locator("#pcGuest").count():pg.click("#pcGuest");pg.wait_for_timeout(1500)
     ok(pg.locator("#cCreate").count()==1 and pg.locator("#storyBox").count()==1,"entrée au club : créer une partie et mode histoire")
