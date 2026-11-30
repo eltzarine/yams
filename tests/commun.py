@@ -72,7 +72,10 @@ def fin(nom):
     print(nom+" : OK")
 
 # les 5 dés du tapis 3D (accueil ou combat, c'est le même tapis) : identifiant, valeur, position à l'écran, teinte (base, on = gardé, win, ko)
-DES="""async()=>{const b=await yamsDice.ready(),p=yamsDice.peek();if(!b||!p)return[];const rs=b.getRollResults()[0],vals=rs?rs.rolls:[];
+# le tapis visible : celui du combat s'il est ouvert (le combat peut avoir son propre tapis si celui de l'accueil a tardé à charger)
+DES="""async()=>{const b=await yamsDice.ready(),st=document.getElementById('story'),inS=st&&!st.hidden;
+  const w=inS&&(globalThis.__yamsWorlds||[]).map(x=>x.yamsPeek()).find(x=>x.canvas&&x.canvas.closest&&x.canvas.closest('#sdice'));
+  const p=w||yamsDice.peek();if(!p)return[];const hp=yamsDice.peek(),rs=b&&hp&&p.canvas===hp.canvas?b.getRollResults()[0]:null,vals=rs?rs.rolls:[];
   const m=p.scene.getTransformMatrix().m,cv=p.canvas,cr=cv.getBoundingClientRect(),W=cv.clientWidth,H=cv.clientHeight;
   const pr=(x,y,z)=>{const X=x*m[0]+y*m[4]+z*m[8]+m[12],Y=x*m[1]+y*m[5]+z*m[9]+m[13],w=x*m[3]+y*m[7]+z*m[11]+m[15];return[(X/w+1)/2*W+cr.left,(1-Y/w)/2*H+cr.top]};
   return Object.values(p.dice).filter(d=>d.mesh&&d.mesh.rotationQuaternion&&d.config&&d.config.rollId!=null).map(d=>{const o=d.mesh.position,
