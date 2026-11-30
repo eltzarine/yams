@@ -133,7 +133,9 @@ export class Room extends DurableObject {
     /* reconnexion en cours de partie : rien n'a changé dans la partie, donc pas de nouvel état (sinon tout le monde
        rejouerait le dernier coup). Il reçoit l'état actuel, marqué « sync » ; les autres le revoient juste en ligne. */
     if (i >= 0 && (s.ph === "play" || s.ph === "end")) {
-      if (me.av && s.p[i].av !== me.av) { s.p[i].av = me.av; await this.ctx.storage.put("s", s); }
+      if (s.ph === "play") s.p[i].rc = (s.p[i].rc || 0) + 1; // fiche de la partie : reconnexions
+      if (me.av && s.p[i].av !== me.av) s.p[i].av = me.av;
+      await this.ctx.storage.put("s", s);
       this.broadcast(server);
       return accept101(client);
     }
@@ -181,8 +183,10 @@ export class Room extends DurableObject {
     const s = this.s; s.seq++;
     const rank = s.ph === "end" && !s.ranked && (s.h0 || 0) >= 2;
     if (rank) s.ranked = true;
+    /* fin d'une partie qui a vraiment commencé : sa fiche part dans la même écriture que le classement */
+    const fiche = s.ph === "end" && s.t0 && !s.logged ? (s.logged = true, ficheDe(s, rank)) : null;
     await this.ctx.storage.put("s", s);
-    if (rank) this.ctx.waitUntil(rankWrite(this.env, results(s)).catch(e => console.log("classement", e && e.message)));
+    if (rank || fiche) this.ctx.waitUntil(rankWrite(this.env, rank ? results(s) : [], fiche).catch(e => console.log("classement", e && e.message)));
     await this.schedule();
     this.broadcast();
     if (lobby) await this.toLobby();
@@ -203,6 +207,7 @@ export class Room extends DurableObject {
     const s = this.s;
     s.ph = "play"; s.stage = STAGES[crypto.getRandomValues(new Uint8Array(1))[0] % STAGES.length];
     s.h0 = s.p.filter(x => !x.bot).length; // joueurs humains au départ (le classement ne compte que les parties à 2 humains ou plus)
+    s.t0 = Date.now(); // début de la partie (fiche parties_enligne)
     s.cur = 0; s.rd = 1; this.turn(ms(VS_MS));
     s.ev = { k: "start" };
   }
@@ -258,7 +263,7 @@ export class Room extends DurableObject {
     if (s.bot && t >= s.bot - 20) { this.botStep(); return this.commit(); }
     if (!pl.ab && t >= s.dl - 20) {
       /* 30 s écoulées : le joueur passe absent, le robot finit son tour (avec les dés déjà sortis) */
-      pl.ab = true; s.ev = { k: "absent", p: s.cur }; s.bot = t + ms(600);
+      pl.ab = true; pl.to = (pl.to || 0) + 1; s.ev = { k: "absent", p: s.cur }; s.bot = t + ms(600);
       log("chrono", { salle: s.id, ps: pl.ps, rd: s.rd, lancers: s.th, enligne: this.online().has(pl.uid) });
       return this.commit();
     }
@@ -301,7 +306,7 @@ export class Room extends DurableObject {
       }
       case "back": {
         if (!pl.ab || pl.left) return;
-        pl.ab = false; s.ev = { k: "back", p: i }; log("retour", { salle: s.id, ps: pl.ps, rd: s.rd });
+        pl.ab = false; pl.bk = (pl.bk || 0) + 1; s.ev = { k: "back", p: i }; log("retour", { salle: s.id, ps: pl.ps, rd: s.rd });
         /* revenu pendant son propre tour avant que le robot ait lancé : il reprend la main */
         if (s.ph === "play" && i === s.cur && s.th === 0) { s.bot = 0; s.dl = Math.max(s.dl, Date.now() + ms(15000)); }
         return this.commit();
@@ -337,6 +342,7 @@ export class Room extends DurableObject {
   /* réponse à un seul téléphone : l'état actuel, « sync » (coup déjà reçu) ou « nack » (coup refusé : il se recale) */
   nack(ws, sync, m) {
     const on = this.online(), a = ws.deserializeAttachment() || {}, s = this.s, i = s.p.findIndex(x => x.uid === a.uid);
+    if (!sync && m && s.p[i]) s.p[i].nk = (s.p[i].nk || 0) + 1;
     if (!sync && m) log("refus", { salle: s.id, ps: s.p[i] && s.p[i].ps, coup: m.t, n: m.n, lancers: s.th, rd: s.rd, main: i === s.cur, absent: !!(s.p[i] && s.p[i].ab) });
     send(ws, { t: "s", s: this.pub(on), me: i, now: Date.now(), ...(sync ? { sync: true } : { nack: true }) });
   }
@@ -346,6 +352,7 @@ export class Room extends DurableObject {
     const a = ws.deserializeAttachment() || {};
     { const pl = s.p.find(x => x.uid === a.uid); log("coupure", { salle: s.id, ps: pl && pl.ps, ph: s.ph, code, propre: !!clean, autre: this.online().has(a.uid) }); }
     if (this.online().has(a.uid)) return; // encore connecté ailleurs
+    { const pl = s.p.find(x => x.uid === a.uid); if (pl && s.ph === "play") { pl.cp = (pl.cp || 0) + 1; await this.ctx.storage.put("s", s); } }
     /* salle d'attente : il garde sa place (appli mise de côté le temps d'envoyer l'invitation, réseau coupé…) et apparaît
        hors ligne ; la partie peut démarrer sans lui. Seul « Annuler » libère la place. */
     if (s.ph === "wait") { if (this.maybeStart()) return this.commit(true); this.broadcast(); return this.toLobby(); }
@@ -372,8 +379,8 @@ async function fsToken(env) {
   const d = await r.json(); if (!d.access_token) throw new Error("jeton " + r.status);
   fsTok = { t: d.access_token, exp: Date.now() + (d.expires_in || 3600) * 1000 }; return fsTok.t;
 }
-export async function rankWrite(env, res) {
-  if (!res.length) return;
+export async function rankWrite(env, res, fiche) {
+  if (!res.length && !fiche) return;
   const tok = await fsToken(env); if (!tok) return;
   const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || "{}"), proj = env.FIREBASE_PROJECT || sa.project_id;
   const doc = `projects/${proj}/databases/(default)/documents`;
@@ -386,7 +393,34 @@ export async function rankWrite(env, res) {
       { fieldPath: "record", maximum: { integerValue: String(Math.max(0, Math.min(1200, r.score | 0))) } },
       { fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }],
   }));
+  if (fiche) writes.push({ update: { name: `${doc}/parties_enligne/${fiche.id}`, fields: fsVal(fiche.d).mapValue.fields },
+    updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }] });
   const r = await fetch(`${env.FS_BASE || "https://firestore.googleapis.com/v1"}/${doc}:commit`, { method: "POST",
     headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify({ writes }), signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error("firestore " + r.status + " " + (await r.text()).slice(0, 200));
+}
+
+/* ======================= Fiche de chaque partie en ligne =======================
+   parties_enligne/{salle}_{début} dans Firestore, écrite par le serveur seul en fin de partie, dans la même écriture que
+   le classement (pas de requête en plus pour une partie classée ; une seule pour une partie contre le robot). Sert à l'audit :
+   durée, joueurs, scores, et la qualité de la partie (reconnexions, coupures, tours joués par le robot à la place d'un absent,
+   coups refusés, retours). Les règles Firestore interdisent toute lecture ou écriture depuis l'appli. */
+const n0 = x => x | 0;
+export function ficheDe(s, classee) {
+  const fin = s.end || Date.now(), stay = s.p.filter(x => !x.left), top = stay.length ? Math.max(...stay.map(x => total(x.sc))) : -1;
+  const ab = !!(s.ev && s.ev.abandon);
+  return { id: `${s.id}_${s.t0}`, d: {
+    salle: s.id, date: new Date(s.t0).toISOString(), fin: new Date(fin).toISOString(), duree_s: Math.max(0, Math.round((fin - s.t0) / 1000)),
+    decor: s.stage || "", tours: Math.min(n0(s.rd), ROUNDS), humains: n0(s.h0), robot: s.p.some(x => x.bot), classee: !!classee, abandon: ab,
+    joueurs: s.p.map(x => ({ ps: String(x.ps || "").slice(0, 30), uid: x.bot ? "" : String(x.uid || ""), robot: !!x.bot, score: total(x.sc),
+      gagne: !x.left && total(x.sc) === top && !ab, quitte: !!x.left, cases: Object.keys(x.sc || {}).length,
+      tours_robot: n0(x.to), reconnexions: n0(x.rc), coupures: n0(x.cp), refus: n0(x.nk), retours: n0(x.bk) })) } };
+}
+function fsVal(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === "boolean") return { booleanValue: v };
+  if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === "string") return { stringValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(fsVal) } };
+  return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fsVal(x)])) } };
 }

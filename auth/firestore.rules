@@ -155,6 +155,10 @@ service cloud.firestore {
     // il ne bouge que si le record change.
     // Classement du jeu en ligne : victoires, défaites, record. Écrit uniquement par le mini-serveur (compte de service),
     // à la fin de chaque partie hébergée sur le serveur ; lisible par tous.
+    // fiche de chaque partie en ligne : écrite par le serveur seul (compte de service), lue seulement pour l'audit
+    match /parties_enligne/{id} {
+      allow read, write: if false;
+    }
     match /classement_enligne/{uid} {
       allow read: if true;
       allow write: if false;

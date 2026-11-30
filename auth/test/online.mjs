@@ -156,9 +156,16 @@ ok(await until(() => rb2.s.ph === "end" || ra.closed), "tout le monde est parti 
 const fw = async () => (await (await fetch("http://127.0.0.1:8797/writes")).json());
 ok(await until(() => true) && (await (async () => { for (let i = 0; i < 40; i++) { if ((await fw()).length) return true; await wait(100) } return false })()), "fin de partie à 2 joueurs : classement écrit par le serveur");
 const w1 = (await fw())[0], ws1 = w1.body.writes;
-ok(w1.auth === "Bearer tok" && /classement_enligne/.test(ws1[0].update.name) && ws1.length === 2, "une ligne par joueur dans classement_enligne");
-ok(ws1.every(x => x.updateTransforms[0].fieldPath === "defaites"), "partie quittée : défaite pour chacun");
-ok(ws1.some(x => x.update.fields.pseudo.stringValue === a.ps) && ws1.every(x => x.updateTransforms.some(t => t.fieldPath === "record")), "pseudo et record envoyés");
+const rk1 = ws1.filter(x => /classement_enligne/.test(x.update.name)), fi1 = ws1.find(x => /parties_enligne/.test(x.update.name));
+ok(w1.auth === "Bearer tok" && rk1.length === 2, "une ligne par joueur dans classement_enligne");
+ok(rk1.every(x => x.updateTransforms[0].fieldPath === "defaites"), "partie quittée : défaite pour chacun");
+const F1 = fi1 && fi1.update.fields, J1 = F1 && F1.joueurs.arrayValue.values.map(v => v.mapValue.fields);
+ok(!!fi1 && ws1.length === 3, "fiche de la partie dans la même écriture que le classement");
+ok(F1 && F1.classee.booleanValue === true && F1.abandon.booleanValue === true && F1.humains.integerValue === "2" && F1.robot.booleanValue === false
+  && /^\d{4}-\d\d-\d\dT/.test(F1.date.stringValue) && fi1.updateTransforms[0].fieldPath === "createdAt", "fiche : date, abandon, partie classée");
+ok(J1 && J1.length === 2 && J1.every(j => j.quitte.booleanValue === true && j.gagne.booleanValue === false) && J1.some(j => j.ps.stringValue === a.ps)
+  && J1.some(j => +j.refus.integerValue >= 2) && J1.some(j => +j.reconnexions.integerValue >= 1), "fiche : joueurs, coups refusés et reconnexions comptés");
+ok(rk1.some(x => x.update.fields.pseudo.stringValue === a.ps) && rk1.every(x => x.updateTransforms.some(t => t.fieldPath === "record")), "pseudo et record envoyés");
 
 /* ---------- 4 joueurs : prêts, et un téléphone qui ne répond plus ne bloque pas le départ ---------- */
 const go4 = await client("/ws/lobby", d.token), le = await client("/ws/lobby", e.token);
@@ -229,6 +236,10 @@ ok(await until(() => solo.s.ph === "end", 10000), "fin de partie après 13 tours
 ok(Object.keys(solo.s.p[0].sc).length === 13 && Object.keys(solo.s.p[1].sc).length === 13, "13 cases remplies pour chacun");
 ok(solo.s.ev.k === "end" && solo.s.ev.rank.length === 2, "classement de fin envoyé");
 await wait(500);
-ok(!(await fw()).some(w => w.body.writes.some(x => x.update.fields.pseudo.stringValue === c.ps)), "partie contre le robot : ne compte pas au classement");
+ok(!(await fw()).some(w => w.body.writes.some(x => /classement_enligne/.test(x.update.name) && x.update.fields.pseudo.stringValue === c.ps)), "partie contre le robot : ne compte pas au classement");
+const fiR = (await fw()).flatMap(w => w.body.writes).find(x => /parties_enligne/.test(x.update.name) && x.update.fields.robot.booleanValue === true
+  && x.update.fields.joueurs.arrayValue.values.some(v => v.mapValue.fields.ps.stringValue === c.ps));
+ok(!!fiR && fiR.update.fields.classee.booleanValue === false && fiR.update.fields.tours.integerValue === "13"
+  && fiR.update.fields.joueurs.arrayValue.values.every(v => v.mapValue.fields.cases.integerValue === "13"), "partie contre le robot : fiche écrite (non classée, 13 tours)");
 console.log(fails ? `\n${fails} échec(s)` : "\nTout est bon");
 process.exit(fails ? 1 : 0);
