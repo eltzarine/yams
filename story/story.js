@@ -99,7 +99,7 @@ const rankBox=(bs="nico")=>{loadRank(false,bs);const R=RANK[bs];if(!R||!R.length
 function openRank(bs="nico"){if(typeof openSheet!=="function")return;const R=RANK[bs],u=uid(),i=u&&R?R.findIndex(x=>x.u===u):-1;
   const body=!R?`<p class="hint">Chargement…</p>`:!R.length?`<p class="hint">Personne n'a encore affronté ${RNOM[bs].le}. À toi l'honneur !</p>`
     :`<ol class="rank">${R.map((x,k)=>rankRow(x,k,u,bs)).join("")}</ol>${i<0&&u&&view(bs).record?`<p class="hint">Tu n'es pas encore dans les ${R.length} premiers.</p>`:""}`;
-  openSheet(`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Classement contre ${RNOM[bs].le}</h3><div class="sub" id="${bs}Rank">Meilleur score de chaque joueur, défaites comprises. ✓ = a battu ${RNOM[bs].court}. À égalité, le premier arrivé passe devant.</div>${body}`);
+  openSheet(`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Classement contre ${RNOM[bs].le}</h3><div class="sub" id="${bs}Rank">Meilleur score de chaque joueur, défaites comprises. ✓ = a battu ${RNOM[bs].court}. À égalité, le premier arrivé passe devant.</div>${body}`,null,true);
   ga("histoire_classement_ouvert",{boss:bs})}
 /* fin de combat : ta place et le prochain joueur à dépasser (d'après ton record, la nouvelle partie comprise) */
 const rankLine=(bs="nico")=>{const u=uid(),R=RANK[bs];if(!u||!R)return"";const best=view(bs).record;if(!best)return"";
@@ -204,7 +204,7 @@ function open(ch){
   vs();const gen=G.gen;Promise.resolve(initDice()).then(bx=>{if(bx&&G.gen===gen&&G.phase!=="off")skinOn(b.id)});ga("histoire_debut",{boss:b.id});busy();
 }
 /* avatar « habitué » du joueur s'il en a choisi un, sinon son initiale */
-const myAv=s=>typeof window.myAvatarSVG==="function"?window.myAvatarSVG(s):"";
+const myAv=s=>typeof window.myHeadSVG==="function"?window.myHeadSVG(s):typeof window.myAvatarSVG==="function"?window.myAvatarSVG(s):"";
 function names(){const n=me(),av=myAv(34);$("#sAcct .an").textContent=n;$("#sAcct").setAttribute("aria-label","Mon compte : "+n);
   $("#sAcct > span:first-child").outerHTML=av?`<span class="sav">${myAv(26)}</span>`:`<span class="sui" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>`;
   $("#sPfMe").innerHTML=av?`<div class="av">${av}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`;$("#sNmMe").textContent=n}
@@ -783,7 +783,8 @@ const NET={out:[],outKey:"",wantBack:false,rx:0,ping:0,lob:null,lobT:0,lobN:null
 const myUid=()=>{try{return Acc.user&&meName()?Acc.user.uid:null}catch(e){return null}};
 const myAvCode=()=>{try{return Acc.avatar||""}catch(e){return""}};
 const avSvg=(code,size,name)=>{const sv=code&&window.YamsAvatar?YamsAvatar.svg(code,size):"";
-  return sv?`<span class="nav">${sv}</span>`:`<span class="nav ini">${E(String(name||"?")[0].toUpperCase())}</span>`};
+  const an=!sv&&window.YamsAvatar&&YamsAvatar.anon?YamsAvatar.anon(name,size):"";
+  return sv||an?`<span class="nav">${sv||an}</span>`:`<span class="nav ini">${E(String(name||"?")[0].toUpperCase())}</span>`};
 async function idTok(){try{const a=typeof fbAuth==="function"&&fbAuth(),u=a&&a.currentUser;return u&&myUid()?await u.getIdToken():null}catch(e){return null}}
 const saveRoom=id=>{try{id?localStorage.setItem(NKEY_ROOM,JSON.stringify({id,u:myUid(),t:Date.now()})):localStorage.removeItem(NKEY_ROOM)}catch(e){}};
 const savedRoom=()=>{try{const r=JSON.parse(localStorage.getItem(NKEY_ROOM)||"null");return r&&r.u===myUid()&&Date.now()-r.t<2*3600e3?r.id:null}catch(e){return null}};
@@ -1141,7 +1142,7 @@ function bindNRank(){const rk=document.getElementById("netRankBox");if(!rk)retur
 function openNRank(){if(typeof openSheet!=="function")return;const u=myUid();
   const body=!NRANK?`<p class="hint">Chargement…</p>`:!NRANK.length?`<p class="hint">Personne n'a encore fini de partie en ligne. Lance une partie rapide !</p>`
     :`<ol class="rank nrk">${NRANK.map((x,k)=>nrRow(x,k,u)).join("")}</ol>`;
-  openSheet(`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Classement en ligne</h3><div class="sub" id="netRankAll">Victoires et défaites des parties en ligne à 2 joueurs ou plus (pas contre le robot). Quitter une partie compte comme une défaite. ★ = meilleur score.</div>${body}`);
+  openSheet(`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Classement en ligne</h3><div class="sub" id="netRankAll">Victoires et défaites des parties en ligne à 2 joueurs ou plus (pas contre le robot). Quitter une partie compte comme une défaite. ★ = meilleur score.</div>${body}`,null,true);
   ga("enligne_classement_ouvert")}
 /* fin de partie : ton bilan en ligne */
 function bilan(){const el=document.getElementById("nBilan"),u=myUid();if(!el||!NRANK)return;const i=NRANK.findIndex(x=>x.u===u);if(i<0){el.textContent="";return}

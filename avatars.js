@@ -185,7 +185,11 @@ function toSVG(g, size, bg) {
 }
 const parse = (code) => { const m = /^([a-z]{2,12}):([0-5])$/.exec(String(code || '')); if (!m) return null; const h = HABITUES.find((x) => x.id === m[1]); return h ? { h, n: +m[2] } : null; };
 const svg = (code, size) => { const p = parse(code); return p ? toSVG(build(p.h, TENUES[p.n][1]), size || 64) : ''; };
-const api = { HABITUES, TENUES, parse, svg, of: (id, n, size) => toSVG(build(HABITUES.find((x) => x.id === id), TENUES[n][1]), size || 64) };
+// tête par défaut (invité, ou compte sans avatar) : silhouette grise à casquette, tenue colorée selon le nom
+SKIN.gris = ['#b9b0a2', '#8f8678'];
+const ANON = { id: 'anon', nom: 'Invité', skin: 'gris', hair: 'rase', hc: '#6b6257', hat: 'casquette', body: 'tshirt', mouth: 'neutre' };
+const anon = (name, size) => { let h = 0; for (const c of String(name || '')) h = (h * 31 + c.codePointAt(0)) >>> 0; return toSVG(build(ANON, TENUES[h % TENUES.length][1]), size || 64); };
+const api = { HABITUES, TENUES, parse, svg, anon, of: (id, n, size) => toSVG(build(HABITUES.find((x) => x.id === id), TENUES[n][1]), size || 64) };
 if (typeof window !== 'undefined') window.YamsAvatar = api;
 if (typeof module !== 'undefined') module.exports = api;
 })();

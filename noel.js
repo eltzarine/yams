@@ -175,11 +175,11 @@ async function shareApp(btn){const url=location.origin+location.pathname.replace
 function openCal(){if(typeof openSheet!=="function")return;const d=day(),op=rd(K_OPEN,[]);if(!op.includes(d)){op.push(d);wr(K_OPEN,op)}
   const b=today();ga("noel_calendrier",{jour:d});
   const doors=Array.from({length:24},(_,i)=>{const n=i+1,c=CAL[n],past=n<d,now=n===d;
-    return`<div class="ndoor${past?" past":now?" now":" lock"}"><b>${n}</b>${past||now?`<small>${E(c.titre)}${c.t==="boost"&&now?` x${b.x}`:""}</small>`:`<small>🎁</small>`}</div>`}).join("");
+    return`<div class="ndoor${past?" past":now?" now":" lock"}"><b>${n}</b>${past||now?`<small>${E(c.titre)}${c.t==="boost"&&now?` x${b.x}`:""}</small>`:`<svg class="gift" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1"/><path d="M12 9v12M3 13h18M12 9c-2-4-6-3-5 0M12 9c2-4 6-3 5 0"/></svg>`}</div>`}).join("");
   openSheet(`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Calendrier de l'Avent</h3>
     <div class="ntoday"><img src="${HEAD}" alt=""><div><small>Aujourd'hui · ${d} décembre · pendant 24 h</small><b>${E(b.titre)}${b.t==="boost"?` x${b.x}`:""}</b><p>${b.txt}</p><p class="sub">L'endroit concerné est entouré en rouge avec un petit « x${b.x} ».</p></div></div>
     <div class="ngrid">${doors}</div>
-    <p class="hint">Partager l'appli double aussi tes dégâts pendant 24 h.</p>`)}
+    <p class="hint">Partager l'appli double aussi tes dégâts pendant 24 h.</p>`,null,true)}
 
 /* ---------- repères « x2 » : l'endroit du bonus du jour entouré en rouge ---------- */
 function targets(b){const out=[];const add=el=>{if(el)out.push(el)};
