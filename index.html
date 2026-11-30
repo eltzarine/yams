@@ -333,7 +333,10 @@ body.locked{position:fixed;left:0;right:0;height:auto}
 .tlabel button{border:0;background:transparent;color:var(--pen);font-weight:600;font-size:14px;padding:2px 4px}
 .tbody .faces{margin-bottom:16px}
 /* dés du tour posés sur le tapis (piste en cuir, comme le combat) ; faces à toucher en dessous, sur toute la largeur */
-.tpiste{border-style:solid;border-width:16px;border-image:url(piste.webp) 130 / 16px round;background:radial-gradient(ellipse at 50% 35%,#156B43,var(--felt) 60%,#0A4429) padding-box;margin-bottom:12px}
+.tpiste{position:relative;padding:16px;margin-bottom:12px}
+.tpiste::before{content:"";position:absolute;inset:5px;border-radius:9px;background:radial-gradient(ellipse at 50% 35%,#156B43,var(--felt) 60%,#0A4429)}
+.tpiste::after{content:"";position:absolute;inset:0;border-style:solid;border-width:16px;border-image:url(piste.webp) 130 / 16px round;pointer-events:none}
+.tpiste .slots{position:relative}
 .tpiste .slots{padding:10px 8px;margin:0}
 .tpiste .slot{border-color:rgba(255,255,255,.55)}
 .tpiste + .faces{margin-bottom:16px}
@@ -744,7 +747,7 @@ thead th .gtag{display:block;font-size:12px;line-height:1.1;margin:1px 0 0}
 .follow input.jname{height:48px;padding:0 14px;text-align:left;font-family:inherit;font-size:18px;font-weight:500;letter-spacing:0;text-transform:none;margin:0 0 12px}
 .joined{border:1px solid var(--felt);border-radius:var(--r-m);padding:10px 12px;margin:0 0 6px;font-size:16px;line-height:1.4}
 .mechip{position:absolute;right:62px;top:50%;transform:translateY(-50%);background:var(--felt);color:var(--felt-ink);border-radius:var(--r-s);padding:2px 8px;font-size:14px;font-weight:700;pointer-events:none}
-.prow.me .startchip{right:110px}
+.prow.me .startchip{right:62px}
 .add.addme{border-color:var(--felt);color:var(--felt);font-weight:700}
 .splash .acctchip{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;display:inline-flex;align-items:center;gap:7px;height:38px;max-width:60vw;padding:0 14px 0 6px;border:1.5px solid rgba(255,255,255,.4);border-radius:var(--r-pill);background:rgba(0,0,0,.15);color:var(--felt-ink);font-weight:600;font-size:15px;animation:fadeup .6s 1.1s both;z-index:2}
 .splash .acctchip[hidden]{display:none}
@@ -773,7 +776,7 @@ thead th .gtag{display:block;font-size:12px;line-height:1.1;margin:1px 0 0}
 .bioart{display:grid;place-items:center;margin:4px 0 18px;color:var(--felt)}
 .bioart .ic{width:72px;height:72px;stroke-width:1.6}
 .acc.welcome{text-align:center;align-items:stretch;padding-top:8px}
-.acc.welcome .wdice{line-height:0;margin:0 0 8px}.acc.welcome .wdice svg{width:64px;height:64px;border-radius:var(--r-m);background:#2b5a3a}
+.acc.welcome .wdice{line-height:0;margin:0 0 8px;color:var(--felt)}.acc.welcome .wdice svg{width:56px;height:56px}
 .tro{color:#B8860B;vertical-align:-3px;margin-right:2px}
 .tg.n6 .tc .nm{font-size:14px}
 /* ---------- saison de Noël : le Faux Père Noël ---------- */
@@ -903,7 +906,7 @@ th.nx2::after{right:auto;left:2px}
 @keyframes nPop{from{opacity:0;transform:translate(-50%,-20px) scale(.9)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes nHit{25%{transform:translateX(-4px) rotate(-6deg)}75%{transform:translateX(4px) rotate(6deg)}}
 @media (prefers-reduced-motion:reduce){.noelbox .nsprite,.noelpop,.noelpop img{animation:none}}
-/* avatar « habitué du bar » (pixel art) */
+/* avatar « habitué du club » (pixel art) */
 .avnew{position:fixed;z-index:30;max-width:min(250px,72vw);background:#F4EFE3;color:#3a2a1a;font:600 16px/1.25 "Barlow",sans-serif;padding:9px 12px;border-radius:var(--r-m);box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;animation:avNew .35s ease-out both;transition:opacity .3s}
 .avnew b{color:#B8860B}
 .avnew::before{content:"";position:absolute;top:-7px;right:var(--ax,16px);border:7px solid transparent;border-top:0;border-bottom-color:#F4EFE3}
@@ -916,6 +919,7 @@ th.nx2::after{right:auto;left:2px}
 .rav{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:var(--r-s);overflow:hidden;background:#2b5a3a;line-height:0}
 .rav svg{width:100%;height:100%;display:block}
 .prow .rav{align-self:center;width:36px;height:36px}
+.thead .rav.ini{background:rgba(255,255,255,.16);color:#fff;font-size:22px}
 .thead .rav{width:44px;height:44px;align-self:center;background:#0A4429}
 .rank .quip{padding-left:86px}
 .rav.ini{background:var(--line);color:var(--muted);font:700 18px/1 "Barlow Condensed",sans-serif;border-radius:50%}
@@ -2977,7 +2981,7 @@ function saveProfile(){if(!DB||!Acc.user||!Acc.pseudo)return;
   const d={pseudo:Acc.pseudo,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};if(Acc.avatar)d.avatar=Acc.avatar;
   DB.collection("joueurs").doc(Acc.user.uid).set(d,{merge:true}).catch(()=>{})}
 
-/* ---------- avatar : un « habitué du bar » (avatars.js), gardé sur le téléphone et sur le compte (joueurs/{uid}.avatar) ---------- */
+/* ---------- avatar : un « habitué du club » (avatars.js), gardé sur le téléphone et sur le compte (joueurs/{uid}.avatar) ---------- */
 const AV_KEY=u=>"yams_avatar_"+u;
 const avOk=c=>!!(window.YamsAvatar&&YamsAvatar.parse(c));
 function avLocal(){try{const c=Acc.user&&localStorage.getItem(AV_KEY(Acc.user.uid));return avOk(c)?c:null}catch(e){return null}}
@@ -3003,10 +3007,8 @@ function avNeed(names,cb){
     .then(q=>q.docs.forEach(d=>{const x=d.data()||{};if(x.pseudo&&avOk(x.avatar))AVS.set(pkey(x.pseudo),x.avatar)})).catch(()=>{})))
   .then(()=>{let got=false;miss.forEach(n=>{const k=pkey(n);if(AVS.get(k))got=true;else AVS.set(k,null);AVQ.delete(k)});
     const f=[...avCbs];avCbs.clear();if(got)f.forEach(x=>{try{x()}catch(e){}})})}
-function avHead(n,cls){const c=avOf(n),b=String(isGuestN(n)?baseN(n):n||"").trim(),A=window.YamsAvatar,sv=A?(c&&A.svg(c,40))||A.anon(b,40):"";
+function avHead(n,cls){const c=avOf(n),sv=c&&window.YamsAvatar?YamsAvatar.svg(c,40):"",b=String(isGuestN(n)?baseN(n):n||"").trim();
   return`<span class="rav${sv?"":" ini"}${cls?" "+cls:""}" aria-hidden="true">${sv||esc((b[0]||"?").toUpperCase())}</span>`}
-/* tête du joueur connecté : son habitué, sinon la tête par défaut */
-window.myHeadSVG=size=>{const A=window.YamsAvatar;return myAvatarSVG(size)||(A&&Acc.user&&Acc.pseudo?A.anon(Acc.pseudo,size):"")};
 window.avHead=avHead;window.avNeed=avNeed;
 
 async function refreshMe(){
@@ -3043,20 +3045,20 @@ function acctUI(){
   const hb=document.getElementById("btnAcct");if(hb){hb.outerHTML=acctBtnHTML();bindAcctBtn()}
 }
 function acctBtnHTML(){if(!Acc.ready||!ACC_ON)return"";const on=Acc.user&&Acc.pseudo;
-  return`<button class="iconbtn acctbtn ${on?"on":""}" id="btnAcct" aria-label="${on?"Mon compte : "+esc(Acc.pseudo):"Me connecter ou créer un compte"}">${on&&window.myHeadSVG&&myHeadSVG(26)?`<span class="avi">${myHeadSVG(26)}</span>`:`${USER_ICON}`}<span class="an">${on?esc(Acc.pseudo):"Me connecter"}</span></button>`}
+  return`<button class="iconbtn acctbtn ${on?"on":""}" id="btnAcct" aria-label="${on?"Mon compte : "+esc(Acc.pseudo):"Me connecter ou créer un compte"}">${on&&Acc.avatar?`<span class="avi">${myAvatarSVG(26)}</span>`:`${USER_ICON}`}<span class="an">${on?esc(Acc.pseudo):"Me connecter"}</span></button>`}
 function bindAcctBtn(){const b=document.getElementById("btnAcct");if(b){b.onclick=accTap;clearTimeout(avTipT);avTipT=setTimeout(avNewTip,900)}}
 /* nouveauté : bulle « choisis ton avatar » sous le bouton compte, une seule fois par téléphone (et pas à ceux qui en ont déjà un) */
-const AVTIP_KEY="yamsAvatarBulleVue";let avTipT=0;
+let avTipT=0,avTipVu=false;
 function avNewTip(){
   const b=document.getElementById("btnAcct"),sp=document.getElementById("splash"),sh=document.getElementById("sheet");
   if(!b||!b.offsetParent||!Acc.ready||document.querySelector(".avnew"))return;
   if(sp&&!sp.classList.contains("hide")&&sp.isConnected)return;          /* encore sur l'écran d'accueil */
   if(sh&&!sh.inert)return;                                               /* un volet est ouvert */
-  try{if(localStorage.getItem(AVTIP_KEY))return;localStorage.setItem(AVTIP_KEY,"1")}catch(e){return}
   if(Acc.user&&Acc.avatar)return;
+  if(avTipVu)return;avTipVu=true;                                        /* une fois par ouverture de l'appli, tant qu'aucun avatar n'est choisi */
   const logged=!!(Acc.user&&Acc.pseudo),r=b.getBoundingClientRect(),t=document.createElement("div");
   t.className="avnew";t.setAttribute("role","status");
-  t.innerHTML=logged?"<b>Nouveau</b> : choisis ton avatar parmi les habitués du bar ! C'est ici.":"<b>Nouveau</b> : crée ton compte et choisis ton avatar parmi les habitués du bar !";
+  t.innerHTML=logged?"<b>Nouveau</b> : choisis ton avatar parmi les habitués du club ! C'est ici.":"<b>Nouveau</b> : crée ton compte et choisis ton avatar parmi les habitués du club !";
   const R=Math.max(8,innerWidth-r.right);t.style.top=(r.bottom+10)+"px";t.style.right=R+"px";
   t.style.setProperty("--ax",Math.max(10,Math.min(innerWidth-R-(r.left+r.width/2)-7,200))+"px");
   document.body.appendChild(t);b.classList.add("glow");ev("avatar_bulle",{compte:logged});let done=false;
@@ -3260,7 +3262,7 @@ function takeLoginNext(){const n=loginNext;loginNext=null;return n&&Date.now()-n
 function afterLogin(){const next=takeLoginNext();closeSheet();toast(`Content de te revoir, ${Acc.pseudo} 🎲`);if(window.splashGo)splashGo();if(next)setTimeout(next,0)}
 
 function accWelcome(){
-  openSheet(`<div class="acc welcome"><div class="wdice" aria-hidden="true">${window.myHeadSVG?myHeadSVG(64):""}</div>
+  openSheet(`<div class="acc welcome"><div class="wdice" aria-hidden="true">${DICE_ICON}</div>
     <h3 id="sheetTitle">Bienvenue, ${esc(Acc.pseudo)}</h3>
     <div class="sub">Ton compte est prêt. Tes prochaines parties compteront pour ton palmarès.${PK_OK?` Tu pourras activer ${BIO_T} dans « Mon compte ».`:""}</div>
     <button class="primary" id="accPlay">Jouer</button></div>`,
@@ -3271,7 +3273,7 @@ function accSignedIn(){
   openSheet(`${CLOSE}<h3 id="sheetTitle">${esc(Acc.pseudo)}</h3>
     <div class="sub">${Acc.email?esc(Acc.email):"Connecté"}</div>
     <div class="acc">
-      <div class="accav">${Acc.avatar?`<span class="avi">${myAvatarSVG(64)}</span>`:`<span class="avi" aria-hidden="true">${window.myHeadSVG?myHeadSVG(64):""}</span>`}<div><b>${Acc.avatar?esc(YamsAvatar.parse(Acc.avatar).h.nom):"Pas encore d’avatar <span class=\"new\">Nouveau</span>"}</b><button class="ghost" id="accAv">${Acc.avatar?"Changer d’avatar":"Choisir mon habitué"}</button></div></div>
+      <div class="accav">${Acc.avatar?`<span class="avi">${myAvatarSVG(64)}</span>`:`<span class="avi none" aria-hidden="true">${USER_ICON}</span>`}<div><b>${Acc.avatar?esc(YamsAvatar.parse(Acc.avatar).h.nom):"Pas encore d’avatar <span class=\"new\">Nouveau</span>"}</b><button class="ghost" id="accAv">${Acc.avatar?"Changer d’avatar":"Choisir mon habitué"}</button></div></div>
       <div class="accrow"><span>${BIO_ICON}${BIO_T}</span>${!PK_OK?`<small>non disponible ici</small>`:Acc.passkeys?`<small class="on">✓ activé</small>`:`<button class="ghost" id="accBioOn">Activer</button>`}</div>
       <button class="secondary" id="accPriv">Données personnelles</button>
       <button class="secondary" id="accOut">Se déconnecter</button>
@@ -3285,7 +3287,7 @@ function accSignedIn(){
   });
 }
 
-/* choix de l'avatar : un des habitués du bar + la couleur de sa tenue */
+/* choix de l'avatar : un des habitués du club + la couleur de sa tenue */
 function accAvatar(){
   if(!window.YamsAvatar){toast("Les avatars ne sont pas encore chargés, réessaie.");return}
   const A=YamsAvatar,cur=A.parse(Acc.avatar);let id=cur?cur.h.id:A.HABITUES[0].id,n=cur?cur.n:0;

@@ -204,7 +204,7 @@ function open(ch){
   vs();const gen=G.gen;Promise.resolve(initDice()).then(bx=>{if(bx&&G.gen===gen&&G.phase!=="off")skinOn(b.id)});ga("histoire_debut",{boss:b.id});busy();
 }
 /* avatar « habitué » du joueur s'il en a choisi un, sinon son initiale */
-const myAv=s=>typeof window.myHeadSVG==="function"?window.myHeadSVG(s):typeof window.myAvatarSVG==="function"?window.myAvatarSVG(s):"";
+const myAv=s=>typeof window.myAvatarSVG==="function"?window.myAvatarSVG(s):"";
 function names(){const n=me(),av=myAv(34);$("#sAcct .an").textContent=n;$("#sAcct").setAttribute("aria-label","Mon compte : "+n);
   $("#sAcct > span:first-child").outerHTML=av?`<span class="sav">${myAv(26)}</span>`:`<span class="sui" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>`;
   $("#sPfMe").innerHTML=av?`<div class="av">${av}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`;$("#sNmMe").textContent=n}
@@ -783,8 +783,7 @@ const NET={out:[],outKey:"",wantBack:false,rx:0,ping:0,lob:null,lobT:0,lobN:null
 const myUid=()=>{try{return Acc.user&&meName()?Acc.user.uid:null}catch(e){return null}};
 const myAvCode=()=>{try{return Acc.avatar||""}catch(e){return""}};
 const avSvg=(code,size,name)=>{const sv=code&&window.YamsAvatar?YamsAvatar.svg(code,size):"";
-  const an=!sv&&window.YamsAvatar&&YamsAvatar.anon?YamsAvatar.anon(name,size):"";
-  return sv||an?`<span class="nav">${sv||an}</span>`:`<span class="nav ini">${E(String(name||"?")[0].toUpperCase())}</span>`};
+  return sv?`<span class="nav">${sv}</span>`:`<span class="nav ini">${E(String(name||"?")[0].toUpperCase())}</span>`};
 async function idTok(){try{const a=typeof fbAuth==="function"&&fbAuth(),u=a&&a.currentUser;return u&&myUid()?await u.getIdToken():null}catch(e){return null}}
 const saveRoom=id=>{try{id?localStorage.setItem(NKEY_ROOM,JSON.stringify({id,u:myUid(),t:Date.now()})):localStorage.removeItem(NKEY_ROOM)}catch(e){}};
 const savedRoom=()=>{try{const r=JSON.parse(localStorage.getItem(NKEY_ROOM)||"null");return r&&r.u===myUid()&&Date.now()-r.t<2*3600e3?r.id:null}catch(e){return null}};

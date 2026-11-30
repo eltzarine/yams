@@ -62,6 +62,9 @@ def telephone(br,nom,avant="",ua=None):
             return r.continue_()
         return r.abort() # rien vers l'extérieur (Google Analytics, polices…)
     ctx.route(lambda url: not (url.startswith("http://127.0.0.1:8085") or url.startswith("http://127.0.0.1:9099")),route)
+    # décor animé de Noël figé pendant les tests : sur les machines sans carte graphique (GitHub), le ciel qui scintille et la neige
+    # redessinent tout l'écran en continu, les dés 3D ralentissent (dés cassés, 2 taps trop espacés). Le jeu, lui, n'est pas modifié.
+    ctx.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='html.noeldeco .splash{background-image:none!important}html.noeldeco .splash::before,html.noeldeco .splash::after{animation:none!important;background-image:none!important}';document.head.appendChild(s)})")
     if avant:ctx.add_init_script(avant)
     pg=ctx.new_page();pg.errs=[]
     pg.on("pageerror",lambda e:(pg.errs.append(str(e)),print(nom,"ERREUR JS",e,flush=True)))
