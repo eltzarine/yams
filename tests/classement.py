@@ -39,8 +39,8 @@ DEFI="(()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.ge
 SEEN="localStorage.setItem('yams-saison-vue',SEASON.key);localStorage.setItem('yams-podium-vu',SEASON.key);"+DEFI
 with sync_playwright() as p:
     br=p.chromium.launch(**({"executable_path":os.environ["CHROME_BIN"]} if os.environ.get("CHROME_BIN") else {}),args=["--no-sandbox","--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults"])
-    def mk(name):
-        ctx=br.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True,service_workers="block")
+    def mk(name,**kw):
+        ctx=br.new_context(**({"viewport":{"width":390,"height":844},"device_scale_factor":2,"is_mobile":True,"has_touch":True,"service_workers":"block"}|kw))
         def route(r):
             u=r.request.url
             m=re.search(r"firebasejs/10\.12\.2/(firebase-[a-z]+-compat\.js)$",u)
@@ -97,6 +97,28 @@ with sync_playwright() as p:
     pg.click("#storyRank2");pg.wait_for_timeout(1200)
     ok(pg.locator("#sheet #brunoRank").count()==1 and pg.locator("#sheet .rank li").count()==3,"classement complet Bruno ouvert (3 joueurs)")
     ok(not pg.errs,"aucune erreur JS")
+    # ---- téléphone en « version pour ordinateur » (page de 980 px sur un écran de 360) : le zoom de rattrapage ne doit pas
+    # grossir la hauteur des volets, sinon le haut sort de l'écran et on ne peut plus faire défiler (saison, classements, compte…) ----
+    po=mk("Ordi",viewport={"width":980,"height":1967},screen={"width":360,"height":800},device_scale_factor=1,is_mobile=False,
+          user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36")
+    po.goto(APP);po.evaluate(SEEN);po.wait_for_timeout(800)
+    MES="""async()=>{const sh=document.getElementById('sheet');
+      sh.insertAdjacentHTML('beforeend',Array.from({length:80},(_,i)=>'<p style="margin:0;height:40px">ligne '+i+'</p>').join(''));
+      await new Promise(r=>setTimeout(r,500));const b=sh.getBoundingClientRect();sh.scrollTop=400;
+      return {zoom:document.documentElement.style.zoom,top:Math.round(b.top),bas:Math.round(b.bottom),ecran:innerHeight,defile:sh.scrollTop}}"""
+    po.evaluate("openHist()");po.wait_for_timeout(600);m=po.evaluate(MES)
+    ok(m["zoom"]=="2.45","version ordinateur sur téléphone : zoom de rattrapage appliqué "+str(m))
+    ok(m["top"]>=0 and m["bas"]<=m["ecran"]+1,"volet Saison : tient dans l'écran "+str(m))
+    ok(m["defile"]==400,"volet Saison : défile "+str(m))
+    po.screenshot(path="/tmp/saison_version_ordinateur.png")
+    # écran de présentation de la saison : pas plus haut que l'écran (rien à faire défiler)
+    po.evaluate("closeSheet()");po.wait_for_timeout(500)
+    po.evaluate("document.getElementById('sheet').innerHTML='';openHist()");po.wait_for_timeout(600)
+    po.click("#seasonReplay");po.wait_for_timeout(900)
+    s=po.evaluate("(()=>{const o=document.querySelector('.sov'),i=o&&o.querySelector('.in');if(!i)return null;return {h:Math.round(i.getBoundingClientRect().height),ecran:innerHeight,contenu:o.scrollHeight,boite:o.clientHeight}})()")
+    ok(bool(s) and s["h"]<=s["ecran"]+1,"présentation de la saison : à la hauteur de l'écran "+str(s))
+    po.screenshot(path="/tmp/saison_presentation_version_ordinateur.png")
+    ok(not po.errs,"version ordinateur : aucune erreur JS")
     br.close()
 srv.shutdown()
 if fails:print("Classement : ÉCHEC",fails);sys.exit(1)

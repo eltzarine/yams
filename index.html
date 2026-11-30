@@ -39,6 +39,8 @@ if(window.YAMS_NOEL)document.documentElement.classList.add("noel");
     var z=mesure().z;
     if(z===last)return;last=z;
     d.style.zoom=z;d.classList.toggle("fitz",!!z);
+    /* les hauteurs prises sur l'écran (dvh, --vvh, --kb) sont elles aussi grossies par ce zoom : le CSS les divise par --fz */
+    d.style.setProperty("--fz",z||"1");
   }
   window.__yamsMesure=mesure;
   fit();addEventListener("resize",fit);addEventListener("orientationchange",fit);
@@ -538,7 +540,7 @@ header h1.brand img{height:clamp(40px,12vw,52px);width:auto;max-width:100%;displ
   font:400 17px/1 "Bungee","Barlow Condensed",system-ui,sans-serif;color:var(--gold);-webkit-text-stroke:1px #4A1404;
   text-shadow:0 2px 0 #C4320A,0 3px 0 #4A1404,0 0 10px rgba(255,140,0,.6);opacity:0}
 /* le score monte du bas de la piste jusqu'au rebord du haut, façon jeu vidéo : traînée, impact, rebond */
-.splash .dscore.on{animation:scorerise .9s cubic-bezier(.3,.75,.3,1) both;--rise:calc(100vh - var(--pt) - var(--pb) - 40px)}
+.splash .dscore.on{animation:scorerise .9s cubic-bezier(.3,.75,.3,1) both;--rise:calc(100vh/var(--fz,1) - var(--pt) - var(--pb) - 40px)}
 .splash .dscore.on.ok{animation:scorerise .9s cubic-bezier(.3,.75,.3,1) both,scoreglow .6s .9s ease-in-out 3}
 @keyframes scorerise{0%{opacity:0;transform:translateX(-50%) translateY(var(--rise)) skewX(-10deg) scale(.4,1.6);filter:blur(3px)}
   35%{opacity:1;filter:blur(1.5px)}
@@ -668,7 +670,7 @@ thead th .lmk{display:flex;justify-content:center;margin:0 0 1px}
 /* écrans de saison (lancement et podium) */
 .sov{position:fixed;inset:0;z-index:55;background:radial-gradient(ellipse 75% 55% at 50% 38%,rgba(255,255,240,.10),transparent 70%),radial-gradient(ellipse 120% 90% at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%),var(--felt-tex),var(--felt);color:#FFFFFF;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;transition:opacity .35s}
 .sov.hide{opacity:0}
-.sov .in{position:relative;min-height:100vh;min-height:100dvh;box-sizing:border-box;max-width:440px;margin:0 auto;padding:calc(52px + env(safe-area-inset-top,0px)) 26px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;text-align:center}
+.sov .in{position:relative;min-height:calc(100vh/var(--fz,1));min-height:calc(100dvh/var(--fz,1));box-sizing:border-box;max-width:440px;margin:0 auto;padding:calc(52px + env(safe-area-inset-top,0px)) 26px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;text-align:center}
 .sov .kick{margin:0;font-size:14px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
 .sov .sdice{display:flex;gap:14px;margin:30px 0 4px;align-items:flex-end}
 .sov .mark{margin-top:-6px;min-height:66px;display:flex;align-items:center;justify-content:center}
@@ -725,8 +727,8 @@ thead th .lmk{display:flex;justify-content:center;margin:0 0 1px}
 @media (prefers-reduced-motion:reduce){.sov *{animation:none!important}.sov .conf{display:none}.sov{transition:none}}
 
 /* volets : défilement au doigt, boutons d’action collés en bas, clavier pris en compte */
-.sheet{touch-action:pan-y;bottom:var(--kb,0px)}
-@supports (height:1dvh){.sheet{max-height:min(92dvh,calc(var(--vvh,100dvh) - 12px))}}
+.sheet{touch-action:pan-y;bottom:calc(var(--kb,0px)/var(--fz,1))}
+@supports (height:1dvh){.sheet{max-height:calc(min(92dvh,var(--vvh,100dvh) - 12px)/var(--fz,1))}}
 .sheet .sfoot{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom,0px));margin:14px -16px calc(-18px - env(safe-area-inset-bottom,0px));padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);z-index:2}
 .sheet .sfoot .secondary{margin-top:8px}
 /* comptes joueurs */
