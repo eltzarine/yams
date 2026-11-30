@@ -1,6 +1,7 @@
 /* Yam's — jeu en ligne, hébergé sur le serveur (Cloudflare Durable Objects, offre gratuite)
    - Lobby (un seul, « main ») : joueurs connectés à l'appli (nombre affiché), salles d'attente ouvertes, invitations.
-   - Room (une par partie) : salle d'attente de 30 s (2 à 4 joueurs), puis la partie : tours de 30 s, robot pour les absents,
+   - Room (une par partie) : salle d'attente sans chrono (2 à 4 joueurs, départ quand tous les joueurs connectés sont prêts,
+     salle fermée au bout de 15 min), puis la partie : tours de 30 s, robot pour les absents,
      reprise de la partie si le joueur revient. L'état est gardé dans le stockage de l'objet : rien ne dépend d'un téléphone.
    Le joueur qui a la main lance ses dés 3D sur son téléphone et envoie les valeurs ; le serveur vérifie, compte les points
    et prévient tout le monde. Le robot tire ses dés ici. */
@@ -10,11 +11,13 @@ import { ALL, pts, total, botKeep, botPick, within, dice, results } from "./regl
 
 export const TURN_MS = 30000;   // durée d'un tour
 export const BONUS_MS = 20000;  // + 20 s si le joueur a joué pendant ses 30 s (une fois par tour)
-export const WAIT_MS = 30000;   // salle d'attente
+export const LOBBY_MS = 900000; // salle d'attente : fermée au bout de 15 min si la partie n'a pas commencé
+export const INV_MS = 60000;    // invitation affichée chez les joueurs connectés
+export const PING_MS = 15000;   // sans nouvelles d'un téléphone qui envoie des pings depuis 15 s : hors ligne (connexion morte)
+export const BEAT_MS = 5000;    // en salle d'attente, on revérifie qui est encore là toutes les 5 s
 export const VS_MS = 8000;      // écran VS + « Ready ? Fight ! » avant le premier tour
 export const NEXT_MS = 1800;    // pause après une case inscrite (le coup s'affiche chez tout le monde)
 export const BOT_MS = 3200;     // entre deux lancers du robot (le temps de voir ses dés rouler chez tout le monde)
-export const SEUL_MS = 120000;  // seul après 30 s : la salle reste ouverte 2 min (robot ou relance)
 export const MAX_P = 4, ROUNDS = 13;
 const STAGES = ["parvis", "eglise", "noel"];
 const KEEP_END = 3600000;       // une partie finie est effacée au bout d'une heure
@@ -68,17 +71,17 @@ export class Lobby extends DurableObject {
       this.prune();
       const t = Date.now();
       /* une salle déjà ouverte par d'autres : on y entre directement (la plus remplie d'abord) */
-      const r = Object.entries(this.rooms).filter(([, r]) => r.open && r.n < MAX_P && r.n > 0 && !(r.u || []).includes(a.uid) && (r.seul || r.until - t > ms(2500)))
-        .sort((x, y) => y[1].n - x[1].n || x[1].until - y[1].until)[0];
+      const r = Object.entries(this.rooms).filter(([, r]) => r.open && r.n < MAX_P && (r.on ?? r.n) > 0 && !(r.u || []).includes(a.uid) && r.until - t > ms(2500))
+        .sort((x, y) => (y[1].on ?? y[1].n) - (x[1].on ?? x[1].n) || x[1].until - y[1].until)[0];
       if (r) return send(ws, { t: "go", room: r[0], deja: true });
       const id = roomId();
-      this.rooms[id] = { n: 0, u: [], open: true, until: t + ms(WAIT_MS), end: t + ms(WAIT_MS) + ms(SEUL_MS) + 5000, host: a.ps, av: a.av };
+      this.rooms[id] = { n: 0, on: 0, u: [], open: true, until: t + ms(LOBBY_MS), end: t + ms(LOBBY_MS) + 5000, host: a.ps, av: a.av };
       await this.ctx.storage.put("rooms", this.rooms);
       send(ws, { t: "go", room: id });
       /* invitation sur l'écran des joueurs connectés qui ne sont pas déjà en partie */
       for (const w of this.open()) {
         if (w === ws) continue; const b = w.deserializeAttachment() || {};
-        if (b.uid && !b.busy && b.uid !== a.uid) send(w, { t: "inv", room: id, from: a.ps, av: a.av, until: t + ms(WAIT_MS) });
+        if (b.uid && !b.busy && b.uid !== a.uid) send(w, { t: "inv", room: id, from: a.ps, av: a.av, until: t + ms(INV_MS) });
       }
     }
   }
@@ -86,7 +89,7 @@ export class Lobby extends DurableObject {
   async webSocketError(ws) { this.later(); }
   /* appelé par chaque salle quand elle change : places prises, fermée (partie lancée, finie) */
   async roomState(id, st) {
-    const r = this.rooms[id] || (this.rooms[id] = { end: Date.now() + ms(WAIT_MS) + ms(SEUL_MS) + 5000 });
+    const r = this.rooms[id] || (this.rooms[id] = { end: Date.now() + ms(LOBBY_MS) + 5000 });
     Object.assign(r, st);
     if (!r.open) {
       delete this.rooms[id];
@@ -110,7 +113,7 @@ export class Room extends DurableObject {
     if (!this.s) this.s = blank(id);
     const s = this.s;
     this.ctx.acceptWebSocket(server, [me.uid]);
-    server.serializeAttachment({ uid: me.uid });
+    server.serializeAttachment({ uid: me.uid, pg: 0 });
     let i = s.p.findIndex(x => x.uid === me.uid);
     if (i < 0) {
       const fermee = !(s.ph === "new" || s.ph === "wait" || s.ph === "seul");
@@ -119,24 +122,34 @@ export class Room extends DurableObject {
         server.close(4000, "fermee");
         return accept101(client);
       }
-      s.p.push({ uid: me.uid, ps: me.ps, av: me.av, sc: {}, ab: false, bot: false });
-      if (s.ph === "new") { s.ph = "wait"; s.until = Date.now() + ms(WAIT_MS); }
+      s.p.push({ uid: me.uid, ps: me.ps, av: me.av, sc: {}, ab: false, bot: false, rdy: false });
+      if (s.ph === "new") { s.ph = "wait"; s.until = Date.now() + ms(LOBBY_MS); }
       i = s.p.length - 1;
       s.ev = { k: "join", p: i };
-      if (s.p.length >= MAX_P || (s.ph === "seul" && s.p.length >= 2)) this.start();
     } else if (me.av && s.p[i].av !== me.av) s.p[i].av = me.av;
     await this.commit(true);
     return accept101(client);
   }
   humans() { return this.s.p.filter(x => !x.bot); }
-  online() { const u = new Set(); for (const w of this.ctx.getWebSockets()) if (w.readyState === 1) { const a = w.deserializeAttachment() || {}; if (a.uid) u.add(a.uid); } return u; }
+  /* joueurs vraiment là : une connexion ouverte et, pour les téléphones qui envoient des pings, un ping il y a moins de 15 s
+     (sur iPhone, une connexion mise en pause peut rester « ouverte » sans que plus rien ne passe) */
+  online() { const u = new Set(), t = Date.now(); for (const w of this.ctx.getWebSockets()) if (w.readyState === 1) { const a = w.deserializeAttachment() || {}; if (a.uid && (!a.pg || t - a.pg < ms(PING_MS))) u.add(a.uid); } return u; }
+  /* salle d'attente : la partie démarre quand tous les joueurs connectés (au moins 2) sont prêts */
+  maybeStart() {
+    const s = this.s; if (s.ph !== "wait") return false;
+    const on = this.online(), here = this.humans().filter(x => on.has(x.uid));
+    if (here.length < 2 || !here.every(x => x.rdy)) return false;
+    s.p = s.p.filter(x => x.bot || on.has(x.uid)); // ceux qui ne sont plus là ne partent pas dans la partie
+    this.start(); return true;
+  }
   pub(on) {
     const s = this.s;
     return { id: s.id, ph: s.ph, until: s.until, cur: s.cur, rd: s.rd, th: s.th, v: s.v, h: s.h, dl: s.dl, ext: !!s.ext, h0: s.h0 || 0, stage: s.stage, seq: s.seq, ev: s.ev,
-      p: s.p.map(x => ({ ps: x.ps, av: x.av, sc: x.sc, ab: x.ab, bot: x.bot, left: !!x.left, on: x.bot || on.has(x.uid), tot: total(x.sc) })) };
+      p: s.p.map(x => ({ ps: x.ps, av: x.av, sc: x.sc, ab: x.ab, bot: x.bot, left: !!x.left, rdy: !!x.rdy, on: x.bot || on.has(x.uid), tot: total(x.sc) })) };
   }
   broadcast() {
     const on = this.online(), base = this.pub(on), now = Date.now();
+    this.lastOn = [...on].sort().join();
     for (const w of this.ctx.getWebSockets()) {
       if (w.readyState !== 1) continue; const a = w.deserializeAttachment() || {};
       send(w, { t: "s", s: base, me: this.s.p.findIndex(x => x.uid === a.uid), now });
@@ -153,13 +166,13 @@ export class Room extends DurableObject {
     if (lobby) await this.toLobby();
   }
   async toLobby() {
-    const s = this.s, open = s.ph === "wait" || s.ph === "seul";
-    try { await this.env.LOBBY.get(this.env.LOBBY.idFromName("main")).roomState(s.id, { n: s.p.length, u: s.p.map(x => x.uid), open, until: s.until, seul: s.ph === "seul", end: s.ph === "seul" ? s.until + ms(SEUL_MS) : s.until + ms(SEUL_MS) + 5000 }); } catch (e) { console.log("lobby", e && e.message); }
+    const s = this.s, open = s.ph === "wait", on = this.online();
+    try { await this.env.LOBBY.get(this.env.LOBBY.idFromName("main")).roomState(s.id, { n: s.p.length, on: s.p.filter(x => on.has(x.uid)).length, u: s.p.map(x => x.uid), open, until: s.until, end: s.until + 5000 }); } catch (e) { console.log("lobby", e && e.message); }
   }
   async schedule() {
     const s = this.s; let t = 0;
-    if (s.ph === "wait") t = s.until;
-    else if (s.ph === "seul") t = s.until + ms(SEUL_MS);
+    if (s.ph === "wait") t = Math.min(s.until, Date.now() + ms(BEAT_MS));
+    else if (s.ph === "seul") t = Date.now() + 50; // ancienne phase « seul » : on repasse en salle d'attente
     else if (s.ph === "play") t = s.bot || s.dl;
     else if (s.ph === "end") t = s.end + KEEP_END;
     if (t) await this.ctx.storage.setAlarm(Math.max(t, Date.now() + 50)); else await this.ctx.storage.deleteAlarm();
@@ -207,11 +220,15 @@ export class Room extends DurableObject {
   async alarm() {
     const s = this.s; if (!s) return;
     const t = Date.now();
-    if (s.ph === "wait" && t >= s.until - 20) {
-      if (s.p.length >= 2) this.start(); else { s.ph = "seul"; s.ev = { k: "seul" }; }
-      return this.commit(true);
+    if (s.ph === "seul") { s.ph = "wait"; s.until = t + ms(LOBBY_MS); return this.commit(true); }
+    if (s.ph === "wait") {
+      /* 15 min sans que la partie commence : la salle ferme */
+      if (t >= s.until - 20) { s.ph = "end"; s.end = t; s.ev = { k: "end", rank: [], abandon: true, expire: true }; return this.commit(true); }
+      /* un joueur ne répond plus (ou revient) : tout le monde le voit, et la partie peut démarrer sans lui */
+      const on = [...this.online()].sort().join();
+      if (on !== this.lastOn) { if (this.maybeStart()) return this.commit(true); this.broadcast(); await this.toLobby(); }
+      return this.schedule();
     }
-    if (s.ph === "seul" && t >= s.until + ms(SEUL_MS) - 20) { s.ph = "end"; s.end = t; s.ev = { k: "end", rank: [], abandon: true }; return this.commit(true); }
     if (s.ph === "end" && t >= s.end + KEEP_END - 20) { await this.ctx.storage.deleteAll(); this.s = null; return; }
     if (s.ph !== "play") return this.schedule();
     const pl = s.p[s.cur];
@@ -226,7 +243,12 @@ export class Room extends DurableObject {
   async webSocketMessage(ws, msg) {
     const m = parse(msg), s = this.s; if (!m || !s) return;
     const a = ws.deserializeAttachment() || {}, i = s.p.findIndex(x => x.uid === a.uid), pl = s.p[i];
-    if (m.t === "ping") return send(ws, { t: "pong", now: Date.now() });
+    if (m.t === "ping") {
+      const back = a.pg && Date.now() - a.pg >= ms(PING_MS); // il ne répondait plus : il revient
+      a.pg = Date.now(); ws.serializeAttachment(a); send(ws, { t: "pong", now: a.pg });
+      if (back) this.broadcast();
+      return;
+    }
     if (!pl) return;
     const mine = s.ph === "play" && i === s.cur && !pl.ab;
     switch (m.t) {
@@ -252,15 +274,20 @@ export class Room extends DurableObject {
         if (s.ph === "play" && i === s.cur && s.th === 0) { s.bot = 0; s.dl = Math.max(s.dl, Date.now() + ms(15000)); }
         return this.commit();
       }
+      case "ready": {
+        if (s.ph !== "wait") return;
+        pl.rdy = !!m.b; s.ev = { k: "ready", p: i };
+        this.maybeStart(); return this.commit(true);
+      }
       case "bot": {
-        if (s.ph !== "seul" && s.ph !== "wait") return;
+        if ((s.ph !== "seul" && s.ph !== "wait") || this.humans().length !== 1) return;
         s.p.push({ uid: "bot", ps: "Robot", av: null, sc: {}, ab: true, bot: true });
         this.start(); return this.commit(true);
       }
       case "leave": {
         if (s.ph === "wait" || s.ph === "seul") {
           s.p.splice(i, 1); s.ev = { k: "leave" };
-          if (!s.p.length) { s.ph = "end"; s.end = Date.now(); }
+          if (!s.p.length) { s.ph = "end"; s.end = Date.now(); } else this.maybeStart();
           return this.commit(true);
         }
         if (s.ph === "play") {
@@ -281,11 +308,9 @@ export class Room extends DurableObject {
     const s = this.s; if (!s) return;
     const a = ws.deserializeAttachment() || {};
     if (this.online().has(a.uid)) return; // encore connecté ailleurs
-    /* parti de la salle d'attente : sa place se libère */
-    if (s.ph === "wait" || s.ph === "seul") {
-      const i = s.p.findIndex(x => x.uid === a.uid);
-      if (i >= 0) { s.p.splice(i, 1); s.ev = { k: "leave" }; if (!s.p.length) { s.ph = "end"; s.end = Date.now(); } return this.commit(true); }
-    }
+    /* salle d'attente : il garde sa place (appli mise de côté le temps d'envoyer l'invitation, réseau coupé…) et apparaît
+       hors ligne ; la partie peut démarrer sans lui. Seul « Annuler » libère la place. */
+    if (s.ph === "wait") { if (this.maybeStart()) return this.commit(true); this.broadcast(); return this.toLobby(); }
     this.broadcast();
   }
   async webSocketError(ws) { return this.webSocketClose(ws); }

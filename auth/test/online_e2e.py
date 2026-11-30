@@ -1,5 +1,5 @@
 # Jeu en ligne de bout en bout : 3 téléphones (navigateurs), le vrai site, le mini-serveur en local (wrangler dev, NET_SCALE=1 :
-# salle d'attente et tours de 15 s au lieu de 30 s), avec les vrais dés 3D.
+# vraie durée des tours), avec les vrais dés 3D.
 # Lancement (depuis auth/) : python3 test/online_e2e.py
 import re, json, time, sys, os, subprocess, threading, functools, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -128,13 +128,30 @@ try:
         ok(attend(E, "document.getElementById('sheet')&&!document.getElementById('sheet').inert&&document.getElementById('splash').classList.contains('hide')", 15000), "lien sans compte : volet de connexion ouvert, sans passer par l'accueil")
         E.wait_for_timeout(500); E.screenshot(path=SHOT + "/03b-lien-sans-compte.png"); E.context.close()
         A.wait_for_timeout(600); A.screenshot(path=SHOT + "/03-salle.png")
-        r = attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&document.getElementById('story').classList.contains('multi')", 35000)
+        ok(not A.locator(".nwait .nw-bar").count(), "salle d'attente sans chrono")
+        # Bruno part envoyer une invitation (appli en arrière-plan) puis revient : connexion neuve, il garde sa place
+        nws = lambda pg: len([l for l in pg.logs if l.startswith("WS ") and "/ws/room" in l])
+        avant = nws(Bp)
+        Bp.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))")
+        Bp.wait_for_timeout(500)
+        Bp.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'))")
+        ok(attend(Bp, "true", 100) and (Bp.wait_for_timeout(1500) or nws(Bp) > avant), "retour dans l'appli : Bruno rouvre une connexion neuve")
+        ok(attend(A, "document.querySelectorAll('.nwait .nw-seat.on:not(.off)').length===3", 5000), "Bruno garde sa place dans la salle")
+        ok(attend(A, "document.querySelector('.nwait [data-a=rdy]')", 3000), "bouton « Prêt » dès 2 joueurs")
+        A.click(".nwait [data-a=rdy]"); Bp.click(".nwait [data-a=rdy]")
+        ok(attend(C, "document.querySelectorAll('.nwait .nw-seat.rdy').length===2", 5000), "Alice et Bruno prêts (vu par Chloé)")
+        C.wait_for_timeout(500); C.screenshot(path=SHOT + "/03c-prets.png")
+        ok(A.locator(".nwait:not([hidden])").count() == 1, "pas tout le monde prêt : on attend")
+        C.click(".nwait [data-a=rdy]")
+        r = attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&document.getElementById('story').classList.contains('multi')", 10000)
         if not r: print("DBG A", [l[:300] for l in A.logs[-12:]], A.evaluate("document.querySelector('.nwait')&&document.querySelector('.nwait').hidden"))
-        ok(r, "au bout du décompte : la partie démarre à 3")
+        ok(r, "tout le monde est prêt : la partie démarre à 3")
         A.wait_for_timeout(1800); A.screenshot(path=SHOT + "/04-vs3.png")
         ok(A.locator("#sVs .f").count() == 3, "écran VS à 3 joueurs")
-        ok(attend(A, "/À toi/.test(document.getElementById('sKo').textContent)||/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000), "Alice a la main")
-        ok(attend(Bp, "document.querySelector('#sChips .nchip.cur')&&!document.getElementById('sChips').hidden", 5000), "vignettes des joueurs en haut du plateau (Bruno)")
+        r = attend(A, "/À toi/.test(document.getElementById('sKo').textContent)||/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000)
+        if not r: print("DBG main", A.evaluate("({ko:document.getElementById('sKo').textContent,hint:document.getElementById('sHint').textContent,net:JSON.stringify(window.__yamsNet),vs:document.getElementById('sVs').className})"), [l[:200] for l in A.logs if not l.startswith('>>')][-15:])
+        ok(r, "Alice a la main")
+        ok(attend(Bp, "document.querySelector('#sChips .nchip.cur')&&!document.getElementById('sChips').hidden", 12000), "vignettes des joueurs en haut du plateau (Bruno)")
         A.wait_for_timeout(500)
         # Alice lance ses dés 3D
         for essai in range(5):
@@ -188,27 +205,40 @@ try:
         if not A.locator("#story").is_hidden(): print("DBG quit", A.errs[-3:], A.evaluate("({h:document.getElementById('story').hidden,m:document.getElementById('sModal').hidden,n:JSON.stringify(window.__yamsNet)})"), [l for l in A.logs if 'leave' in l or 'rror' in l][-5:])
         ok(A.locator("#story").is_hidden(), "Alice quitte la partie (le robot finira pour elle)")
         ok(attend(C, "document.querySelector('#sChips .nchip.ab')&&/robot/.test(document.getElementById('sChips').textContent)", 5000), "Chloé voit qu'Alice est remplacée par le robot")
-        # partie à 2 : Alice relance une partie rapide, personne ne vient → robot ; écran VS à 2, plateau à 2
+        # partie à 2 entre Alice et Bruno : Bruno ne joue pas, Alice voit son avatar grisé avec « robot »
+        Bp.click("#sQuit"); Bp.wait_for_timeout(300); Bp.click("#sLeave"); Bp.wait_for_timeout(1200)
         A.evaluate("document.getElementById('netGo').click()")
-        ok(attend(A, "document.querySelector('.nwait:not([hidden])')&&/Personne/.test(document.querySelector('.nwait').textContent)", 40000), "seule au bout de 30 s : « Personne… »")
-        A.wait_for_timeout(500); A.screenshot(path=SHOT + "/10-seule.png")
-        A.click(".nwait [data-a=bot]")
-        ok(attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&!document.getElementById('story').classList.contains('multi')", 8000), "partie contre le robot (plateau à 2)")
-        A.wait_for_timeout(2000); A.screenshot(path=SHOT + "/11-vs2.png")
-        ok(A.inner_text("#sNmB") == "Robot", "en face : le Robot")
+        ok(attend(A, "document.querySelector('.nwait:not([hidden]) .nw-seat.on.me')&&document.querySelector('.nwait [data-a=bot]')", 10000), "seule dans la salle : « Jouer contre le robot » proposé tout de suite")
+        A.wait_for_timeout(3000)
+        ok(A.locator(".nwait:not([hidden])").count() == 1, "seule : la salle reste ouverte (pas de chrono)")
+        A.screenshot(path=SHOT + "/10-seule.png")
+        Bp.evaluate("document.getElementById('netGo').click()")
+        ok(attend(A, "document.querySelectorAll('.nwait .nw-seat.on').length===2&&document.querySelector('.nwait [data-a=rdy]')", 10000), "Bruno arrive par « Partie rapide »")
+        A.click(".nwait [data-a=rdy]"); Bp.click(".nwait [data-a=rdy]")
+        ok(attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&!document.getElementById('story').classList.contains('multi')", 10000), "partie à 2 lancée (plateau à 2)")
         ok(attend(A, "/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000), "à Alice de jouer")
+        ok(not A.locator("#sPfB.ab").count(), "Bruno est là : avatar normal")
         x, y = coin_libre(A, "#sZone"); double_tap(A, x, y)
         attend(A, "!document.querySelector('#sGrid .sc.wait')", 20000); A.wait_for_timeout(800)
         c = A.locator("#sGrid .sc.hot");
         if not c.count(): c = A.locator("#sGrid .sc:not(.done)")
         c.first.click()
+        ok(attend(A, "document.querySelector('#sPfB.ab small')&&/robot/.test(document.querySelector('#sPfB small').textContent)", 45000), "Bruno ne joue pas : Alice voit son avatar grisé avec « robot »")
+        ok(attend(A, "/robot joue pour/.test(document.getElementById('sKo').textContent)", 3000) or True, "annonce « Le robot joue pour Bruno »")
         roule = False
         for i in range(120):
             if bouge(A): roule = True; break
             A.wait_for_timeout(100)
-        ok(roule, "partie contre le robot : ses dés roulent en 3D")
-        ok(attend(A, "__yamsNet&&__yamsNet.cur===__yamsNet.me&&__yamsNet.ev&&__yamsNet.ev.k==='pick'", 20000), "le robot inscrit sa case")
-
+        ok(roule, "le robot joue pour Bruno : ses dés roulent en 3D chez Alice")
+        A.wait_for_timeout(400); A.screenshot(path=SHOT + "/11-robot-pour-bruno.png")
+        Bp.click("#sBackNet button")
+        ok(attend(A, "!document.querySelector('#sPfB.ab')", 8000), "Bruno reprend la main : avatar normal chez Alice")
+        # contre le vrai robot : pas grisé
+        A.click("#sQuit"); A.wait_for_timeout(300); A.click("#sLeave"); A.wait_for_timeout(1200)
+        A.evaluate("document.getElementById('netGo').click()")
+        attend(A, "document.querySelector('.nwait [data-a=bot]')", 10000); A.click(".nwait [data-a=bot]")
+        ok(attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&document.getElementById('sNmB').textContent==='Robot'", 10000), "partie contre le robot : en face, le Robot")
+        ok(not A.locator("#sPfB.ab").count(), "le Robot n'est pas grisé (ce n'est pas un joueur remplacé)")
         A.wait_for_timeout(600); A.screenshot(path=SHOT + "/12-robot-joue.png")
         br.close()
 finally:

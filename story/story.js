@@ -769,7 +769,7 @@ function end2(a,b,won){if(uid())record(a,b,"bruno");loadRank(true,"bruno");ga("h
     m=>{m.querySelector("#sShare").onclick=e=>share(e.currentTarget,a,b,won,"bruno");m.querySelector("#sAgain").onclick=()=>{ga("histoire_revanche",{boss:"bruno",resultat:issue(a,b)});$("#sModal").hidden=true;open(2)};m.querySelector("#sBack").onclick=()=>close()})},1800)}
 
 /* ================= Jeu en ligne (2 à 4 joueurs) =================
-   La partie est hébergée sur le serveur (yams-auth, Durable Objects) : salle d'attente de 30 s, tours de 30 s,
+   La partie est hébergée sur le serveur (yams-auth, Durable Objects) : salle d'attente sans chrono (bouton « Prêt »), tours de 30 s,
    robot à la place d'un absent, reprise si on revient. Le joueur qui a la main lance ses dés 3D et envoie les valeurs ;
    les autres voient ses dés à plat sur le tapis. Même écran que le mode histoire (CH = 4).
    Pendant la phase de test : visible seulement avec ?enligne=1 (ou un lien d'invitation ?salle=…). */
@@ -777,7 +777,7 @@ const NKEY_ON="yams_enligne",NKEY_ROOM="yams_net_room";
 const netOn=()=>{try{return localStorage.getItem(NKEY_ON)!=="0"}catch(e){return true}}; /* ouvert à tous ; ?enligne=0 le masque sur ce téléphone */
 const WSB=()=>(typeof AUTH_API==="string"?AUTH_API:"https://yams-auth.cesar-poirrier.workers.dev").replace(/^http/,"ws");
 const STAGE={parvis:"story/parvis.png",eglise:"story/eglise.webp",noel:"story/noel_stage.png"};
-const NET={lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0};
+const NET={rx:0,ping:0,lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0};
 const myUid=()=>{try{return Acc.user&&meName()?Acc.user.uid:null}catch(e){return null}};
 const myAvCode=()=>{try{return Acc.avatar||""}catch(e){return""}};
 const avSvg=(code,size,name)=>{const sv=code&&window.YamsAvatar?YamsAvatar.svg(code,size):"";
@@ -807,7 +807,11 @@ function paintN(){const el=document.getElementById("netN");if(!el)return;const n
   el.textContent=n==null?"connexion…":n+" joueur"+(n>1?"s":"")+" connecté"+(n>1?"s":"")}
 document.addEventListener("visibilitychange",()=>{if(!netOn())return;
   if(document.hidden){const w=NET.lob;NET.lob=null;if(w)try{w.close()}catch(e){}}
-  else{lobby();if(NET.room&&(!NET.ws||NET.ws.readyState>1))roomWs()}});
+  else{lobby();roomFresh()}});
+/* retour dans l'appli (après le partage d'une invitation, une autre appli, l'écran verrouillé) : sur iPhone, la connexion
+   peut sembler ouverte alors qu'elle est morte. On en rouvre toujours une neuve. */
+addEventListener("pageshow",e=>{if(e.persisted&&netOn()){lobbyReset();roomFresh()}});
+function roomFresh(){if(NET.room&&!document.hidden)roomWs()}
 
 /* ---------- partie rapide ---------- */
 const askLogin=fn=>{if(typeof accTap!=="function")return;if(window.loginThen)loginThen(()=>{if(myUid()){lobbyReset();setTimeout(fn,600)}});accTap()};
@@ -820,49 +824,53 @@ function joinRoom(id,deja){if(!/^[A-Z0-9]{6}$/.test(id||""))return;if(NET.room&&
 async function roomWs(){if(!NET.room)return;const id=NET.room,tok=await idTok();if(!tok){if(!myUid())askLogin(()=>joinRoom(id));return}
   if(NET.room!==id)return;if(NET.ws&&NET.ws.readyState<2)try{NET.ws.close()}catch(e){}
   const av=myAvCode();const ws=new WebSocket(WSB()+"/ws/room?id="+id+(av?"&av="+encodeURIComponent(av):""),["yams",tok]);NET.ws=ws;
-  ws.onopen=()=>{NET.wsTry=0};
-  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(NET.ws!==ws)return;
+  ws.onopen=()=>{NET.wsTry=0;NET.rx=Date.now();rsend({t:"ping"});pingOn()};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(NET.ws!==ws)return;NET.rx=Date.now();
     if(m.t==="s")onState(m);else if(m.t==="err")roomErr(m.e)};
   ws.onclose=()=>{if(NET.ws!==ws||!NET.room||document.hidden)return;setTimeout(()=>{if(NET.ws===ws&&NET.room)roomWs()},Math.min(15000,800*2**NET.wsTry++))}}
+/* ping toutes les 5 s : le serveur sait qu'on est là, et sans réponse depuis 12 s on rouvre une connexion neuve */
+function pingOn(){clearInterval(NET.ping);NET.ping=setInterval(()=>{if(!NET.room||!NET.ws){clearInterval(NET.ping);return}if(document.hidden)return;
+  if(NET.ws.readyState===1&&Date.now()-NET.rx>12000){ga("enligne_reconnexion");roomWs();return}rsend({t:"ping"})},5000)}
 const rsend=o=>{if(NET.ws&&NET.ws.readyState===1){NET.ws.send(JSON.stringify(o));return true}return false};
-function leaveRoom(silent){if(!NET.room)return;rsend({t:"leave"});const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);setTimeout(()=>{try{w&&w.close()}catch(e){}},300);
+function leaveRoom(silent){if(!NET.room)return;rsend({t:"leave"});clearInterval(NET.ping);const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);setTimeout(()=>{try{w&&w.close()}catch(e){}},300);
   clearInterval(NET.timer);waitOff();busy();if(!silent)paintBox()}
-function roomErr(e){const id=NET.room;NET.room=null;NET.s=null;saveRoom(null);try{NET.ws&&NET.ws.close()}catch(_){}NET.ws=null;waitOff();busy();
+function roomErr(e){const id=NET.room;NET.room=null;clearInterval(NET.ping);NET.s=null;saveRoom(null);try{NET.ws&&NET.ws.close()}catch(_){}NET.ws=null;waitOff();busy();
   ga("enligne_salle_refusee",{raison:e});
-  if(typeof toast==="function")toast(e==="pleine"?"Cette partie est déjà complète.":e==="finie"?"Cette partie est terminée.":"Cette partie a déjà commencé. Lance une partie rapide !")}
+  if(typeof toast==="function")toast(e==="pleine"?"Cette partie est déjà complète.":e==="finie"?"Cette salle est fermée.":"Cette partie a déjà commencé. Lance une partie rapide !")}
 
 /* ---------- état reçu du serveur ---------- */
 function onState(m){const prev=NET.s,s=m.s;NET.s=s;NET.me=m.me;NET.off=m.now-Date.now();
   if(m.me<0){roomErr("lancee");return}
   if(s.ph==="wait"||s.ph==="seul")return waitUI();
   waitOff();
-  if(s.ph==="end"&&!NET.open){saveRoom(null);NET.room=null;try{NET.ws.close()}catch(e){}NET.ws=null;busy();return}
+  if(s.ph==="end"&&!NET.open){saveRoom(null);NET.room=null;clearInterval(NET.ping);try{NET.ws.close()}catch(e){}NET.ws=null;busy();
+    if(s.ev&&s.ev.expire&&typeof toast==="function")toast("Salle fermée : la partie n'a pas commencé en 15 min.");return}
   if(!NET.open)return openNet(s);
   if(prev&&prev.seq===s.seq)return;
   netEvent(prev,s)}
 
-/* ---------- salle d'attente : 30 s, les têtes arrivent, inviter par message ---------- */
-let wEl=null,wT=0;
+/* ---------- salle d'attente : pas de chrono, chacun touche « Prêt » (dès 2 joueurs), inviter par message ---------- */
+let wEl=null;
 function waitUI(searching){if(!wEl){wEl=document.createElement("div");wEl.className="nwait";wEl.setAttribute("role","dialog");wEl.setAttribute("aria-label","Salle d'attente");document.body.appendChild(wEl);
     wEl.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
-      if(a==="inv")invite(b);else if(a==="bot"){ga("enligne_robot");rsend({t:"bot"})}else if(a==="re"){ga("enligne_relance");leaveRoom(true);setTimeout(quick,350)}else if(a==="x"){ga("enligne_annule");leaveRoom()}})}
-  const s=NET.s&&(NET.s.ph==="wait"||NET.s.ph==="seul")?NET.s:null,seul=s&&s.ph==="seul",ps=s?s.p:[];
-  wEl.classList.toggle("seul",!!seul);
-  wEl.innerHTML=`<div class="nw-box"><small>Jouer en ligne</small><h2 class="sark">${seul?"Personne…":"Partie rapide"}</h2>
-    <p>${seul?"Personne n'est venu pour l'instant. Joue contre le robot, relance la recherche ou invite tes potes.":!s?"Recherche d'une partie…":"Les joueurs arrivent. On démarre à 4, ou au bout de 30 s."}</p>
-    <div class="nw-seats">${[0,1,2,3].map(i=>{const p=ps[i];return p?`<div class="nw-seat on${i===NET.me?" me":""}">${avSvg(p.av,56,p.ps)}<b>${E(p.ps)}</b></div>`:`<div class="nw-seat"><span class="nav q">?</span><b>…</b></div>`}).join("")}</div>
-    ${s&&!seul?`<div class="nw-bar"><i id="nwBar"></i></div><div class="nw-t" id="nwT"></div>`:""}
-    ${seul?`<button class="sbtn gold" data-a="bot" type="button">Jouer contre le robot</button><button class="sbtn" data-a="re" type="button">Relancer la recherche</button>`:""}
-    <button class="sbtn${seul?"":" gold"}" data-a="inv" type="button">Inviter par message</button>
+      if(a==="inv")invite(b);else if(a==="rdy"){const me=NET.s&&NET.s.p[NET.me];const v=!(me&&me.rdy);ga(v?"enligne_pret":"enligne_pas_pret");rsend({t:"ready",b:v})}
+      else if(a==="bot"){ga("enligne_robot");rsend({t:"bot"})}else if(a==="x"){ga("enligne_annule");leaveRoom()}})}
+  const s=NET.s&&(NET.s.ph==="wait"||NET.s.ph==="seul")?NET.s:null,ps=s?s.p:[],me=s&&ps[NET.me],here=ps.filter(p=>p.on),seul=!!s&&here.length<2,nR=here.filter(p=>p.rdy).length;
+  wEl.classList.toggle("seul",seul);
+  const msg=!s?"Recherche d'une partie…":seul?"En attente d'adversaires. Invite tes potes, ou joue contre le robot en attendant."
+    :me&&me.rdy?`Tu es prêt. On lance dès que tout le monde l'est (${nR}/${here.length}).`:`Touche « Prêt » quand tu veux lancer la partie (${nR}/${here.length} prêts).`;
+  wEl.innerHTML=`<div class="nw-box"><small>Jouer en ligne</small><h2 class="sark">Partie rapide</h2><p>${msg}</p>
+    <div class="nw-seats">${[0,1,2,3].map(i=>{const p=ps[i];return p?`<div class="nw-seat on${i===NET.me?" me":""}${p.rdy&&p.on?" rdy":""}${p.on?"":" off"}">${avSvg(p.av,56,p.ps)}<b>${E(i===NET.me?"Toi":p.ps)}</b><em>${!p.on?"hors ligne":p.rdy?"✓ prêt":"…"}</em></div>`:`<div class="nw-seat"><span class="nav q">?</span><b>…</b></div>`}).join("")}</div>
+    ${s&&!seul?`<button class="sbtn${me&&me.rdy?"":" gold"} nw-rdy" data-a="rdy" type="button">${me&&me.rdy?"Je ne suis plus prêt":"Prêt !"}</button>`:""}
+    ${s&&seul&&ps.length===1?`<button class="sbtn gold" data-a="bot" type="button">Jouer contre le robot</button>`:""}
+    <button class="sbtn" data-a="inv" type="button">Inviter par message</button>
     <button class="sbtn ghost" data-a="x" type="button">Annuler</button></div>`;
-  wEl.hidden=false;document.documentElement.classList.add("story-on");
-  clearInterval(wT);if(s&&!seul){const tick=()=>{const b=document.getElementById("nwBar"),t=document.getElementById("nwT");if(!b)return clearInterval(wT);
-      const left=Math.max(0,s.until-sNow());b.style.width=(left/300)+"%";t.textContent=left>0?Math.ceil(left/1000)+" s":"C'est parti…"};tick();wT=setInterval(tick,200)}}
-function waitOff(){clearInterval(wT);if(wEl){wEl.hidden=true;if(!root||root.hidden)document.documentElement.classList.remove("story-on")}}
+  wEl.hidden=false;document.documentElement.classList.add("story-on")}
+function waitOff(){if(wEl){wEl.hidden=true;if(!root||root.hidden)document.documentElement.classList.remove("story-on")}}
 async function invite(btn){const id=NET.room;if(!id)return;const url=location.origin+location.pathname.replace(/[^/]*$/,"")+"?salle="+id;
-  const text=`${me()} t'invite à une partie de Yam's en ligne (2 à 4 joueurs). Viens vite, ça démarre dans 30 s 🎲`;
+  const text=`${me()} t'invite à une partie de Yam's en ligne (2 à 4 joueurs). Viens, on t'attend 🎲`;
   try{if(navigator.share){await navigator.share({title:"Yam's Club",text,url});ga("enligne_invitation",{methode:"partage"});return}}catch(e){if(e&&e.name==="AbortError")return}
-  finally{if(navigator.share&&window.__yamsApresPartage)window.__yamsApresPartage()}
+  finally{if(navigator.share&&window.__yamsApresPartage)window.__yamsApresPartage();setTimeout(roomFresh,400)}
   try{await navigator.clipboard.writeText(text+" "+url);btn.textContent="Lien copié !";ga("enligne_invitation",{methode:"copie"})}catch(e){btn.textContent="Code : "+id}}
 
 /* ---------- invitation reçue (écran des joueurs connectés) ---------- */
@@ -915,7 +923,7 @@ function netTurn(force){const s=NET.s;if(!s||!NET.open)return;if(s.ph==="end")re
       if(s.th>0){G.phase="me";G.throws=s.th;G.vals=s.v.slice();G.locked.clear();G.pending=null;NET.resume=true;G.hold=true;play3d(()=>jobBank(s.v,[])).then(()=>{G.hold=false});ko("Round "+s.rd,"À toi !");hint("Choisis une case ou tape 2 fois pour tout relancer");grid();hud();paintHud()}
       else startMyTurn()}}
   else{G.phase="bot";NB.court=pl.ps;G.throws=s.th;G.vals=s.v.slice();if(s.p.length>2||!opp())G.bot={...pl.sc};
-    if(fresh||force){G.botLast=null;ko("Round "+s.rd,pl.bot?"Robot":s.cur===NET.me?"Le robot joue pour toi":"À "+pl.ps+" !");hint("")}
+    if(fresh||force){G.botLast=null;ko("Round "+s.rd,pl.bot?"Robot":s.cur===NET.me?"Le robot joue pour toi":pl.ab?"Le robot joue pour "+pl.ps:"À "+pl.ps+" !");hint("")}
     $("#sdice").style.visibility="";netTint();grid();hud();paintHud()}
   chips();backBar()}
 function syncScores(){const s=NET.s,o=opp();G.me={...s.p[NET.me].sc};if(o)G.bot={...o.sc}}
@@ -1031,10 +1039,14 @@ function netTick(){const s=NET.s,bar=$("#sNetT");if(!s||s.ph!=="play"||G.phase==
 /* il a joué pendant ses 30 s : + 20 s (une fois par tour), petit « +20 s » sur le chrono */
 function bonusFx(){const bar=$("#sNetT"),e=document.createElement("em");e.textContent="+20 s";bar.appendChild(e);setTimeout(()=>e.remove(),1600)}
 /* joueurs en haut du plateau (3 ou 4 joueurs) */
-function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;if(!s||s.p.length<3){el.hidden=true;return}el.hidden=false;
+function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;oppAb();if(!s||s.p.length<3){el.hidden=true;return}el.hidden=false;
   el.style.setProperty("--n",s.p.length);
   el.innerHTML=s.p.map((p,i)=>`<div class="nchip${i===s.cur&&s.ph==="play"?" cur":""}${p.ab?" ab":""}${p.on?"":" off"}${i===NET.me?" me":""}">
     <span class="nh">${avSvg(p.av,34,p.ps)}<i></i></span><span class="nt"><b>${E(i===NET.me?"Toi":p.ps)}</b><em class="sark">${p.tot}</em></span>${p.ab&&!p.bot?'<small>robot</small>':p.on?"":'<small>hors ligne</small>'}</div>`).join("")}
+/* à 2 joueurs : l'adversaire remplacé par le robot (ou hors ligne) a son avatar grisé, avec « robot » dessous */
+function oppAb(){const pf=$("#sPfB");if(!pf||!root||!root.classList.contains("net"))return;const o=NET.s&&opp(),ab=!!(o&&!o.bot&&o.ab),off=!!(o&&!o.bot&&!o.ab&&!o.on);
+  pf.classList.toggle("ab",ab||off);let t=pf.querySelector("small");
+  if(ab||off){if(!t){t=document.createElement("small");pf.appendChild(t)}t.textContent=ab?"robot":"hors ligne"}else if(t)t.remove()}
 /* revenu après une absence : bouton pour reprendre la main */
 function backBar(){const b=$("#sBackNet"),s=NET.s,pl=s&&s.p[NET.me];const show=!!(pl&&pl.ab&&!pl.left&&s.ph==="play");b.hidden=!show}
 function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);$("#sNetT").hidden=true;
@@ -1050,6 +1062,7 @@ function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.time
     <button class="sbtn gold" id="nAgain" type="button">Rejouer en ligne</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
     m=>{if((s.h0||0)>=2)setTimeout(()=>loadNRank(true,()=>bilan()),2500);m.querySelector("#nAgain").onclick=()=>{ga("enligne_rejouer");$("#sModal").hidden=true;netClose();close();setTimeout(quick,300)};m.querySelector("#sBack").onclick=()=>{netClose();close()}})},1800)}
 function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
+  clearInterval(NET.ping);const pf=$("#sPfB");if(pf){pf.classList.remove("ab");const t=pf.querySelector("small");if(t)t.remove()}
   if(root){root.classList.remove("net","multi");$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetT").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
 /* lecture seule pour les tests automatiques : dernier état reçu du serveur */
 try{Object.defineProperty(window,"__yamsNet",{get:()=>NET.s?JSON.parse(JSON.stringify({room:NET.room,ext:NET.s.ext,v:NET.s.v,cur:NET.s.cur,me:NET.me,ev:NET.s.ev&&{k:NET.s.ev.k,v:NET.s.ev.v}})):null})}catch(e){}
@@ -1060,7 +1073,7 @@ function netQuit(){modal(`<h3 class="sark">Quitter ?</h3><p>Le robot jouera à t
 /* ---------- bloc sur l'accueil ---------- */
 const netHTML=()=>netOn()?`<div class="storybox net" id="netBox"><span class="nb-beta">Bêta</span><div class="nb-ic" aria-hidden="true">${[0,1,2,3].map(i=>`<i style="--i:${i}"></i>`).join("")}</div>
   <small>En ligne · <i class="nb-dot"></i><span id="netN"></span></small><h2>Partie rapide</h2>
-  <p>De 2 à 4 joueurs, tours de 30 s. On démarre dès qu'il y a du monde.</p>
+  <p>De 2 à 4 joueurs, tours de 30 s. On lance quand tout le monde est prêt.</p>
   <button id="netGo" type="button">Trouver des adversaires</button><div id="netRank">${nRankBox()}</div></div>`:"";
 window.netBind=()=>{const b=document.getElementById("netGo");if(b)b.onclick=e=>{e.stopPropagation();quick()};paintN();lobby();loadNRank();bindNRank()};
 /* ---------- classement en ligne : victoires / défaites, meilleur score en avant ----------

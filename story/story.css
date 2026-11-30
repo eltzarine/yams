@@ -376,3 +376,14 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .rank.nrk li em{color:#c48a00}
 .story .srank1 b{color:#FFE14D}
 .storybox .nb-beta{position:absolute;top:10px;right:10px;padding:3px 8px;border-radius:6px;background:#E9B949;color:#2a1608;font:700 11px/1 "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+/* jeu en ligne : adversaire remplacé par le robot (ou hors ligne), avatar grisé et petite étiquette */
+.story .spf.ab .nav,.story .spf.ab img{filter:grayscale(1) brightness(.7)}
+.story .spf.ab{box-shadow:0 0 0 2px #7d7466}
+.story .spf small{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);padding:1px 4px;border-radius:4px;background:#5b0f12;color:#fff;font:600 9px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;z-index:1}
+/* salle d'attente : prêt / hors ligne sous chaque tête */
+.nwait .nw-seat em{font:600 11px/1 "Barlow Condensed",sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:rgba(244,239,227,.55)}
+.nwait .nw-seat.rdy em{color:#7CFF9B}
+.nwait .nw-seat.rdy .nav{border-color:#7CFF9B;box-shadow:0 0 0 2px #2a1608,0 0 14px rgba(124,255,155,.45)}
+.nwait .nw-seat.off .nav{filter:grayscale(1) brightness(.7)}
+.nwait .nw-seat.off em{color:#ff8c8c}
+.nwait .nw-rdy{margin-bottom:8px}

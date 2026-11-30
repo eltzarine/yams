@@ -68,7 +68,13 @@ lb.send({ t: "quick" });
 ok(await until(() => lb.msgs.some(m => m.t === "go" && m.room === room && m.deja)), "partie rapide : on rejoint la salle déjà ouverte");
 const rb = await client("/ws/room?id=" + room, b.token);
 ok(await until(() => ra.s.p.length === 2 && rb.me === 1), "deuxième joueur ajouté (vu par l'hôte)");
-ok(await until(() => ra.s.ph === "play", 4500), "au bout de 30 s (3 s ici) la partie se lance à 2");
+await wait(3500);
+ok(ra.s.ph === "wait", "pas de chrono : la salle attend toujours au bout de 30 s (3 s ici)");
+ra.send({ t: "ready", b: true });
+ok(await until(() => rb.s.p[0].rdy === true), "Alice est prête (vu par Bruno)");
+await wait(300); ok(ra.s.ph === "wait", "un seul joueur prêt : on attend");
+rb.send({ t: "ready", b: true });
+ok(await until(() => ra.s.ph === "play", 1500), "tout le monde est prêt : la partie se lance à 2");
 ok(["parvis", "eglise", "noel"].includes(ra.s.stage), "décor tiré au hasard");
 ok(ra.s.cur === 0 && ra.s.rd === 1 && ra.s.th === 0, "Alice commence, round 1");
 ok(await until(() => lb.msgs.some(m => m.t === "inv-off" && m.room === room)), "invitation retirée quand la partie démarre");
@@ -132,7 +138,7 @@ ok(w1.auth === "Bearer tok" && /classement_enligne/.test(ws1[0].update.name) && 
 ok(ws1.every(x => x.updateTransforms[0].fieldPath === "defaites"), "partie quittée : défaite pour chacun");
 ok(ws1.some(x => x.update.fields.pseudo.stringValue === a.ps) && ws1.every(x => x.updateTransforms.some(t => t.fieldPath === "record")), "pseudo et record envoyés");
 
-/* ---------- 4 joueurs : départ immédiat ---------- */
+/* ---------- 4 joueurs : prêts, et un téléphone qui ne répond plus ne bloque pas le départ ---------- */
 const go4 = await client("/ws/lobby", d.token), le = await client("/ws/lobby", e.token);
 const lc2 = await client("/ws/lobby", c.token);
 go4.send({ t: "quick" });
@@ -142,18 +148,32 @@ const p1 = await client("/ws/room?id=" + r4, d.token);
 await until(() => p1.s && p1.s.p.length === 1);
 const p2 = await client("/ws/room?id=" + r4, e.token), p3 = await client("/ws/room?id=" + r4, c.token);
 await until(() => p1.s.p.length === 3);
-ok(p1.s.ph === "wait", "à 3, on attend encore");
+p1.send({ t: "ready", b: true });
+await wait(200);
+ok(p1.s.ph === "wait", "à 3, un seul prêt : on attend");
 const p4 = await client("/ws/room?id=" + r4, a.token);
-ok(await until(() => p1.s.ph === "play" && p1.s.p.length === 4, 1500), "à 4, la partie se lance tout de suite");
+ok(await until(() => p1.s.p.length === 4), "4e joueur assis");
+await wait(300); ok(p1.s.ph === "wait", "à 4, pas de départ automatique : on attend que tout le monde soit prêt");
 const p5 = await client("/ws/room?id=" + r4, b.token);
 ok(await until(() => p5.msgs.some(m => m.t === "err")), "5e joueur refusé");
+/* Chloé (p3) envoie un ping puis plus rien : connexion morte (iPhone en pause) */
+p3.send({ t: "ping" });
+ok(await until(() => p3.msgs.some(m => m.t === "pong")), "ping : le serveur répond");
+p2.send({ t: "ready", b: true }); p4.send({ t: "ready", b: true });
+for (let i = 0; i < 30 && p1.s.ph === "wait"; i++) { p1.send({ t: "ping" }); p2.send({ t: "ping" }); p4.send({ t: "ping" }); await wait(100); }
+ok(await until(() => p1.s.ph === "play", 4000), "Chloé ne répond plus : la partie démarre sans elle");
+ok(p1.s.p.length === 3 && !p1.s.p.some(x => x.ps === c.ps), "partie à 3, sans Chloé");
+ok(await until(() => p3.me === -1), "Chloé n'est pas dans la partie (elle verra « déjà commencé »)");
 
 /* ---------- seul au bout de 30 s : robot ---------- */
 lc2.send({ t: "quick" });
 await until(() => lc2.msgs.some(m => m.t === "go"));
 const rs = lc2.msgs.find(m => m.t === "go").room;
 const solo = await client("/ws/room?id=" + rs, c.token);
-ok(await until(() => solo.s && solo.s.ph === "seul", 4500), "personne d'autre : la salle passe « seul »");
+ok(await until(() => solo.s && solo.s.ph === "wait"), "salle d'attente ouverte");
+solo.send({ t: "ready", b: true });
+await wait(3500);
+ok(solo.s.ph === "wait", "seul, même prêt et au bout de 30 s (3 s ici) : la salle reste ouverte");
 solo.send({ t: "bot" });
 ok(await until(() => solo.s.ph === "play" && solo.s.p[1].bot && solo.s.p[1].ps === "Robot"), "partie contre le robot");
 
@@ -170,6 +190,6 @@ ok(await until(() => solo.s.ph === "end", 10000), "fin de partie après 13 tours
 ok(Object.keys(solo.s.p[0].sc).length === 13 && Object.keys(solo.s.p[1].sc).length === 13, "13 cases remplies pour chacun");
 ok(solo.s.ev.k === "end" && solo.s.ev.rank.length === 2, "classement de fin envoyé");
 await wait(500);
-ok((await fw()).length === 1, "partie contre le robot : ne compte pas au classement");
+ok(!(await fw()).some(w => w.body.writes.some(x => x.update.fields.pseudo.stringValue === c.ps)), "partie contre le robot : ne compte pas au classement");
 console.log(fails ? `\n${fails} échec(s)` : "\nTout est bon");
 process.exit(fails ? 1 : 0);
