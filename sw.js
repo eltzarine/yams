@@ -1,5 +1,5 @@
 /* Yam's Club — service worker (installation + hors connexion) */
-const VERSION = "yams-v126";
+const VERSION = "yams-v127";
 const SHELL = [
   "./",
   "./index.html",
