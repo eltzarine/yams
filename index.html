@@ -365,7 +365,7 @@ body.locked{position:fixed;left:0;right:0;height:auto}
 .done span{flex:1}
 .done button{border:0;background:transparent;color:var(--pen);font-weight:700;padding:4px 6px}
 .tlabel{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:18px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline}
-.tlabel em{font-style:normal;font-family:"Barlow",sans-serif;font-size:14px;color:var(--muted);font-weight:500}
+.tlabel em{font-style:normal;font-family:"Barlow",sans-serif;font-size:14px;color:var(--muted);font-weight:500}.tlabel em b{color:var(--ink);font-weight:700}
 .tlabel button{border:0;background:transparent;color:var(--pen);font-weight:600;font-size:14px;padding:2px 4px}
 .tbody .faces{margin-bottom:16px}
 /* dés du tour posés sur le tapis (piste en cuir, comme le combat) ; faces à toucher en dessous, sur toute la largeur */
@@ -818,6 +818,13 @@ thead th .gtag{display:block;font-size:12px;line-height:1.1;margin:1px 0 0}
 .acc.welcome .wdice{line-height:0;margin:0 0 8px;color:var(--felt)}.acc.welcome .wdice svg{width:56px;height:56px}
 .tro{color:#B8860B;vertical-align:-3px;margin-right:2px}
 .tg.n6 .tc .nm{font-size:14px}
+/* cases de la grille aux proportions des touches d'arcade : plus larges que hautes, nom à gauche et points à droite (1 à 6 centrés) */
+.tbody .tg{gap:5px;margin:0 -6px 5px}
+.tc{flex-direction:row;justify-content:space-between;gap:6px;height:46px;padding:0 10px}
+.tc .nm{font-size:14px;overflow:hidden;text-overflow:ellipsis}.tc .v{font-size:20px;flex:none}
+.tg.n4 .tc{padding:0 8px;gap:4px}.tg.n4 .tc .nm{font-size:13px;letter-spacing:.04em}
+.tg.n6 .tc{justify-content:center;padding:0 3px;gap:5px}
+.tg.n6 .tc .nm{font-size:18px}
 /* ---------- saison de Noël : le Faux Père Noël ---------- */
 /* présentation Christmas : la scène du vol (≈ 4 s), puis le texte */
 .sov.xmas{background:linear-gradient(rgba(10,14,36,.55),rgba(10,14,36,.92) 55%),url(story/noel_stage.png) center top/cover;image-rendering:pixelated}
@@ -1271,7 +1278,7 @@ function renderTurn(){
       ${last?`<div class="done"><span>✓ ${nm(S.players[last.p])} : ${last.v?`${last.v} en ${LABEL[last.k]}`:`${LABEL[last.k]} barré`}${last.j?`<span class="jk">${esc(last.j)}</span>`:""}</span><button id="tUndo">Annuler</button></div>`:""}
       <div class="tlabel">Tes dés <span>${d.length?`<button id="tClear">Vider</button>`:`<em>${5-d.length} à entrer</em>`}</span></div>
       ${diceHTML(d,true)}
-      <div class="tlabel">Ta grille <em>${left.length} case${pl} · ${upLeft} en haut, ${lowLeft} en bas</em></div>
+      <div class="tlabel">Ta grille <em>${t.prime?`<b>Prime +${t.prime} ✓</b>`:t.upperDone?`Prime ratée (${t.haut}/${S.settings.seuil})`:`1 à 6 : <b>${t.haut}</b>/${S.settings.seuil} · encore <b>${t.manque}</b> pour +${S.settings.prime}`}</em></div>
       ${TROWS.map(r=>`<div class="tg n${r.length}">${r.map(opt).join("")}</div>`).join("")}
       ${confirm}
     </div></section>`;
@@ -1290,7 +1297,8 @@ document.getElementById("turn").addEventListener("click",e=>{
     const j=scoreJoke(p,k,v);
     S.last={p,k,v,j};S.dice=[];ui.sel=null;ui.turnOpen=true;save();pushLive(true);render();
     window.scrollTo(0,0);
-    if(finished())setTimeout(openEnd,250);else toast(j);
+    // la blague du coup s'affiche dans la ligne « ✓ … » en haut de la carte : pas de toast par-dessus les dés et la grille
+    if(finished())setTimeout(openEnd,250);
   }
   else if(b.id==="tUndo"&&last){delete S.scores[last.p][last.k];S.last=null;save();pushLive(true);render()}
 });
@@ -2174,12 +2182,16 @@ function onJoins(docs){
       if(j.n!==n){const i=S.players.findIndex(p=>p===j.n);if(i>=0)S.players[i]=n;if(acct)addAcct(n);j.n=n;j.acct=acct}
       j.reinv=false;j.at=dat;j.doc=dat;
       msgs.push(`${j.n} a accepté l'invitation`);changed=true;continue}
-    if(j&&j.off&&j.exp&&dat>(+(j.doc||j.at)||0)){delete S.joins[d.id];j=null} // retiré (15 min ou invitation sans réponse) puis a rejoint à nouveau
+    // retiré (15 min, invitation sans réponse, ou enlevé de la table par l'hôte) puis a rejoint à nouveau :
+    // on repart d'une fiche neuve (avant, un joueur enlevé à la main puis réinvité restait « en attente » chez l'hôte)
+    if(j&&!S.started&&dat>(+(j.doc||j.at)||0)&&(j.off||!S.players.some(p=>String(p).trim()===j.n))){delete S.joins[d.id];j=null}
     if(!j){
       if(S.started)continue; // on ne rejoint qu'avant le début de la partie
       S.joins[d.id]={n,acct,at:dat,doc:dat};if(acct)addAcct(n);changed=true;
-      if(acct&&S.pending&&S.pending[pkey(n)]){stopInvWatch(pkey(n));delete S.pending[pkey(n)];msgs.push(`${n} a accepté l'invitation`)}
-      if(S.players.some(p=>String(p).trim()===n))continue; // déjà à la table (ajouté depuis « Déjà joué avec »)
+      const pk=pkey(n),inv=S.pending&&S.pending[pk];
+      if(inv){stopInvWatch(pk);delete S.pending[pk];msgs.push(`${n} a accepté l'invitation`)}
+      // déjà à la table (ajouté depuis « Déjà joué avec ») : la ligne reprend son pseudo exact
+      const at=S.players.findIndex(p=>pkey(p)===pk);if(at>=0){S.players[at]=n;continue}
       const e=S.players.findIndex(p=>!String(p).trim());
       if(e>=0)S.players[e]=n;else if(S.players.length<12)S.players.push(n);
       else{S.joins[d.id].off=true;msgs.push(`Table pleine : ${n} n'a pas pu rejoindre`);continue}

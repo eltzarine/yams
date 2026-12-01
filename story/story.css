@@ -8,7 +8,7 @@ html.story-on,html.story-on body{overflow:hidden;overscroll-behavior:none}
 
 /* en-tête : logo, compte, réglages, quitter */
 .story .stop{display:flex;align-items:center;gap:8px;margin:0 -10px 10px;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 8px;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.25));border-bottom:1px solid rgba(255,255,255,.08);image-rendering:auto}
-.story .stop .brand{flex:1;margin:0;line-height:0}.story .stop .brand img{height:40px;width:auto;filter:drop-shadow(0 0 4px rgba(255,46,170,.55))}
+.story .stop .brand{flex:1;min-width:0;margin:0;line-height:0}.story .stop .brand img{height:clamp(46px,14vw,56px);width:auto;max-width:100%;object-fit:contain;object-position:left center;filter:drop-shadow(0 0 4px rgba(255,46,170,.55))} /* logo à la taille de l'en-tête classique */
 .story .sib{height:40px;min-width:40px;border-radius:var(--r-s);border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.12);color:#fff;display:inline-grid;place-items:center;padding:0}
 .story .sib svg{width:20px;height:20px}
 .story .sib.acct{display:inline-flex;align-items:center;gap:6px;padding:0 10px 0 5px;border-color:#E9B949;font:600 16px/1 "Barlow",sans-serif;max-width:38vw}

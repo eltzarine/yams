@@ -75,6 +75,14 @@ with sync_playwright() as p:
     A.wait_for_timeout(2500)
     ok(A.locator(".prow.ac input[value='Jojo']").count()==1 and not A.is_disabled("#go"),"hôte : Jojo validée, Commencer actif")
     d,st=rq("GET","invitations/uJ");ok(st==404,"invitation supprimée par Jojo")
+    # l'hôte retire Jojo de la table puis la réinvite : quand elle accepte, elle ne doit pas rester « en attente »
+    i=A.eval_on_selector_all("#plist input","e=>e.map(x=>x.value)").index("Jojo");A.click(f"[data-del='{i}']");A.wait_for_timeout(800)
+    A.wait_for_selector("[data-mate='Jojo']",timeout=8000);A.click("[data-mate='Jojo']");A.wait_for_timeout(1500)
+    ok("en attente" in A.inner_text("#plist"),"Jojo retirée puis réinvitée : en attente")
+    J.goto(APP);J.wait_for_timeout(1500);J.click("#btnPlay") if J.locator("#btnPlay").count() and J.is_visible("#btnPlay") else None
+    J.wait_for_selector("#invOk",timeout=8000);J.click("#invOk");J.wait_for_url("**partie=*",timeout=10000);J.wait_for_selector(".joined",timeout=10000)
+    A.wait_for_timeout(2500)
+    ok(A.locator(".prow.ac input[value='Jojo']").count()==1 and "en attente" not in A.inner_text("#plist") and not A.is_disabled("#go"),"réinvitée après retrait : Jojo validée chez l'hôte, plus « en attente »")
     G=mk("Invité");boot(G);G.click("#cJoin");G.fill("#fcode",code);G.fill("#jname","Léa");G.click("#jgo");G.wait_for_url("**partie=*",timeout=10000);G.wait_for_selector(".joined",timeout=10000)
     A.wait_for_timeout(2500);names=A.eval_on_selector_all("#plist input","e=>e.map(x=>x.value)")
     ok("Léa" in names,"invité Léa ajoutée chez l'hôte "+str(names))
