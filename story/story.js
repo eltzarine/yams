@@ -948,7 +948,7 @@ const iAct=s=>s&&s.ph==="play"&&s.cur===NET.me&&!s.p[NET.me].ab;
 function openNet(s){if(!root)build();loadSeed();CH=4;NET.open=true;NET.turnKey="";NET.flat=false;
   root.style.setProperty("--stage",`url("${new URL(STAGE[s.stage]||STAGE.parvis,location.href).href}")`);
   $("#sPowMe").hidden=$("#sPowB").hidden=true;fxOff();
-  root.classList.add("net");root.classList.toggle("multi",s.p.length>2);
+  root.classList.add("net");root.classList.toggle("multi",s.p.length>2);$("#sGrid").after($("#sHud")); /* compteur de lancers sous les cases : le cuir du bas est à la touche Réagir */
   names();const o=opp();if(o){$("#sNmB").textContent=o.ps;$("#sPfB").innerHTML=avSvg(o.av,34,o.ps)}
   root.hidden=false;document.documentElement.classList.add("story-on");busy();
   G.gen=(G.gen||0)+1;Object.assign(G,{phase:"vs",drew:false,turn:s.rd,throws:0,me:{...s.p[NET.me].sc},bot:o?{...o.sc}:{},busy:false,vals:[],tut:0,warned:false,warnK:null,pending:null,botLast:null,t0:Date.now(),rollMs:[],nBroken:0,
@@ -1105,7 +1105,7 @@ function netTick(){const s=NET.s,off=$("#sNetOff");if(off)off.hidden=!netLag();
   const cur=s&&s.ph==="play"&&G.phase!=="vs"&&G.phase!=="draw"&&G.phase!=="ready"&&!s.p[s.cur].ab?pfOf(s.cur):null;ringOff(cur);if(!cur)return;
   const tot=TURN+(s.ext?BONUS:0),left=Math.max(0,Math.min(tot,s.dl-sNow()));
   cur.classList.add("cur");cur.classList.toggle("hot",left<10000);cur.style.setProperty("--t",(left/tot*360)+"deg")}
-/* il a joué pendant ses 30 s : + 20 s (une fois par tour), petit « +20 s » sur le cuir du haut */
+/* il a joué pendant ses 30 s : + 20 s (une fois par tour), petit « +20 s » en haut du tapis */
 let bonusT=0;function bonusFx(){const e=$("#sNetB");clearTimeout(bonusT);e.hidden=true;void e.offsetWidth;e.hidden=false;bonusT=setTimeout(()=>{e.hidden=true},1600)}
 /* à 3 ou 4 joueurs : le même en-tête qu'à 2 (tête, jauge, pseudo), en plus serré. Moi à gauche, « Tour » au centre. */
 function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;oppAb();reactKey();if(!s||s.p.length<3){el.hidden=true;return}el.hidden=false;
@@ -1184,7 +1184,7 @@ async function resultImage(s,rank){
   return await new Promise(r=>c.toBlob(r,"image/png"))}
 function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;NET.out=[];NET.outKey="";NET.wantBack=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
   clearInterval(NET.ping);const pf=$("#sPfB");if(pf){pf.classList.remove("ab");const t=pf.querySelector("small");if(t)t.remove()}
-  if(root){root.classList.remove("net","multi");ringOff();reactOff();$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetB").hidden=true;$("#sNetOff").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
+  if(root){root.classList.remove("net","multi");$("#sHint").after($("#sHud"));ringOff();reactOff();$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetB").hidden=true;$("#sNetOff").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
 /* ---------- réactions : chambrer, bravo, se vanter, ou un mot libre ----------
    Touche dans le rebord du bas du tapis → volet avec les 12 phrases et un champ libre (40 caractères). Le serveur relaie à la
    salle (une réaction toutes les 5 s par joueur), rien n'est gardé. Chez tout le monde : bulle sous la tête du joueur, qui
@@ -1198,7 +1198,7 @@ const RFLAT=REACTS.flatMap(c=>c[1]);
 const reactOn=()=>{try{return localStorage.getItem(REACT_KEY)!=="0"}catch(e){return true}};
 const moodOf=i=>{const m=NET.mood[i];return m&&m.until>Date.now()?m.m:null};
 /* la touche n'apparaît que face à au moins un autre vrai joueur encore dans la partie */
-function reactKey(on){const s=NET.s,k=$("#sRKey");k.hidden=!(on!==false&&NET.open&&s&&s.p.some((p,i)=>i!==NET.me&&!p.bot&&!p.left));root.classList.toggle("rk",!k.hidden)}
+function reactKey(on){const s=NET.s;$("#sRKey").hidden=!(on!==false&&NET.open&&s&&s.p.some((p,i)=>i!==NET.me&&!p.bot&&!p.left))}
 function reactOff(){clearTimeout(NET.rsayT);NET.mood={};reactKey(false);root.querySelectorAll(".spf.rx,.spf.dip").forEach(e=>e.classList.remove("rx","dip"));$("#sRKey").classList.remove("idle");$("#sRSay").classList.add("off");kbLift()}
 /* clavier du téléphone : le volet remonte au-dessus (sur iPhone, le clavier recouvre le bas de la page sans la redimensionner) */
 function kbLift(){const v=window.visualViewport,m=$("#sModal");m.style.paddingBottom=v&&!m.hidden?Math.max(0,innerHeight-v.height-v.offsetTop)+"px":""}

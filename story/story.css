@@ -368,8 +368,8 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .storybox .nb-dot{display:inline-block;width:8px;height:8px;margin:0 5px 0 2px;border-radius:50%;background:#5BD16E;box-shadow:0 0 6px #5BD16E;animation:sglow 1.6s ease-in-out infinite;vertical-align:0}
 
 
-/* chrono : « +20 s » sur le cuir du haut, à droite, quand le joueur a joué pendant ses 30 s */
-.story .nbonus{position:absolute;right:56px;top:17px;z-index:4;white-space:nowrap;font:400 12px/1 "Bungee",sans-serif;font-style:normal;color:#9fd4a8;text-shadow:0 1px 2px #000;pointer-events:none;animation:nbonus 1.6s ease-out both}
+/* chrono : « +20 s » en haut du tapis quand le joueur a joué pendant ses 30 s */
+.story .nbonus{position:absolute;left:50%;top:14px;z-index:4;margin-left:-22px;white-space:nowrap;font:400 12px/1 "Bungee",sans-serif;font-style:normal;color:#9fd4a8;text-shadow:0 1px 2px #000;pointer-events:none;animation:nbonus 1.6s ease-out both}
 .story .nbonus[hidden]{display:none}
 @keyframes nbonus{0%{opacity:0;transform:translateY(6px) scale(.6)}20%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
 /* classement en ligne : victoires / défaites, record en avant */
@@ -424,8 +424,10 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 /* même touche que les pouvoirs du chapitre 2, en or, à cheval sur le cuir du bas */
 .story .pk.rkey{position:absolute;left:50%;bottom:10px;margin-left:-16px;z-index:4;--c:#fff08a;--d:#f2b81c;color:#4A1404;cursor:pointer}
 .story .pk.rkey[hidden]{display:none}
-/* la touche prend la place du compteur de lancers sur le cuir du bas : il passe sur le cuir du haut */
-.story.rk .shudl{bottom:auto;top:12px}
+/* en ligne, la touche prend la place du compteur de lancers sur le cuir du bas : il passe tout en bas de l'écran, sous les cases
+   (place réservée sous la grille pendant toute la partie, pour que le tapis ne change pas de taille) */
+.story.net .sgrid{margin-bottom:32px}
+.story.net .shudl{bottom:calc(env(safe-area-inset-bottom,0px) + 7px)}
 .story .pk.rkey svg{filter:none}
 /* bulle d'une réaction : même bulle que celle du boss, large comme son texte, pointe sous la tête du joueur (--ax posé par reactShow) */
 .story .ssay.rsay{right:auto;max-width:calc(100% - 24px)}
