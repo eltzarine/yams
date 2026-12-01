@@ -154,8 +154,9 @@ function openRank(){if(typeof openSheet!=="function")return;const me=myRow();
   else if(me>0){const nx=RK[me-1],gap=nx.d-RK[me].d+1;line=`<p class="nrk-me">Tu es <b>${me+1}<sup>e</sup></b>. Encore <b>${fmt(gap)} dégâts</b> pour passer devant <b>${E(nx.n)}</b>.</p>`}
   else if(meN())line=`<p class="nrk-me">Tu n'as pas encore touché le Faux Père Noël. Une partie ou un combat et tu entres au classement.</p>`;
   const body=!RK?`<p class="hint">${RK_ERR?"Classement indisponible pour le moment. Réessaie dans un instant.":"Chargement…"}</p>`:!RK.length?`<p class="hint">Personne ne l'a encore touché.</p>`:`<ol class="rank nrkall">${RK.slice(0,100).map((x,i)=>row(x,i,me)).join("")}</ol>`;
-  const html=`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Classement des dégâts</h3><div class="sub" id="noelRankAll">Dégâts cumulés sur le Faux Père Noël, toutes parties confondues : vos vraies parties (les points de chaque joueur, bonus compris) et les combats dans l'appli.</div>${line}${body}`;
-  openSheet(html,null,true)}
+  const html=`${typeof CLOSE==="string"?CLOSE:""}<h3 id="sheetTitle">Classement des dégâts</h3><div class="sub" id="noelRankAll">Dégâts cumulés sur le Faux Père Noël, toutes parties confondues : vos vraies parties (les points de chaque joueur, bonus compris) et les combats dans l'appli.</div>${line}${body}${typeof showIntro==="function"?`<button class="replay" id="noelReplay">Revoir la présentation de la saison</button>`:""}`;
+  openSheet(html,null,true);
+  const rp=document.getElementById("noelReplay");if(rp)rp.onclick=()=>{if(typeof closeSheet==="function")closeSheet();showIntro()}}
 
 /* ---------- envoi d'un coup (une seule fois par partie, gardé sur le téléphone tant que Firebase n'a pas confirmé) ---------- */
 function addMine(id,deg){const m=mine();if(m.ids.includes(id))return false;m.ids.push(id);m.ids=m.ids.slice(-300);m.t+=deg;wr(K_MINE,m);return true}
@@ -186,7 +187,7 @@ window.Noel={
     const uid=(typeof Acc!=="undefined"&&Acc.user&&Acc.user.uid)||"x",n=typeof meName==="function"?meName():"";
     const h=hitOf("combat",[{n,v,prime}],[score],[true]);return hit("c_"+uid.slice(0,20)+Date.now().toString(36),"combat",h)},
   pvLeft:()=>pvLeft(),PV,
-  html:()=>boxHTML(),bind:()=>bindBox(),load,share:(btn,ctx)=>shareApp(btn,ctx),shareLabel:()=>shareLabel(true)};
+  html:()=>boxHTML(),bind:()=>bindBox(),load,share:(btn,ctx)=>shareApp(btn,ctx),shareLabel:()=>shareLabel(true),openRank:()=>{ga("noel_classement_ouvert");openRank();loadRank(true)}};
 
 /* ---------- bloc sur l'accueil ---------- */
 const HEAD="story/noel_head_sprite.png",SPRITE="story/noel_sprite.png";

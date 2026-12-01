@@ -115,6 +115,9 @@ with sync_playwright() as p:
         pg.click("#noelRank");pg.wait_for_timeout(900)
         ok(pg.locator("#sheet #noelRankAll").count()==1 and pg.locator("#sheet .nrkall li").count()==3,"Noël : classement complet des dégâts ouvert")
         pg.screenshot(path="/tmp/noel_classement_complet.png");pg.evaluate("closeSheet()");pg.wait_for_timeout(400)
+        pg.click("#seasonBar");pg.wait_for_timeout(900)
+        ok(pg.locator("#sheet #noelRankAll").count()==1,"Noël : le bandeau de saison ouvre le classement des dégâts")
+        pg.evaluate("closeSheet()");pg.wait_for_timeout(400)
     ok(not pg.errs,"aucune erreur JS")
     # ---- téléphone en « version pour ordinateur » (page de 980 px sur un écran de 360) : le zoom de rattrapage ne doit pas
     # grossir la hauteur des volets, sinon le haut sort de l'écran et on ne peut plus faire défiler (saison, classements, compte…) ----

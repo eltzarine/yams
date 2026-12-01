@@ -1295,7 +1295,7 @@ document.getElementById("turn").addEventListener("click",e=>{
   else if(b.id==="tUndo"&&last){delete S.scores[last.p][last.k];S.last=null;save();pushLive(true);render()}
 });
 document.getElementById("app").addEventListener("click",e=>{
-  if(e.target.closest("[data-season]")){openHist();return}
+  if(e.target.closest("[data-season]")){/* saison de Noël : le bandeau ouvre le classement des dégâts (comme « Tout voir ») */if(window.Noel&&Noel.visible())Noel.openRank();else openHist();return}
   if(VIEW)return;
   const b=e.target.closest("td.cell button");if(b)openCell(+b.dataset.p,b.dataset.k);
 });
