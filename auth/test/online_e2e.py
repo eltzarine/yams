@@ -332,6 +332,10 @@ try:
         ok(attend(C, "document.getElementById('story').hidden&&document.querySelectorAll('.nwait:not([hidden]) .nw-seat.on').length===2", 10000), "Rejoindre : Chloé quitte le combat et arrive dans la salle de Bruno")
         C.wait_for_timeout(500); C.screenshot(path=SHOT + "/15-chloe-salle.png")
         A.wait_for_timeout(600); A.screenshot(path=SHOT + "/12-robot-joue.png")
+        # après une partie en ligne à 2 (ici contre le robot), on peut relancer un combat du mode histoire
+        A.click("#sQuit"); A.wait_for_timeout(300); A.click("#sLeave"); A.wait_for_timeout(1200)
+        A.evaluate("storyGo(1)"); A.wait_for_timeout(1500)
+        ok(A.evaluate("!document.getElementById('story').hidden&&!document.getElementById('story').classList.contains('net')&&/nico/.test(document.querySelector('#sPfB img').src)&&document.getElementById('sNmB').textContent==='Nico'"), "après une partie en ligne à 2 : le combat contre Nico se relance, avec sa tête")
         br.close()
 finally:
     dev.terminate(); mint.terminate(); site.shutdown(); jw.shutdown()

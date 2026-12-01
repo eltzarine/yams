@@ -194,7 +194,7 @@ function open(ch){
   if(NET.open)netClose();root.classList.remove("net","multi");$("#sVs").className="svs off";$("#sdice").style.visibility="";
   if(ch)CH=ch;const b=B();
   if(b.stage)root.style.setProperty("--stage",`url("${new URL(b.stage,location.href).href}")`);else root.style.removeProperty("--stage");
-  $("#sNmB").textContent=b.court;const hi=$("#sPfB img");hi.src=b.head;hi.alt=b.nom;
+  $("#sNmB").textContent=b.court;$("#sPfB").innerHTML=`<img src="${b.head}" alt="${b.nom}">`; /* tête du boss reposée à chaque combat : une partie en ligne à 2 l'avait remplacée par l'avatar de l'adversaire */
   $("#sPowMe").hidden=$("#sPowB").hidden=CH!==2;fxOff();
   names();
   root.hidden=false;document.documentElement.classList.add("story-on");
@@ -1199,7 +1199,7 @@ const reactOn=()=>{try{return localStorage.getItem(REACT_KEY)!=="0"}catch(e){ret
 const moodOf=i=>{const m=NET.mood[i];return m&&m.until>Date.now()?m.m:null};
 /* la touche n'apparaît que face à au moins un autre vrai joueur encore dans la partie */
 function reactKey(on){const s=NET.s,k=$("#sRKey");k.hidden=!(on!==false&&NET.open&&s&&s.p.some((p,i)=>i!==NET.me&&!p.bot&&!p.left));root.classList.toggle("rk",!k.hidden)}
-function reactOff(){clearTimeout(NET.rsayT);NET.mood={};reactKey(false);$("#sRKey").classList.remove("idle");$("#sRSay").classList.add("off");kbLift()}
+function reactOff(){clearTimeout(NET.rsayT);NET.mood={};reactKey(false);root.querySelectorAll(".spf.rx,.spf.dip").forEach(e=>e.classList.remove("rx","dip"));$("#sRKey").classList.remove("idle");$("#sRSay").classList.add("off");kbLift()}
 /* clavier du téléphone : le volet remonte au-dessus (sur iPhone, le clavier recouvre le bas de la page sans la redimensionner) */
 function kbLift(){const v=window.visualViewport,m=$("#sModal");m.style.paddingBottom=v&&!m.hidden?Math.max(0,innerHeight-v.height-v.offsetTop)+"px":""}
 function reactOpen(){if(Date.now()-NET.reactAt<REACT_MS){sfx.miss();return}
