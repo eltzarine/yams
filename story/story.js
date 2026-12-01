@@ -1105,7 +1105,7 @@ function netTick(){const s=NET.s,off=$("#sNetOff");if(off)off.hidden=!netLag();
   const cur=s&&s.ph==="play"&&G.phase!=="vs"&&G.phase!=="draw"&&G.phase!=="ready"&&!s.p[s.cur].ab?pfOf(s.cur):null;ringOff(cur);if(!cur)return;
   const tot=TURN+(s.ext?BONUS:0),left=Math.max(0,Math.min(tot,s.dl-sNow()));
   cur.classList.add("cur");cur.classList.toggle("hot",left<10000);cur.style.setProperty("--t",(left/tot*360)+"deg")}
-/* il a joué pendant ses 30 s : + 20 s (une fois par tour), petit « +20 s » en haut du tapis */
+/* il a joué pendant ses 30 s : + 20 s (une fois par tour), petit « +20 s » sur le cuir du haut */
 let bonusT=0;function bonusFx(){const e=$("#sNetB");clearTimeout(bonusT);e.hidden=true;void e.offsetWidth;e.hidden=false;bonusT=setTimeout(()=>{e.hidden=true},1600)}
 /* à 3 ou 4 joueurs : le même en-tête qu'à 2 (tête, jauge, pseudo), en plus serré. Moi à gauche, « Tour » au centre. */
 function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;oppAb();reactKey();if(!s||s.p.length<3){el.hidden=true;return}el.hidden=false;
