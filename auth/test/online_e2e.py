@@ -76,6 +76,9 @@ def phone(br, u, av):
     # coupure de réseau simulée : __coupe() rend muette la connexion de la partie (plus rien ne part ni n'arrive), comme une connexion morte
     ctx.add_init_script(r"""(()=>{const W=window.WebSocket;window.__socks=[];const F=function(u,p){const w=new W(u,p);window.__socks.push(w);return w};F.prototype=W.prototype;
       ['CONNECTING','OPEN','CLOSING','CLOSED'].forEach((k,i)=>F[k]=i);window.WebSocket=F;
+      /* appli gelée comme sur iPhone : les messages de la partie sont retenus, puis livrés d'un bloc au retour (__degele) */
+      window.__gele=()=>{const w=window.__socks.filter(w=>/ws\/room/.test(w.url)&&w.readyState===1).pop();if(!w)return false;const h=w.onmessage,buf=[];
+        w.onmessage=e=>buf.push(e);window.__degele=()=>{w.onmessage=h;buf.forEach(e=>h&&h.call(w,e));return buf.length};return true};
       window.__coupe=()=>{const w=window.__socks.filter(w=>/ws\/room/.test(w.url)&&w.readyState===1).pop();if(!w)return false;w.send=()=>{};w.onmessage=null;return true}})()""")
     pg = ctx.new_page(); pg.errs = []; pg.nom = u["ps"]; pg.logs = []
     pg.on("console", lambda m: pg.logs.append(m.text))
@@ -245,7 +248,7 @@ try:
         vA = A.evaluate(FACES)
         ok(attend(A, "__yamsNet.out===0&&__yamsNet.th===1&&document.getElementById('sNetOff').hidden", 15000), "reconnexion : le lancer repart tout seul, le serveur l'a reçu")
         ok(A.evaluate(FACES) == vA, "les dés d'Alice n'ont pas bougé à la reconnexion")
-        Bp.wait_for_timeout(4000)
+        attend(Bp, "(" + FACES + ")===" + json.dumps(vA), 12000)
         vB = Bp.evaluate(FACES)
         ok(vB == vA, f"Bruno voit le lancer d'Alice, mêmes dés ({vA} / {vB})")
         A.wait_for_timeout(800)
@@ -262,6 +265,32 @@ try:
         A.wait_for_timeout(400); A.screenshot(path=SHOT + "/11-robot-pour-bruno.png")
         Bp.click("#sBackNet button")
         ok(attend(A, "!document.querySelector('#sPfB.ab')", 8000), "Bruno reprend la main : avatar normal chez Alice")
+        ok(attend(A, "/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 75000), "à nouveau à Alice de jouer")
+        # Bruno met l'appli en pause pendant qu'Alice lance 3 fois : au retour, aucun lancer rejoué, les dés posés directement
+        n0 = Bp.evaluate("__yamsNet.nAnim")
+        Bp.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))")
+        ok(Bp.evaluate("__gele()"), "Bruno : appli gelée (simulation iPhone)")
+        for essai in range(3):
+            th = A.evaluate("__yamsNet.th")
+            for t in range(5):
+                x, y = coin_libre(A, "#sZone"); double_tap(A, x, y)
+                if attend(A, f"__yamsNet.th>{th}&&__yamsNet.out===0", 8000): break
+            A.wait_for_timeout(400)
+        ok(A.evaluate("__yamsNet.th") == 3, "pendant la pause de Bruno, Alice lance 3 fois")
+        Bp.wait_for_timeout(1500)
+        ok(Bp.evaluate("__yamsNet.nAnim") == n0, "appli en pause : aucun lancer mis en file chez Bruno")
+        nb = Bp.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'));__degele()")
+        print("  (%d messages livrés d'un bloc au retour)" % nb)
+        ok(attend(Bp, "__yamsNet.th===3", 8000), "retour de Bruno : il est recalé sur le dernier lancer")
+        Bp.wait_for_timeout(1200)
+        vA = A.evaluate(FACES)
+        immobile = True
+        for i in range(10):
+            if bouge(Bp): immobile = False; break
+            Bp.wait_for_timeout(250)
+        ok(immobile and Bp.evaluate("__yamsNet.nAnim") == n0, "retour de Bruno : aucun lancer rejoué, les dés ne bougent pas")
+        ok(Bp.evaluate(FACES) == vA, f"retour de Bruno : mêmes dés qu'Alice ({vA} / {Bp.evaluate(FACES)})")
+        Bp.screenshot(path=SHOT + "/10c-retour-pause.png")
         # contre le vrai robot : pas grisé
         A.click("#sQuit"); A.wait_for_timeout(300); A.click("#sLeave"); A.wait_for_timeout(1200)
         A.evaluate("document.getElementById('netGo').click()")
