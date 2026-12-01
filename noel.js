@@ -106,7 +106,7 @@ async function agg(filters){
   if(!r.ok)throw new Error("agg "+r.status);const j=await r.json();const f=((j[0]||{}).result||{}).aggregateFields||{};const v=f.t||{};
   return Number(v.integerValue||v.doubleValue||0)}
 async function load(force){
-  if(!visible()||LOADING||(!force&&Date.now()-LAST<45000))return;LOADING=true;
+  if(!visible()||LOADING||(!force&&Date.now()-LAST<300000))return;LOADING=true;
   loadRank(force);
   try{TOTAL=await agg([]);LAST=Date.now();const d=day();if(d>=20&&d<=24)await prepBoost(d);paint()}catch(e){}finally{LOADING=false}}
 /* Boost du 20 au 24 : calculé une fois par jour d'après ce qui reste et le rythme des 7 derniers jours,
@@ -120,25 +120,54 @@ function boostX(d){const c=rd(K_BOOST,{});return c.d===d&&c.x?c.x:({20:2,21:3,22
 
 /* ---------- classement des dégâts : cumul de chaque joueur, toutes parties confondues ----------
    Chaque coup garde la part de chaque joueur (j : [{n pseudo, d dégâts, m compte ?}]). Les comptes et les invités sont
-   comptés à part (un invité « Léa » ne prend pas les dégâts du compte Léa). Lecture publique, relue au plus toutes les 2 min. */
+   comptés à part (un invité « Léa » ne prend pas les dégâts du compte Léa). Lecture publique.
+   Économie de lectures : le téléphone garde le classement et la date du dernier coup lu (yams_noel_rk) ; il ne lit tous les coups
+   qu'une fois, puis seulement les coups arrivés depuis (requête sur « at »). Relu au plus toutes les 5 min, ou à la demande. */
 const DOCS=`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/noel_coups`;
-let RK=null,RK_AT=0,RK_LOAD=false,RK_ERR=false;
+const QRY=`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents:runQuery`;
+const K_RK="yams_noel_rk",RK_V=1;
+let RK=null,RK_AT=0,RK_LOAD=false,RK_ERR=false,RKM=null,RK_LAST=null,RK_EDGE=[];
 const keyN=n=>typeof pkey==="function"?pkey(n):String(n).trim().toLowerCase();
 const fv=x=>{if(!x)return null;if("integerValue"in x)return+x.integerValue;if("doubleValue"in x)return+x.doubleValue;if("booleanValue"in x)return x.booleanValue;if("stringValue"in x)return x.stringValue;
+  if("timestampValue"in x)return x.timestampValue;
   if("arrayValue"in x)return(x.arrayValue.values||[]).map(fv);if("mapValue"in x){const o={};for(const[k,v]of Object.entries(x.mapValue.fields||{}))o[k]=fv(v);return o}return null};
+const tsMs=t=>{const v=Date.parse(t||"");return isNaN(v)?0:v};
+/* ajoute un coup au cumul et retient le plus récent (les coups qui ont exactement la date la plus récente sont gardés à part
+   pour ne pas les recompter à la lecture suivante, qui repart de cette date incluse) */
+function addCoup(d){const id=String(d.name||"").split("/").pop(),f=d.fields||{},at=fv(f.at);
+  if(at&&RK_LAST&&tsMs(at)===tsMs(RK_LAST)&&RK_EDGE.includes(id))return;
+  const deg=fv(f.degats)|0;
+  for(const x of fv(f.j)||[]){const nm=cleanN(x&&x.n);if(!nm)continue;const v=Math.max(0,Math.min(deg,x.d|0));if(!v)continue;
+    const k=(x.m?"a:":"g:")+keyN(nm);let e=RKM.get(k);if(!e){e={n:nm,m:!!x.m,d:0,c:0};RKM.set(k,e)}e.d+=v;e.c++}
+  if(at){const t=tsMs(at);if(!RK_LAST||t>tsMs(RK_LAST)){RK_LAST=at;RK_EDGE=[id]}else if(t===tsMs(RK_LAST)&&!RK_EDGE.includes(id))RK_EDGE.push(id)}}
+function rkSave(){wr(K_RK,{v:RK_V,p:PROJ,at:RK_LAST,edge:RK_EDGE.slice(-50),m:[...RKM.entries()]})}
+function rkRestore(){const c=rd(K_RK,null);if(!c||c.v!==RK_V||c.p!==PROJ||!c.at||!Array.isArray(c.m))return false;
+  try{RKM=new Map(c.m);RK_LAST=c.at;RK_EDGE=Array.isArray(c.edge)?c.edge:[];RK=[...RKM.values()].sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n));return true}catch(e){RKM=null;RK_LAST=null;RK_EDGE=[];return false}}
+/* première fois sur ce téléphone : tous les coups (page par page) */
+async function readAll(){RKM=new Map();RK_LAST=null;RK_EDGE=[];let tok="",n=0;
+  do{const r=await fetch(`${DOCS}?pageSize=300&mask.fieldPaths=degats&mask.fieldPaths=j&mask.fieldPaths=at${tok?"&pageToken="+encodeURIComponent(tok):""}`);
+    if(!r.ok)throw new Error("rank "+r.status);const js=await r.json();
+    for(const d of js.documents||[])addCoup(d);
+    tok=js.nextPageToken||""}while(tok&&++n<40)}
+/* ensuite : seulement les coups arrivés depuis le dernier lu (date incluse, les déjà comptés sont écartés) */
+async function readNew(){let n=0;
+  for(;;){const sq={from:[{collectionId:"noel_coups"}],select:{fields:[{fieldPath:"degats"},{fieldPath:"j"},{fieldPath:"at"}]},
+      where:{fieldFilter:{field:{fieldPath:"at"},op:"GREATER_THAN_OR_EQUAL",value:{timestampValue:RK_LAST}}},orderBy:[{field:{fieldPath:"at"},direction:"ASCENDING"}],limit:300};
+    const r=await fetch(QRY,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({structuredQuery:sq})});
+    if(!r.ok)throw new Error("rank+ "+r.status);const js=await r.json();
+    const docs=(Array.isArray(js)?js:[]).map(x=>x&&x.document).filter(Boolean),before=RK_LAST;
+    for(const d of docs)addCoup(d);
+    if(docs.length<300||RK_LAST===before||++n>=40)break}}
 async function loadRank(force){
-  if(!visible()||RK_LOAD||(!force&&RK&&Date.now()-RK_AT<120000))return;RK_LOAD=true;
-  try{const m=new Map();let tok="",n=0;
-    do{const r=await fetch(`${DOCS}?pageSize=300&mask.fieldPaths=degats&mask.fieldPaths=j${tok?"&pageToken="+encodeURIComponent(tok):""}`);
-      if(!r.ok)throw new Error("rank "+r.status);const js=await r.json();
-      for(const d of js.documents||[]){const f=d.fields||{},deg=fv(f.degats)|0;
-        for(const x of fv(f.j)||[]){const nm=cleanN(x&&x.n);if(!nm)continue;const v=Math.max(0,Math.min(deg,x.d|0));if(!v)continue;
-          const k=(x.m?"a:":"g:")+keyN(nm);let e=m.get(k);if(!e){e={n:nm,m:!!x.m,d:0,c:0};m.set(k,e)}e.d+=v;e.c++}}
-      tok=js.nextPageToken||""}while(tok&&++n<40);
-    RK=[...m.values()].sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n));RK_AT=Date.now();
+  if(!visible()||RK_LOAD||(!force&&RK&&Date.now()-RK_AT<300000))return;RK_LOAD=true;
+  try{if(!RKM&&!rkRestore())RKM=null;
+    if(RKM&&RK_LAST)await readNew();else await readAll();
+    rkSave();
+    RK=[...RKM.values()].sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n));RK_AT=Date.now();
     if(typeof avNeed==="function")try{avNeed(RK.slice(0,100).filter(x=>x.m).map(x=>x.n),()=>{paint();const sh=document.getElementById("sheet");if(sh&&!sh.inert&&document.getElementById("noelRankAll"))openRank()})}catch(e){}
     RK_ERR=false;paint();const sh=document.getElementById("sheet");if(sh&&!sh.inert&&document.getElementById("noelRankAll"))openRank()}
   catch(e){if(!RK&&!RK_ERR){RK_ERR=true;paint()}}finally{RK_LOAD=false}}
+rkRestore(); /* classement de la dernière visite affiché tout de suite, complété par les nouveaux coups */
 const meN=()=>typeof meName==="function"?meName():null;
 const myRow=()=>{const me=meN();return me&&RK?RK.findIndex(x=>x.m&&keyN(x.n)===keyN(me)):-1};
 const head=x=>x.m&&typeof avHead==="function"?avHead(x.n):`<span class="rav ini" aria-hidden="true">${E((x.n[0]||"?").toUpperCase())}</span>`;

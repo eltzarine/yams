@@ -101,16 +101,30 @@ with sync_playwright() as p:
     if pg.evaluate("!!(window.Noel&&Noel.visible())"):
         I=lambda n:{"integerValue":str(n)}
         def J(*xs):return {"arrayValue":{"values":[{"mapValue":{"fields":{"n":sval(n),"d":I(d),"m":{"booleanValue":m}}}} for n,d,m in xs]}}
-        docs=[{"name":"x/p_g1","fields":{"degats":I(900),"j":J(("Jojo",500,True),("Léa",400,False))}},
-              {"name":"x/p_g2","fields":{"degats":I(700),"j":J(("Jojo",300,True),("César",400,True))}},
-              {"name":"x/c_uA1","fields":{"degats":I(250),"j":J(("César",99999,True))}},  # part plus grosse que le coup : ramenée au coup
-              {"name":"x/p_g3","fields":{"degats":I(100)}}]                               # ancien coup sans détail : ignoré
-        pg.route(re.compile(r"documents/noel_coups\?"),lambda r:r.fulfill(body=json.dumps({"documents":docs}),content_type="application/json"))
+        TS=lambda t:{"timestampValue":"2026-12-01T"+t+"Z"}
+        docs=[{"name":"x/p_g1","fields":{"degats":I(900),"at":TS("10:00:00.000000"),"j":J(("Jojo",500,True),("Léa",400,False))}},
+              {"name":"x/p_g2","fields":{"degats":I(700),"at":TS("11:00:00.000000"),"j":J(("Jojo",300,True),("César",400,True))}},
+              {"name":"x/c_uA1","fields":{"degats":I(250),"at":TS("12:00:00.000000"),"j":J(("César",99999,True))}},  # part plus grosse que le coup : ramenée au coup
+              {"name":"x/p_g3","fields":{"degats":I(100),"at":TS("09:00:00.000000")}}]                               # ancien coup sans détail : ignoré
+        appels={"tous":0,"nouveaux":0}
+        def tous(r):appels["tous"]+=1;r.fulfill(body=json.dumps({"documents":docs}),content_type="application/json")
+        pg.route(re.compile(r"documents/noel_coups\?"),tous)
+        # lecture des seuls nouveaux coups : le dernier coup déjà compté (même date) revient, il ne doit pas être recompté
+        neufs=[{"document":docs[2]},{"document":{"name":"x/o_ABCDEF_uZ","fields":{"degats":I(300),"at":TS("13:00:00.000000"),"j":J(("Jojo",300,True))}}}]
+        def nouveaux(r):appels["nouveaux"]+=1;b=json.loads(r.request.post_data or "{}");appels["filtre"]=json.dumps(b.get("structuredQuery",{}).get("where",{}));r.fulfill(body=json.dumps(neufs),content_type="application/json")
+        pg.route(re.compile(r"documents:runQuery"),nouveaux)
         pg.evaluate("Noel.load(true)");pg.wait_for_timeout(1200)
         rows=pg.locator("#noelRank li").all_inner_texts()
         ok(len(rows)==3 and rows[0].startswith("1") and "Jojo" in rows[0] and "800" in rows[0],"Noël : top dégâts, Jojo 1er avec 800 "+str(rows))
         ok(len(rows)==3 and "César" in rows[1] and "650" in rows[1],"Noël : part ramenée au coup (César 650) "+str(rows))
         ok(len(rows)==3 and "Léa" in rows[2] and "invité" in rows[2].lower(),"Noël : les invités figurent au classement "+str(rows))
+        # deuxième chargement : seulement les coups arrivés depuis le dernier lu (pas de relecture complète)
+        pg.evaluate("Noel.load(true)");pg.wait_for_timeout(1200)
+        rows=pg.locator("#noelRank li").all_inner_texts()
+        ok(appels["tous"]==1 and appels["nouveaux"]==1,"Noël : la 2e mise à jour ne lit que les nouveaux coups "+str(appels))
+        ok("12:00:00" in appels.get("filtre",""),"Noël : la lecture repart du dernier coup lu "+appels.get("filtre",""))
+        ok(len(rows)==3 and "Jojo" in rows[0] and "1 100" in rows[0].replace("\u202f"," ").replace("\xa0"," ") and "César" in rows[1] and "650" in rows[1],"Noël : nouveau coup ajouté, l'ancien pas recompté "+str(rows))
+        ok(pg.evaluate("(JSON.parse(localStorage.getItem('yams_noel_rk'))||{}).at||''").startswith("2026-12-01T13:00"),"Noël : classement gardé sur le téléphone")
         pg.locator("#noelRank").scroll_into_view_if_needed();pg.screenshot(path="/tmp/noel_classement.png")
         pg.click("#noelRank");pg.wait_for_timeout(900)
         ok(pg.locator("#sheet #noelRankAll").count()==1 and pg.locator("#sheet .nrkall li").count()==3,"Noël : classement complet des dégâts ouvert")
