@@ -1716,7 +1716,9 @@ function seasonOf(d){d=d||new Date();const y=d.getFullYear(),m=d.getMonth(),star
 const prevSeason=s=>seasonOf(new Date(s.y,s.m-1,15));
 let SEASON=seasonOf();
 const p2=n=>String(n).padStart(2,"0");
-function leftParts(s){const mins=Math.floor(Math.max(0,s.end-Date.now())/60000);return{d:Math.floor(mins/1440),h:Math.floor(mins/60)%24,m:mins%60}}
+/* fin affichée : pendant l'événement de Noël, c'est le 24 au soir (même compte à rebours que la carte du Faux Père Noël), pas la fin du mois */
+function seasonEndAt(s){if(window.Noel&&Noel.active()&&s===SEASON)return Date.now()+Noel.hoursLeft()*36e5;return s.end}
+function leftParts(s){const mins=Math.floor(Math.max(0,seasonEndAt(s)-Date.now())/60000);return{d:Math.floor(mins/1440),h:Math.floor(mins/60)%24,m:mins%60}}
 function leftText(s){const l=leftParts(s);return l.d?`${l.d} j ${p2(l.h)} h`:`${p2(l.h)} h ${p2(l.m)} min`}
 function fmtDayShort(iso){try{return new Date(iso).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}catch(e){return""}}
 function fmtDayLong(iso){try{return new Date(iso).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})}catch(e){return""}}

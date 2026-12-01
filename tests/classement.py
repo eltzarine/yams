@@ -115,6 +115,8 @@ with sync_playwright() as p:
         pg.click("#noelRank");pg.wait_for_timeout(900)
         ok(pg.locator("#sheet #noelRankAll").count()==1 and pg.locator("#sheet .nrkall li").count()==3,"Noël : classement complet des dégâts ouvert")
         pg.screenshot(path="/tmp/noel_classement_complet.png");pg.evaluate("closeSheet()");pg.wait_for_timeout(400)
+        jb,jn=pg.evaluate("[document.querySelector('#seasonBar .j').textContent,Math.floor(Noel.hoursLeft()/24)]")
+        ok(jn==0 or jb=="J-"+str(jn),"Noël : le bandeau compte jusqu'au 24 au soir ("+jb+", carte J-"+str(jn)+")")
         pg.click("#seasonBar");pg.wait_for_timeout(900)
         ok(pg.locator("#sheet #noelRankAll").count()==1,"Noël : le bandeau de saison ouvre le classement des dégâts")
         pg.evaluate("closeSheet()");pg.wait_for_timeout(400)

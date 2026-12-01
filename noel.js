@@ -186,7 +186,7 @@ window.Noel={
   fightHit(score,scores,prime){if(!active())return null;const v=typeof ALL!=="undefined"?ALL.map(k=>Math.max(0,scores[k]|0)):[];
     const uid=(typeof Acc!=="undefined"&&Acc.user&&Acc.user.uid)||"x",n=typeof meName==="function"?meName():"";
     const h=hitOf("combat",[{n,v,prime}],[score],[true]);return hit("c_"+uid.slice(0,20)+Date.now().toString(36),"combat",h)},
-  pvLeft:()=>pvLeft(),PV,
+  pvLeft:()=>pvLeft(),PV,hoursLeft:()=>hoursLeft(),
   html:()=>boxHTML(),bind:()=>bindBox(),load,share:(btn,ctx)=>shareApp(btn,ctx),shareLabel:()=>shareLabel(true),openRank:()=>{ga("noel_classement_ouvert");openRank();loadRank(true)}};
 
 /* ---------- bloc sur l'accueil ---------- */
