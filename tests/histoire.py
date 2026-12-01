@@ -56,6 +56,11 @@ with sync_playwright() as p:
     pg.evaluate("navigator.share=undefined");pg.click("#sShare");pg.wait_for_timeout(800)
     cp=pg.evaluate("navigator.clipboard.readText().catch(e=>'erreur '+e)")
     ok("copié" in pg.inner_text("#sShare").lower() and page in cp and f"{me} à {nico}" in cp,"sans partage : lien et score copiés ("+pg.inner_text("#sShare")+" / "+cp[-40:]+")")
+    # ---------- image de partage d'une partie en ligne (joueurs, scores, vainqueur) ----------
+    t=pg.evaluate("""async()=>{const H=YamsAvatar.HABITUES;const s={p:[{ps:'Cesar',tot:277,av:H[0].id+':2'},{ps:'Jojo',tot:209},{ps:'Laurie69',tot:212,av:H[3].id+':1'}]};
+      const b=await __yamsResultImg(s,[0,2,1]);const r=new FileReader();return await new Promise(ok=>{r.onload=()=>ok({n:b.size,u:r.result});r.readAsDataURL(b)})}""")
+    ok(t["n"]>20000,"partage en ligne : image du résultat générée ("+str(t["n"]//1024)+" Ko)")
+    open("/tmp/partage_enligne.png","wb").write(__import__("base64").b64decode(t["u"].split(",")[1]))
     # ---------- enregistrement sur le compte ----------
     pg.wait_for_timeout(2500)
     d,st=rq("GET","histoire/uL");n=fields(d).get("nico",{}) if st==200 else {}

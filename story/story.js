@@ -1103,6 +1103,8 @@ function backBar(){const b=$("#sBackNet"),s=NET.s,pl=s&&s.p[NET.me];const show=!
   if(!show)NET.wantBack=false;const bt=b.querySelector("button");if(bt)bt.textContent=NET.wantBack?"Reprise…":"Reprendre la partie"}
 function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);$("#sNetT").hidden=true;$("#sNetOff").hidden=true;NET.out=[];NET.wantBack=false;
   const s=NET.s,rank=(s.ev&&s.ev.rank&&s.ev.rank.length?s.ev.rank:s.p.map((_,i)=>i).sort((a,b)=>s.p[b].tot-s.p[a].tot)),place=rank.indexOf(NET.me),stay=s.p.filter(x=>!x.bot&&!x.left),top=stay.length?Math.max(...stay.map(x=>x.tot)):-1,mine=s.p[NET.me],won=!mine.left&&mine.tot===top&&!(s.ev&&s.ev.abandon);
+  /* saison de Noël : une vraie partie en ligne (au moins 2 joueurs) enlève tes points bruts au Faux Père Noël, envoyés par ton téléphone */
+  const nh=window.Noel&&(s.h0||0)>=2&&!(s.ev&&s.ev.abandon)&&!mine.left?Noel.onlineHit(NET.room,mine.tot,mine.ps):null;
   saveRoom(null);busy();paintHud();chips();hud();hint("");say("");
   ga("enligne_partie_fin",{joueurs:s.p.length,place:place+1,score:s.p[NET.me].tot,abandon:s.ev&&s.ev.abandon?"oui":"non"});
   ko(won?"Victoire":"Fin de partie",won?"K.O. !":(place+1)+(place?"e":"er"));if(won)sfx.ko();else sfx.heavy();
@@ -1110,12 +1112,59 @@ function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.time
   setTimeout(()=>{if(G.phase!=="end")return;modal(`<h3 class="sark">${won?(stay.filter(x=>x.tot===top).length>1?"Égalité !":"Victoire !"):"Perdu…"}</h3>
     <p>${s.ev&&s.ev.abandon?"Partie arrêtée : tout le monde est parti.":won?"Tu as battu tout le monde en ligne.":`Tu finis ${place+1}${place?"e":"er"} sur ${s.p.length}.`}</p>
     <ol class="nrank">${rank.map((i,k)=>{const p=s.p[i];return`<li${i===NET.me?' class="me"':""}><b>${k+1}</b>${avSvg(p.av,30,p.ps)}<span class="nm">${E(p.ps)}</span><em>${p.tot}</em></li>`}).join("")}</ol>
+    ${nh?`<p class="nhit"><b>−${nh.degats} PV</b> au Faux Père Noël</p>`:""}
     <p class="srank1" id="nBilan">${(s.h0||0)>=2?"Classement en ligne : mise à jour…":"Partie contre le robot : elle ne compte pas au classement."}</p>
-    <button class="sbtn gold" id="nAgain" type="button">Rejouer en ligne</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
-    m=>{if((s.h0||0)>=2)setTimeout(()=>loadNRank(true,()=>bilan()),2500);m.querySelector("#nAgain").onclick=()=>{ga("enligne_rejouer");$("#sModal").hidden=true;netClose();close();setTimeout(quick,300)};m.querySelector("#sBack").onclick=()=>{netClose();close()}})},1800)}
+    <button class="sbtn gold" id="nAgain" type="button">Rejouer en ligne</button>${s.ev&&s.ev.abandon?"":`<button class="sbtn" id="nShare" type="button">Partager le résultat</button>`}<button class="sbtn" id="sBack" type="button">Retour au club</button>`,
+    m=>{const sh=m.querySelector("#nShare");if(sh)sh.onclick=()=>shareResult(s,rank,sh);if((s.h0||0)>=2)setTimeout(()=>loadNRank(true,()=>bilan()),2500);m.querySelector("#nAgain").onclick=()=>{ga("enligne_rejouer");$("#sModal").hidden=true;netClose();close();setTimeout(quick,300)};m.querySelector("#sBack").onclick=()=>{netClose();close()}})},1800)}
+/* partage du résultat d'une partie en ligne : une image avec les joueurs, leurs scores et le nom du vainqueur (+ lien du club) */
+async function shareResult(s,rank,btn){
+  const old=btn.textContent;btn.disabled=true;btn.textContent="Préparation…";
+  try{const blob=await resultImage(s,rank),url=location.origin+location.pathname.replace(/[^/]*$/,""),w=s.p[rank[0]];
+    const top=s.p[rank[0]].tot,tie=rank.filter(i=>s.p[i].tot===top).length>1;
+    const text=tie?`Égalité au Yam's Club en ligne 🎲 Viens nous départager !`:`${w.ps} remporte la partie en ligne au Yam's Club avec ${top} points 🏆🎲 Viens jouer !`;
+    const file=new File([blob],"yams-club-resultat.png",{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:text+" "+url});ga("enligne_partage",{methode:"image"})}
+    else if(navigator.share){await navigator.share({title:"Yam's Club",text,url});ga("enligne_partage",{methode:"texte"})}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);ga("enligne_partage",{methode:"image_telechargee"})}
+    btn.textContent="Partagé !"}
+  catch(e){btn.textContent=e&&e.name==="AbortError"?old:"Partage indisponible"}
+  finally{btn.disabled=false;if(window.__yamsApresPartage)window.__yamsApresPartage()}}
+function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
+async function resultImage(s,rank){
+  const W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  try{await Promise.all(['400 60px "Bungee"','600 40px "Barlow Condensed"','700 40px "Barlow Condensed"'].map(f=>document.fonts.load(f)))}catch(e){}
+  const noel=!!(window.Noel&&Noel.visible());
+  /* fond : nuit du club, tapis vert au centre, rebord cuir */
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,noel?"#0d1230":"#141018");g.addColorStop(1,noel?"#1b1036":"#24160f");x.fillStyle=g;x.fillRect(0,0,W,H);
+  if(noel){x.fillStyle="rgba(255,255,255,.75)";for(let i=0;i<90;i++){const r=(i*9301+49297)%233280/233280,q=(i*4021+1301)%7919/7919;x.fillRect(Math.round(r*W),Math.round(q*H),i%7?3:5,i%7?3:5)}}
+  const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()};
+  x.fillStyle="#5a3218";rr(60,420,W-120,H-580,44);x.fill();x.fillStyle="#1d5a36";rr(84,444,W-168,H-628,30);x.fill();
+  x.setLineDash([14,10]);x.strokeStyle="rgba(244,225,190,.55)";x.lineWidth=3;rr(72,432,W-144,H-604,38);x.stroke();x.setLineDash([]);
+  const logo=await loadImg(noel?"logo-noel.webp":"logo-yams-club.webp");if(logo){const lw=440,lh=lw*logo.height/logo.width;x.drawImage(logo,(W-lw)/2,34,lw,lh)}
+  const top=s.p[rank[0]].tot,tie=rank.filter(i=>s.p[i].tot===top).length>1,ark=(t,X,Y,sz,al)=>{x.font=`400 ${sz}px "Bungee",sans-serif`;x.textAlign=al||"center";x.lineJoin="round";
+    x.lineWidth=10;x.strokeStyle="#4a1404";x.strokeText(t,X,Y+8);x.fillStyle="#c4320a";x.fillText(t,X,Y+6);x.strokeText(t,X,Y);x.fillStyle="#ffd64a";x.fillText(t,X,Y)};
+  const fit=(t,max,sz)=>{x.font=`400 ${sz}px "Bungee",sans-serif`;while(sz>40&&x.measureText(t).width>max){sz-=4;x.font=`400 ${sz}px "Bungee",sans-serif`}return sz};
+  const t1=tie?"ÉGALITÉ !":"VICTOIRE DE",t2=tie?"":String(s.p[rank[0]].ps).toUpperCase();
+  if(tie)ark(t1,W/2,330,96);else{ark(t1,W/2,262,56);ark(t2,W/2,360,fit(t2,W-160,88))}
+  /* joueurs */
+  const n=rank.length,zone=H-628-60,rowH=Math.min(190,zone/n),y0=444+30+(zone-rowH*n)/2;
+  for(let k=0;k<n;k++){const p=s.p[rank[k]],Y=y0+k*rowH,win=p.tot===top;
+    x.fillStyle=win?"rgba(255,214,74,.2)":"rgba(0,0,0,.28)";rr(120,Y,W-240,rowH-22,22);x.fill();if(win){x.strokeStyle="rgba(255,214,74,.75)";x.lineWidth=4;rr(120,Y,W-240,rowH-22,22);x.stroke()}
+    const cy=Y+(rowH-22)/2;x.textAlign="left";x.font='400 52px "Bungee",sans-serif';x.fillStyle=win?"#ffd64a":"#c8b48f";x.fillText(String(k+1),150,cy+19);
+    const av=p.av&&window.YamsAvatar?YamsAvatar.svg(p.av,110):"",A=Math.min(110,rowH-50);
+    const im=av?await loadImg("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(av)):null;
+    if(im){x.imageSmoothingEnabled=false;x.drawImage(im,220,cy-A/2,A,A)}else{x.fillStyle="rgba(255,255,255,.14)";rr(220,cy-A/2,A,A,16);x.fill();x.fillStyle="#eadfc8";x.textAlign="center";x.font=`600 ${A*.5}px "Barlow Condensed",sans-serif`;x.fillText(String(p.ps||"?")[0].toUpperCase(),220+A/2,cy+A*.18)}
+    x.textAlign="left";x.fillStyle=win?"#fff":"#eadfc8";let fs=58;x.font=`700 ${fs}px "Barlow Condensed",sans-serif`;let nm=String(p.ps||"");while(x.measureText(nm).width>W-240-220-A-200&&nm.length>3)nm=nm.slice(0,-2)+"…";
+    x.fillText(nm+(p.bot?" 🤖":""),220+A+28,cy+20);
+    x.textAlign="right";x.font='400 64px "Bungee",sans-serif';x.fillStyle=win?"#ffd64a":"#f4efe3";x.fillText(String(p.tot),W-150,cy+24)}
+  x.textAlign="center";x.font='600 34px "Barlow Condensed",sans-serif';x.fillStyle="#eadfc8";x.fillText("PARTIE EN LIGNE · REJOINS LE CLUB ET VIENS JOUER",W/2,H-86);
+  x.font='700 32px "Barlow Condensed",sans-serif';x.fillStyle="#ffd64a";x.fillText(location.host+location.pathname.replace(/[^/]*$/,""),W/2,H-34);
+  return await new Promise(r=>c.toBlob(r,"image/png"))}
 function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;NET.out=[];NET.outKey="";NET.wantBack=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
   clearInterval(NET.ping);const pf=$("#sPfB");if(pf){pf.classList.remove("ab");const t=pf.querySelector("small");if(t)t.remove()}
   if(root){root.classList.remove("net","multi");$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetT").hidden=true;$("#sNetOff").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
+/* pour les tests automatiques : image de partage d'un résultat en ligne */
+try{window.__yamsResultImg=resultImage}catch(e){}
 /* lecture seule pour les tests automatiques : dernier état reçu du serveur */
 try{Object.defineProperty(window,"__yamsNet",{get:()=>NET.s?JSON.parse(JSON.stringify({room:NET.room,out:NET.out.length,lag:netLag(),th:NET.s.th,ext:NET.s.ext,v:NET.s.v,cur:NET.s.cur,me:NET.me,ev:NET.s.ev&&{k:NET.s.ev.k,v:NET.s.ev.v}})):null})}catch(e){}
 function netQuit(){modal(`<h3 class="sark">Quitter la partie ?</h3><p>Le robot jouera à ta place jusqu'à la fin de la partie.</p>

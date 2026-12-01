@@ -172,7 +172,7 @@ function done(id){wr(K_Q,queue().filter(x=>x.id!==id))}
 function hit(id,type,h){if(!active()||!h.degats)return null;
   if(TEST())return h; /* aperçu : on montre le coup, rien n'est enregistré */
   if(!addMine(id,h.degats))return null;
-  const q=queue();q.push({id,type,jour:day(),degats:Math.min(type==="combat"?8000:100000,h.degats),j:h.j||[]});wr(K_Q,q.slice(-50));
+  const q=queue();q.push({id,type,jour:day(),degats:Math.min(type==="combat"?8000:type==="enligne"?CAP_JOUEUR:100000,h.degats),j:h.j||[]});wr(K_Q,q.slice(-50));
   paint();flush();ga("noel_coup",{type,degats:h.degats,jour:day()});return h}
 window.addEventListener("online",flush);
 
@@ -186,6 +186,10 @@ window.Noel={
   fightHit(score,scores,prime){if(!active())return null;const v=typeof ALL!=="undefined"?ALL.map(k=>Math.max(0,scores[k]|0)):[];
     const uid=(typeof Acc!=="undefined"&&Acc.user&&Acc.user.uid)||"x",n=typeof meName==="function"?meName():"";
     const h=hitOf("combat",[{n,v,prime}],[score],[true]);return hit("c_"+uid.slice(0,20)+Date.now().toString(36),"combat",h)},
+  /* fin d'une partie en ligne (au moins 2 vrais joueurs) : chaque téléphone envoie son propre coup, ses points bruts (400 max), sans bonus */
+  onlineHit(room,score,name){if(!active()||!/^[A-Z0-9]{6}$/.test(String(room||"")))return null;
+    const uid=((typeof Acc!=="undefined"&&Acc.user&&Acc.user.uid)||"x").replace(/[^A-Za-z0-9]/g,"").slice(0,20)||"x",d=Math.max(0,Math.min(CAP_JOUEUR,score|0));if(!d)return null;
+    return hit("o_"+room+"_"+uid,"enligne",{degats:d,base:d,mult:["Partie en ligne"],j:[{n:cleanN(name),d,m:true}]})},
   pvLeft:()=>pvLeft(),PV,hoursLeft:()=>hoursLeft(),
   html:()=>boxHTML(),bind:()=>bindBox(),load,share:(btn,ctx)=>shareApp(btn,ctx),shareLabel:()=>shareLabel(true),openRank:()=>{ga("noel_classement_ouvert");openRank();loadRank(true)}};
 

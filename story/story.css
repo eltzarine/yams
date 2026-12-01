@@ -325,6 +325,7 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 /* classement de fin */
 .story .nrank{list-style:none;margin:6px 0 12px;padding:0;text-align:left}
 .story .nrank li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--r-s);margin-bottom:4px;background:rgba(255,255,255,.05)}
+.story .nhit{margin:-4px 0 10px;font:600 16px/1.2 "Barlow Condensed",sans-serif;color:#eadfc8}.story .nhit b{font:400 16px/1 "Bungee",sans-serif;color:#ff6b5b}
 .story .nrank li.me{background:rgba(255,225,77,.14);outline:1px solid rgba(255,225,77,.5)}
 .story .nrank li>b{width:18px;font:400 16px/1 "Bungee",sans-serif;color:var(--gold)}
 .story .nrank .nav{width:30px;height:30px;border-radius:var(--r-s)}.story .nrank .nav.ini{font-size:14px}
