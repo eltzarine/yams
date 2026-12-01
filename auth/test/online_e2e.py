@@ -167,7 +167,27 @@ try:
         r = attend(A, "/À toi/.test(document.getElementById('sKo').textContent)||/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000)
         if not r: print("DBG main", A.evaluate("({ko:document.getElementById('sKo').textContent,hint:document.getElementById('sHint').textContent,net:JSON.stringify(window.__yamsNet),vs:document.getElementById('sVs').className})"), [l[:200] for l in A.logs if not l.startswith('>>')][-15:])
         ok(r, "Alice a la main")
-        ok(attend(Bp, "document.querySelector('#sChips .nchip.cur')&&!document.getElementById('sChips').hidden", 12000), "vignettes des joueurs en haut du plateau (Bruno)")
+        ok(attend(Bp, "document.querySelector('#sChips .spf.cur')&&!document.getElementById('sChips').hidden", 12000), "à 3 : même en-tête qu'à 2, chrono en anneau sur la tête du joueur qui a la main (Bruno)")
+        ok(Bp.evaluate("document.querySelectorAll('#sChips .su .shp').length===3&&document.querySelector('#sChips .stimer b').textContent==='1'&&document.querySelector('#sChips .su.me')===document.querySelector('#sChips .su')"), "3 jauges, « Tour 1 » au centre, moi à gauche")
+        ok(Bp.evaluate("!document.getElementById('sNetT')&&/deg/.test(document.querySelector('#sChips .spf.cur').style.getPropertyValue('--t'))"), "plus de barre de chrono sur la bordure : l'anneau se vide")
+        # réactions : Bruno chambre, tout le monde le voit ; Alice coupe les réactions ; Chloé écrit un mot libre
+        ok(Bp.evaluate("(()=>{const k=document.getElementById('sRKey').getBoundingClientRect(),z=document.getElementById('sZone').getBoundingClientRect();return !document.getElementById('sRKey').hidden&&Math.abs(k.left+k.width/2-(z.left+z.width/2))<3&&k.bottom<=z.bottom})()"), "touche Réagir centrée en bas du tapis")
+        Bp.locator("#sRKey").click()
+        ok(Bp.locator("#sBox .rcol").count() == 3 and Bp.locator("#sBox .rcols [data-k]").count() == 12 and Bp.locator("#sBox #rTxt").count() == 1, "volet : 3 colonnes, 12 phrases et le champ libre sur un seul écran")
+        Bp.screenshot(path=SHOT + "/04b-volet-reagir.png")
+        Bp.locator("#sBox [data-k='1']").click()
+        ok(attend(A, "!document.getElementById('sRSay').classList.contains('off')&&/Bruno.*Mdr/.test(document.getElementById('sRSay').textContent)", 3000), "Alice voit la bulle « Bruno : Mdr »")
+        ok(A.evaluate("(()=>{const b=document.getElementById('sRSay').getBoundingClientRect(),z=document.getElementById('sZone').getBoundingClientRect(),h=document.querySelector('#sChips .spf.rx');return b.width<z.width*.7&&!!h&&/Bruno/.test(h.parentNode.textContent)})()"), "bulle large comme son texte, et la tête de Bruno réagit")
+        A.screenshot(path=SHOT + "/04c-bulle-reaction.png")
+        ok(Bp.evaluate("document.getElementById('sModal').hidden&&document.getElementById('sRKey').classList.contains('idle')"), "volet refermé, touche en pause 5 s")
+        A.locator("#sRKey").click(); A.locator("#rMute").click()
+        ok(A.locator("#rMute").inner_text() == "Réactiver les réactions", "Alice coupe les réactions")
+        A.locator("#sBox #sStay").click(); A.wait_for_timeout(2800)
+        C.locator("#sRKey").click(); C.locator("#rTxt").fill("Salut <b>les potes</b>"); C.locator("#sBox .rwrite button").click()
+        ok(attend(Bp, "/Chloe.*Salut <b>les potes<\\/b>/.test(document.getElementById('sRSay').textContent)&&!document.querySelector('#sRSay p b b')", 3000), "mot libre de Chloé affiché chez Bruno, sans balise interprétée")
+        ok(A.evaluate("document.getElementById('sRSay').classList.contains('off')"), "réactions coupées chez Alice : rien ne s'affiche")
+        A.locator("#sRKey").click(); A.locator("#rMute").click(); A.locator("#sBox #sStay").click()
+        ok(A.evaluate("localStorage.getItem('yamsReactions')==='1'&&document.getElementById('sModal').hidden"), "Alice réactive les réactions")
         A.wait_for_timeout(500)
         # Alice lance ses dés 3D
         for essai in range(5):
@@ -191,10 +211,10 @@ try:
         k = c.first.get_attribute("data-k"); c.first.click()
         ok(attend(Bp, f"document.querySelector('#sGrid .sc[data-k={k}]')&&document.querySelector('#sGrid .sc[data-k={k}]').classList.contains('hot')", 5000) or attend(Bp, "/"+us[0]["ps"]+"/.test(document.getElementById('sScore').textContent)", 3000), "le coup d'Alice s'affiche chez Bruno")
         # Bruno ne joue pas : absent au bout de 15 s, le robot joue
-        ok(attend(Bp, "/Bruno/.test(document.querySelector('#sChips .nchip.cur').textContent)||document.querySelector('#sChips .nchip.cur.me')", 8000), "au tour de Bruno")
+        ok(attend(Bp, "/Bruno/.test(document.querySelector('#sChips .spf.on').parentNode.textContent)||document.querySelector('#sChips .su.me .spf.on')", 8000), "au tour de Bruno")
         Bp.wait_for_timeout(2500); Bp.screenshot(path=SHOT + "/06-tour-bruno-chrono.png")
         ok(attend(Bp, "!document.getElementById('sBackNet').hidden", 40000), "30 s sans jouer : Bruno passe absent, bouton « Reprendre la main »")
-        ok(attend(A, "document.querySelector('#sChips .nchip.ab small')", 3000), "Alice voit « robot » sur la vignette de Bruno")
+        ok(attend(A, "document.querySelector('#sChips .spf.ab small')", 3000), "Alice voit « robot » sous la tête de Bruno")
         ok(Bp.evaluate("getComputedStyle(document.getElementById('sBackNet')).backdropFilter.includes('grayscale')||getComputedStyle(document.getElementById('sBackNet')).webkitBackdropFilter.includes('grayscale')"), "écran de Bruno grisé")
         roule = False
         for i in range(60):
@@ -202,7 +222,7 @@ try:
             A.wait_for_timeout(100)
         ok(roule, "le robot lance pour Bruno : ses dés roulent en 3D chez Alice")
         # fin du tour du robot (il inscrit une case) : une fois ses lancers rejoués, mêmes dés chez Alice et chez Bruno
-        attend(A, "/Chloe/.test(document.querySelector('#sChips .nchip.cur').textContent)", 20000); A.wait_for_timeout(6000)
+        attend(A, "/Chloe/.test(document.querySelector('#sChips .spf.on').parentNode.textContent)", 20000); A.wait_for_timeout(6000)
         fA, fB = A.evaluate(FACES), Bp.evaluate(FACES)
         ok(fA == fB and len(fA) == 9, f"mêmes faces du robot chez Alice ({fA}) et Bruno ({fB})")
         ev = A.evaluate("__yamsNet.ev")
@@ -220,7 +240,7 @@ try:
         A.click("#sQuit"); A.wait_for_timeout(300); A.screenshot(path=SHOT + "/09-quitter.png"); A.click("#sLeave"); A.wait_for_timeout(1200)
         if not A.locator("#story").is_hidden(): print("DBG quit", A.errs[-3:], A.evaluate("({h:document.getElementById('story').hidden,m:document.getElementById('sModal').hidden,n:JSON.stringify(window.__yamsNet)})"), [l for l in A.logs if 'leave' in l or 'rror' in l][-5:])
         ok(A.locator("#story").is_hidden(), "Alice quitte la partie (le robot finira pour elle)")
-        ok(attend(C, "document.querySelector('#sChips .nchip.ab')&&/robot/.test(document.getElementById('sChips').textContent)", 5000), "Chloé voit qu'Alice est remplacée par le robot")
+        ok(attend(C, "document.querySelector('#sChips .spf.ab')&&/robot/.test(document.getElementById('sChips').textContent)", 5000), "Chloé voit qu'Alice est remplacée par le robot")
         # partie à 2 entre Alice et Bruno : Bruno ne joue pas, Alice voit son avatar grisé avec « robot »
         Bp.click("#sQuit"); Bp.wait_for_timeout(300); Bp.click("#sLeave"); Bp.wait_for_timeout(1200)
         A.evaluate("document.getElementById('netGo').click()")

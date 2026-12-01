@@ -82,6 +82,20 @@ ok(await until(() => lb.msgs.some(m => m.t === "inv-off" && m.room === room)), "
 const late = await client("/ws/room?id=" + room, c.token);
 ok(await until(() => late.msgs.some(m => m.t === "err" && m.e === "lancee")), "impossible d'entrer dans une partie lancée");
 
+/* ---------- réactions : relayées à la salle, jamais gardées ---------- */
+{
+  const rs = c => c.msgs.filter(m => m.t === "r"), seq = ra.s.seq;
+  ra.send({ t: "react", k: 1 });
+  ok(await until(() => rs(ra).length === 1 && rs(rb).length === 1) && rs(rb)[0].p === 0 && rs(rb)[0].k === 1, "réaction relayée à toute la salle, avec le joueur et le numéro de la phrase");
+  ra.send({ t: "react", k: 2 });
+  await wait(150); ok(rs(rb).length === 1, "une réaction toutes les 5 s par joueur (0,5 s ici) : la deuxième est ignorée");
+  rb.send({ t: "react", x: "  Salut\n les   potes  " + "!".repeat(60) });
+  ok(await until(() => rs(ra).length === 2) && rs(ra)[1].p === 1 && rs(ra)[1].x.startsWith("Salut les potes !") && rs(ra)[1].x.length === 40, "mot libre : une ligne, 40 caractères au plus");
+  await wait(550);
+  ra.send({ t: "react", k: 99 }); ra.send({ t: "react", x: " \n " }); rb.send({ t: "react", k: -1 });
+  await wait(150); ok(rs(ra).length === 2 && rs(rb).length === 2, "numéro inconnu ou mot vide : rien n'est relayé");
+  ok(ra.s.seq === seq, "une réaction ne change pas l'état de la partie");
+}
 /* ---------- tour : contrôles du serveur ---------- */
 rb.send({ t: "roll", v: [1, 2, 3, 4, 5], h: [] });
 await wait(150); ok(ra.s.th === 0, "un joueur qui n'a pas la main ne peut pas lancer");

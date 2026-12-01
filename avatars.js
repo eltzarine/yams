@@ -1,5 +1,6 @@
 /* Yam's Club — avatars « Les habitués du club » : têtes pixel art 22×22 dessinées en code, même style que Nico et le Père Bruno.
-   Un avatar s'écrit « id:n » (perso + n° de couleur de tenue), ex. « routier:0 ». */
+   Un avatar s'écrit « id:n » (perso + n° de couleur de tenue), ex. « routier:0 ».
+   Une humeur (réactions du jeu en ligne) se redessine par-dessus le visage : svg(code, taille, humeur). */
 (()=>{
 const N = 22, OUT = '#1a0d06';
 const SKIN = {
@@ -140,6 +141,24 @@ function extras(d, ex) {
   if (ex.includes('cicatrice')) { d.px(15, 12, '#b56a58'); d.px(16, 13, '#b56a58'); d.px(17, 12, '#b56a58'); }
 }
 
+// ---------- humeurs : rire, clin, baille, pleure, sourire, lunettes, couronne, parle ----------
+function mood(d, m, skin, shades) {
+  const tear = '#6fc3ff', gold = '#ffd21f';
+  const shut = (x) => { if (!shades) d.rect(x, 10, x + 1, 10, skin[0]); };                    // œil fermé (invisible derrière des lunettes noires)
+  const open = (y) => { d.rect(9, y, 12, 16, OUT); d.rect(10, 16, 11, 16, '#d9534a'); };      // bouche ouverte, langue au fond
+  if (m === 'rire') { shut(6); shut(14); open(15); d.px(5, 12, tear); d.px(16, 12, tear); }
+  if (m === 'clin') shut(14);
+  if (m === 'baille') { shut(6); shut(14); open(14); }
+  if (m === 'pleure') { shut(6); shut(14); d.rect(5, 12, 5, 14, tear); d.rect(16, 12, 16, 14, tear); }
+  if (m === 'sourire') {
+    if (!shades) { d.px(6, 10, gold); d.px(14, 10, gold); }
+    d.rect(8, 14, 13, 14, OUT); d.rect(9, 15, 12, 15, '#ffffff'); d.px(8, 15, OUT); d.px(13, 15, OUT); d.rect(9, 16, 12, 16, OUT);
+  }
+  if (m === 'lunettes') glasses(d, 'soleil');
+  if (m === 'couronne') { d.rect(6, 1, 15, 2, gold); for (const x of [6, 10, 11, 15]) d.px(x, 0, gold); d.px(8, 2, '#c2362f'); d.px(13, 2, '#c2362f'); }
+  if (m === 'parle') open(15);
+}
+
 // ---------- les habitués ----------
 const HABITUES = [
   { id: 'routier', nom: 'Le Routier', skin: 'moyen', hair: 'court', hc: '#5a3a20', beard: 'moustache', bc: '#4a2e18', hat: 'casquette', body: 'chemise', mouth: 'sourire', ex: 'cicatrice' },
@@ -161,7 +180,7 @@ const HABITUES = [
   { id: 'pecheuse', nom: 'La Mareyeuse', skin: 'mate', hair: 'court', hc: '#4a2e18', hat: 'bonnet', body: 'hoodie', mouth: 'dents', blush: true },
 ];
 
-function build(h, tenue) {
+function build(h, tenue, m) {
   const skin = SKIN[h.skin];
   const g = grid(), d = mk(g);
   hairBack(d, h.hair, h.hc);
@@ -173,6 +192,7 @@ function build(h, tenue) {
   glasses(d, h.glasses);
   hat(d, h.hat, h.hatc || tenue);
   extras(d, h.ex);
+  if (m) mood(d, m, skin, h.glasses === 'soleil');
   return outline(g);
 }
 function toSVG(g, size, bg) {
@@ -184,7 +204,7 @@ function toSVG(g, size, bg) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
 }
 const parse = (code) => { const m = /^([a-z]{2,12}):([0-5])$/.exec(String(code || '')); if (!m) return null; const h = HABITUES.find((x) => x.id === m[1]); return h ? { h, n: +m[2] } : null; };
-const svg = (code, size) => { const p = parse(code); return p ? toSVG(build(p.h, TENUES[p.n][1]), size || 64) : ''; };
+const svg = (code, size, m) => { const p = parse(code); return p ? toSVG(build(p.h, TENUES[p.n][1], m), size || 64) : ''; };
 const api = { HABITUES, TENUES, parse, svg, of: (id, n, size) => toSVG(build(HABITUES.find((x) => x.id === id), TENUES[n][1]), size || 64) };
 if (typeof window !== 'undefined') window.YamsAvatar = api;
 if (typeof module !== 'undefined') module.exports = api;

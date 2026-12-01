@@ -26,6 +26,7 @@ const SHORT={un:"1",deux:"2",trois:"3",quatre:"4",cinq:"5",six:"6",brelan:"Brela
 const SAY={un:"les 1",deux:"les 2",trois:"les 3",quatre:"les 4",cinq:"les 5",six:"les 6",brelan:"Brelan",carre:"Carré",full:"Full",chance:"Chance",petite:"Petite suite",grande:"Grande suite",yams:"Yam's"};
 const ROWS=[["un","deux","trois","quatre","cinq","six"],["brelan","carre","full","chance"],["petite","grande","yams"]];
 const GEAR=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
+const RICON=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 4h18v12H11l-5 4.5V16H3z"/></svg>`;
 const XICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
 /* ---------- progression liée au compte : histoire/{uid} dans Firestore ----------
@@ -157,18 +158,19 @@ function build(){
     <div class="sside r"><div class="shp"><i id="sBarB"></i><b id="sScB">0</b></div><div class="snm sark" id="sNmB">${b.nom}</div></div>
     <div class="spf" id="sPfB"><img src="${b.head}" alt="${b.nom}"></div>
   </section>
-  <section class="nchips" id="sChips" hidden aria-label="Joueurs"></section>
+  <section class="shud m" id="sChips" hidden aria-label="Joueurs"></section>
   <section class="szone" id="sZone" aria-label="Piste de dés">
-    <div class="ntime" id="sNetT" hidden><i></i><b></b></div>
+    <em class="nbonus" id="sNetB" hidden>+20 s</em>
     <div class="noff" id="sNetOff" hidden role="status"><i></i>Reconnexion…</div>
     <div class="sfelt"></div><img class="swm" src="logo-yams-club.webp" alt="" aria-hidden="true"><div class="spiste"></div>
     <div class="sdice" id="sdice"></div>
-    <div class="ssay off" id="sSay"><p></p></div>
+    <div class="ssay off" id="sSay"><p></p></div><div class="ssay rsay off" id="sRSay"><p></p></div>
     <div class="sscore sark" id="sScore"></div>
     <div class="shint" id="sHint"></div>
     <div class="shudl" id="sHud" hidden></div>
     <div class="sfx" id="sFx" aria-hidden="true"></div><div class="sfz" id="sFz" aria-hidden="true"></div>
     <div class="spow l" id="sPowMe" hidden></div><div class="spow r" id="sPowB" hidden></div>
+    <button class="pk rkey" id="sRKey" type="button" hidden aria-label="Réagir">${RICON}</button>
   </section>
   <div class="sinfo" id="sInfo"></div>
   <section class="sgrid" id="sGrid"></section>
@@ -181,7 +183,8 @@ function build(){
   $("#sQuit").onclick=askQuit;$("#sAcct").onclick=()=>{if(typeof accTap==="function")accTap()};$("#sGear").onclick=gear;
   $("#sZone").addEventListener("click",tap);$("#sBackNet button").addEventListener("click",e=>{e.stopPropagation();ga("enligne_retour");NET.wantBack=true;rsend({t:"back"});backBar()});
   $("#sPowMe").addEventListener("click",e=>{e.stopPropagation();const k=e.target.closest("[data-p]");if(k)power(k.dataset.p)});
-  $("#sPowB").addEventListener("click",e=>e.stopPropagation());["pointerdown","touchend","click"].forEach(ev=>root.addEventListener(ev,()=>{revive();audio();if(musicOn())ctx()},{passive:true}));
+  $("#sPowB").addEventListener("click",e=>e.stopPropagation());$("#sRKey").addEventListener("click",e=>{e.stopPropagation();reactOpen()});
+  if(window.visualViewport)visualViewport.addEventListener("resize",kbLift);["pointerdown","touchend","click"].forEach(ev=>root.addEventListener(ev,()=>{revive();audio();if(musicOn())ctx()},{passive:true}));
   $("#sGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(c&&G.phase==="me")choose(c.dataset.k)});
   $("#sVs").addEventListener("click",()=>{if(G.phase==="vs"&&mus.want==="entree")mus.play("match",.6);skipVs()});
 }
@@ -245,8 +248,10 @@ let popT=0;function pop(t){const s=$("#sScore");clearTimeout(popT);s.textContent
 /* ---------- scores ---------- */
 const primeOf=sc=>UPPER.reduce((a,u)=>a+(sc[u[0]]||0),0)>=+ST.seuil?+ST.prime:0;
 const total=sc=>{const h=UPPER.reduce((a,u)=>a+(sc[u[0]]||0),0);return h+(h>=+ST.seuil?+ST.prime:0)+LOWER.reduce((a,l)=>a+(sc[l[0]]||0),0)};
-function paintHud(){const a=total(G.me),b=total(G.bot),pc=v=>Math.min(100,v/2.6)+"%";
-  $("#sScMe").textContent=a;$("#sScB").textContent=b;$("#sBarMe").style.width=pc(a);$("#sBarB").style.width=pc(b);
+/* jauge d'un score : largeur en % de 260 points ; --n = nombre de chiffres, pour que le jaune les couvre toujours tous */
+const gaugeCss=v=>`width:${Math.min(100,v/2.6)}%;--n:${String(v).length}`;
+function paintHud(){const a=total(G.me),b=total(G.bot);
+  $("#sScMe").textContent=a;$("#sScB").textContent=b;$("#sBarMe").style.cssText=gaugeCss(a);$("#sBarB").style.cssText=gaugeCss(b);
   $("#sTour").textContent=Math.min(13,G.turn);
   $("#sPfMe").classList.toggle("on",G.phase==="me");$("#sPfB").classList.toggle("on",G.phase==="bot")}
 function best(sc,v){let k=null,p=0;ALL.forEach(c=>{if(sc[c]!=null)return;const x=pts(c,v);if(x>p){p=x;k=c}});return k?{k,p}:null}
@@ -772,17 +777,18 @@ function end2(a,b,won){if(uid())record(a,b,"bruno");loadRank(true,"bruno");ga("h
 /* ================= Jeu en ligne (2 à 4 joueurs) =================
    La partie est hébergée sur le serveur (yams-auth, Durable Objects) : salle d'attente sans chrono (bouton « Prêt »), tours de 30 s,
    robot à la place d'un absent, reprise si on revient. Le joueur qui a la main lance ses dés 3D et envoie les valeurs ;
-   les autres voient ses dés à plat sur le tapis. Même écran que le mode histoire (CH = 4).
+   les autres voient ses dés à plat sur le tapis. Même écran que le mode histoire (CH = 4) : même en-tête de 2 à 4 joueurs,
+   chrono du tour en anneau autour de la tête du joueur qui a la main, réactions entre joueurs (touche dans le rebord).
    Pendant la phase de test : visible seulement avec ?enligne=1 (ou un lien d'invitation ?salle=…). */
 const NKEY_ON="yams_enligne",NKEY_ROOM="yams_net_room";
 const netOn=()=>{try{return localStorage.getItem(NKEY_ON)!=="0"}catch(e){return true}}; /* ouvert à tous ; ?enligne=0 le masque sur ce téléphone */
 const WSB=()=>(typeof AUTH_API==="string"?AUTH_API:"https://yams-auth.cesar-poirrier.workers.dev").replace(/^http/,"ws");
 const STAGE={parvis:"story/parvis.png",eglise:"story/eglise.webp",noel:"story/noel_stage.png"};
 let iEl=null;
-const NET={out:[],outKey:"",wantBack:false,rx:0,ping:0,lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0,rollGen:0,nAnim:0};
+const NET={out:[],outKey:"",wantBack:false,rx:0,ping:0,lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0,rollGen:0,nAnim:0,mood:{},reactAt:0,rsayT:0};
 const myUid=()=>{try{return Acc.user&&meName()?Acc.user.uid:null}catch(e){return null}};
 const myAvCode=()=>{try{return Acc.avatar||""}catch(e){return""}};
-const avSvg=(code,size,name)=>{const sv=code&&window.YamsAvatar?YamsAvatar.svg(code,size):"";
+const avSvg=(code,size,name,mood)=>{const sv=code&&window.YamsAvatar?YamsAvatar.svg(code,size,mood):"";
   return sv?`<span class="nav">${sv}</span>`:`<span class="nav ini">${E(String(name||"?")[0].toUpperCase())}</span>`};
 async function idTok(){try{const a=typeof fbAuth==="function"&&fbAuth(),u=a&&a.currentUser;return u&&myUid()?await u.getIdToken():null}catch(e){return null}}
 const saveRoom=id=>{try{id?localStorage.setItem(NKEY_ROOM,JSON.stringify({id,u:myUid(),t:Date.now()})):localStorage.removeItem(NKEY_ROOM)}catch(e){}};
@@ -838,7 +844,7 @@ async function roomWs(){if(!NET.room)return;
   const to=setTimeout(()=>{if(NET.ws!==ws||ws.readyState!==0)return;ga("enligne_connexion_lente");NET.wsTry++;try{ws.close()}catch(e){}if(NET.room&&!document.hidden)roomWs()},WS_OPEN_MS);
   ws.onopen=()=>{clearTimeout(to);NET.wsTry=0;NET.rx=Date.now();rsend({t:"ping"});pingOn()};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(NET.ws!==ws||ws.stale)return;NET.rx=Date.now();
-    if(m.t==="s"){const f=first;first=false;onState(m,f)}else if(m.t==="err")roomErr(m.e)};
+    if(m.t==="s"){const f=first;first=false;onState(m,f)}else if(m.t==="r")reactShow(m);else if(m.t==="err")roomErr(m.e)};
   ws.onclose=()=>{clearTimeout(to);if(NET.ws!==ws||!NET.room||document.hidden)return;setTimeout(()=>{if(NET.ws===ws&&NET.room)roomWs()},Math.min(8000,600*2**NET.wsTry++))}}
 const WS_OPEN_MS=6000,WS_DEAD_MS=10000,WS_LAG_MS=7000;
 /* ping toutes les 5 s : le serveur sait qu'on est là, et sans réponse depuis 10 s on rouvre une connexion neuve */
@@ -1091,19 +1097,25 @@ function netTint(){const s=NET.s,ms=live().sort(byId);if(!s||ms.length!==5||iAct
   const held=new Set(),hv=(s.h||[]).slice();[1,0].forEach(pref=>{for(let i=0;i<5;i++){if(held.has(i)||!!NET.still[i]!==!!pref)continue;const k=hv.indexOf(sl[i]);if(k>=0){hv.splice(k,1);held.add(i)}}});
   const win=new Set(),pl=s.p[s.cur],bt=s.th&&pl?best(pl.sc,s.v):null;if(bt){const u=UPPER.find(x=>x[0]===bt.k);for(let i=0;i<5;i++)if(!u||sl[i]===u[2])win.add(i)}
   ms.forEach((d,i)=>tint(d,held.has(i)?"on":win.has(i)&&s.th?"win":"base"));const p=peek();let n=0;const f=()=>{try{p.scene.render()}catch(e){}if(++n<6)requestAnimationFrame(f)};f()}
-/* chrono du tour : fine barre en haut du tapis + secondes pour moi */
-function netTick(){const s=NET.s,bar=$("#sNetT"),off=$("#sNetOff");if(off)off.hidden=!netLag();if(!s||s.ph!=="play"||G.phase==="vs"||G.phase==="draw"||G.phase==="ready"){bar.hidden=true;return}
-  const pl=s.p[s.cur],tot=TURN+(s.ext?BONUS:0),left=Math.max(0,Math.min(tot,s.dl-sNow()));
-  if(pl.ab){bar.hidden=true;return}bar.hidden=false;bar.firstElementChild.style.width=(left/tot*100)+"%";bar.classList.toggle("hot",left<10000);
-  bar.querySelector("b").textContent=Math.ceil(left/1000)+" s";
-  const ch=root.querySelector(".nchip.cur i");if(ch)ch.style.setProperty("--t",(left/tot*360)+"deg")}
-/* il a joué pendant ses 30 s : + 20 s (une fois par tour), petit « +20 s » sur le chrono */
-function bonusFx(){const bar=$("#sNetT"),e=document.createElement("em");e.textContent="+20 s";bar.appendChild(e);setTimeout(()=>e.remove(),1600)}
-/* joueurs en haut du plateau (3 ou 4 joueurs) */
-function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;oppAb();if(!s||s.p.length<3){el.hidden=true;return}el.hidden=false;
-  el.style.setProperty("--n",s.p.length);
-  el.innerHTML=s.p.map((p,i)=>`<div class="nchip${i===s.cur&&s.ph==="play"?" cur":""}${p.ab?" ab":""}${p.on?"":" off"}${i===NET.me?" me":""}">
-    <span class="nh">${avSvg(p.av,34,p.ps)}<i></i></span><span class="nt"><b>${E(i===NET.me?"Toi":p.ps)}</b><em class="sark">${p.tot}</em></span>${p.ab&&!p.bot?'<small>robot</small>':p.on?"":'<small>hors ligne</small>'}</div>`).join("")}
+/* tête d'un joueur dans l'en-tête : à 2, les deux têtes de l'écran de combat ; à 3 ou 4, celles de l'en-tête à plusieurs */
+const pfOf=i=>NP().length>2?root.querySelector(`#sChips .spf[data-i="${i}"]`):$(i===NET.me?"#sPfMe":"#sPfB");
+const ringOff=keep=>root.querySelectorAll(".spf.cur").forEach(e=>{if(e!==keep)e.classList.remove("cur","hot")});
+/* chrono du tour : anneau autour de la tête du joueur qui a la main, qui se vide ; orange sous 10 s */
+function netTick(){const s=NET.s,off=$("#sNetOff");if(off)off.hidden=!netLag();
+  const cur=s&&s.ph==="play"&&G.phase!=="vs"&&G.phase!=="draw"&&G.phase!=="ready"&&!s.p[s.cur].ab?pfOf(s.cur):null;ringOff(cur);if(!cur)return;
+  const tot=TURN+(s.ext?BONUS:0),left=Math.max(0,Math.min(tot,s.dl-sNow()));
+  cur.classList.add("cur");cur.classList.toggle("hot",left<10000);cur.style.setProperty("--t",(left/tot*360)+"deg")}
+/* il a joué pendant ses 30 s : + 20 s (une fois par tour), petit « +20 s » en haut du tapis */
+let bonusT=0;function bonusFx(){const e=$("#sNetB");clearTimeout(bonusT);e.hidden=true;void e.offsetWidth;e.hidden=false;bonusT=setTimeout(()=>{e.hidden=true},1600)}
+/* à 3 ou 4 joueurs : le même en-tête qu'à 2 (tête, jauge, pseudo), en plus serré. Moi à gauche, « Tour » au centre. */
+function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;oppAb();reactKey();if(!s||s.p.length<3){el.hidden=true;return}el.hidden=false;
+  const ord=[NET.me,...s.p.map((_,i)=>i).filter(i=>i!==NET.me)],nl=s.p.length>3?2:1;
+  const unit=(i,r)=>{const p=s.p[i],m=moodOf(i),gone=!p.bot&&(p.ab||!p.on),
+      side=`<div class="sside${r?" r":""}"><div class="shp"><i style="${gaugeCss(p.tot)}"></i><b>${p.tot}</b></div><div class="snm sark">${E(p.ps)}</div></div>`,
+      pf=`<div class="spf${i===s.cur&&s.ph==="play"?" on":""}${gone?" ab":""}${m?" rx":""}${m==="cache"?" dip":""}" data-i="${i}">${avSvg(p.av,34,p.ps,m)}${gone?`<small>${p.ab?"robot":"hors ligne"}</small>`:""}</div>`;
+    return`<div class="su${i===NET.me?" me":""}">${r?side+pf:pf+side}</div>`};
+  el.innerHTML=`<div class="sgrp${nl>1?" s":""}">${ord.slice(0,nl).map(i=>unit(i)).join("")}</div><div class="stimer"><small>Tour</small><b class="sark">${Math.min(13,s.rd)}</b></div><div class="sgrp s">${ord.slice(nl).map(i=>unit(i,1)).join("")}</div>`;
+  netTick()}
 /* à 2 joueurs : l'adversaire remplacé par le robot (ou hors ligne) a son avatar grisé, avec « robot » dessous */
 function oppAb(){const pf=$("#sPfB");if(!pf||!root||!root.classList.contains("net"))return;const o=NET.s&&opp(),ab=!!(o&&!o.bot&&o.ab),off=!!(o&&!o.bot&&!o.ab&&!o.on);
   pf.classList.toggle("ab",ab||off);let t=pf.querySelector("small");
@@ -1111,7 +1123,7 @@ function oppAb(){const pf=$("#sPfB");if(!pf||!root||!root.classList.contains("ne
 /* revenu après une absence : bouton pour reprendre la main */
 function backBar(){const b=$("#sBackNet"),s=NET.s,pl=s&&s.p[NET.me];const show=!!(pl&&pl.ab&&!pl.left&&s.ph==="play");b.hidden=!show;
   if(!show)NET.wantBack=false;const bt=b.querySelector("button");if(bt)bt.textContent=NET.wantBack?"Reprise…":"Reprendre la partie"}
-function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);$("#sNetT").hidden=true;$("#sNetOff").hidden=true;NET.out=[];NET.wantBack=false;
+function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);ringOff();$("#sNetOff").hidden=true;NET.out=[];NET.wantBack=false;
   const s=NET.s,rank=(s.ev&&s.ev.rank&&s.ev.rank.length?s.ev.rank:s.p.map((_,i)=>i).sort((a,b)=>s.p[b].tot-s.p[a].tot)),place=rank.indexOf(NET.me),stay=s.p.filter(x=>!x.bot&&!x.left),top=stay.length?Math.max(...stay.map(x=>x.tot)):-1,mine=s.p[NET.me],won=!mine.left&&mine.tot===top&&!(s.ev&&s.ev.abandon);
   /* saison de Noël : une vraie partie en ligne (au moins 2 joueurs) enlève tes points bruts au Faux Père Noël, envoyés par ton téléphone */
   const nh=window.Noel&&(s.h0||0)>=2&&!(s.ev&&s.ev.abandon)&&!mine.left?Noel.onlineHit(NET.room,mine.tot,mine.ps):null;
@@ -1172,7 +1184,50 @@ async function resultImage(s,rank){
   return await new Promise(r=>c.toBlob(r,"image/png"))}
 function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;NET.out=[];NET.outKey="";NET.wantBack=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
   clearInterval(NET.ping);const pf=$("#sPfB");if(pf){pf.classList.remove("ab");const t=pf.querySelector("small");if(t)t.remove()}
-  if(root){root.classList.remove("net","multi");$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetT").hidden=true;$("#sNetOff").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
+  if(root){root.classList.remove("net","multi");ringOff();reactOff();$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetB").hidden=true;$("#sNetOff").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
+/* ---------- réactions : chambrer, bravo, se vanter, ou un mot libre ----------
+   Touche dans le rebord du bas du tapis → volet avec les 12 phrases et un champ libre (40 caractères). Le serveur relaie à la
+   salle (une réaction toutes les 5 s par joueur), rien n'est gardé. Chez tout le monde : bulle sous la tête du joueur, qui
+   change d'expression. « Couper les réactions » (clé yamsReactions) masque celles des autres sur ce téléphone. */
+const REACT_KEY="yamsReactions",REACT_MS=5000,REACT_LEN=40,REACT_SHOW=2600;
+/* [texte, humeur de la tête] × 4 par colonne : l'ordre donne le numéro envoyé au serveur (ne pas le changer sans le serveur) */
+const REACTS=[["Chambrer",[["Dés pourris ?","clin"],["Mdr","rire"],["Un mouchoir ?","pleure"],["Réveille-toi…","baille"]]],
+  ["Bravo",[["Bravo !","sourire"],["Joli coup","clin"],["Chapeau bas","cache"],["Santé !","sourire"]]],
+  ["Se vanter",[["Trop facile","lunettes"],["Prends des notes","clin"],["Le talent","lunettes"],["Le roi, c'est moi","couronne"]]]];
+const RFLAT=REACTS.flatMap(c=>c[1]);
+const reactOn=()=>{try{return localStorage.getItem(REACT_KEY)!=="0"}catch(e){return true}};
+const moodOf=i=>{const m=NET.mood[i];return m&&m.until>Date.now()?m.m:null};
+/* la touche n'apparaît que face à au moins un autre vrai joueur encore dans la partie */
+function reactKey(on){const s=NET.s,k=$("#sRKey");k.hidden=!(on!==false&&NET.open&&s&&s.p.some((p,i)=>i!==NET.me&&!p.bot&&!p.left));root.classList.toggle("rk",!k.hidden)}
+function reactOff(){clearTimeout(NET.rsayT);NET.mood={};reactKey(false);$("#sRKey").classList.remove("idle");$("#sRSay").classList.add("off");kbLift()}
+/* clavier du téléphone : le volet remonte au-dessus (sur iPhone, le clavier recouvre le bas de la page sans la redimensionner) */
+function kbLift(){const v=window.visualViewport,m=$("#sModal");m.style.paddingBottom=v&&!m.hidden?Math.max(0,innerHeight-v.height-v.offsetTop)+"px":""}
+function reactOpen(){if(Date.now()-NET.reactAt<REACT_MS){sfx.miss();return}
+  let n=0;modal(`<div class="rcols">${REACTS.map(([t,l],c)=>`<div class="rcol c${c}"><em>${t}</em>${l.map(r=>`<button class="sbtn" type="button" data-k="${n++}">${r[0]}</button>`).join("")}</div>`).join("")}</div>
+  <form class="rwrite"><label><input id="rTxt" type="text" maxlength="${REACT_LEN}" autocomplete="off" enterkeyhint="send" placeholder="Écris ton message…" aria-label="Ton message"><span id="rCnt">0/${REACT_LEN}</span></label>
+    <button class="sbtn gold" type="submit" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+  <button class="rmute" id="rMute" type="button"></button><button class="sbtn ghost" id="sStay" type="button">Fermer</button>`,
+  m=>{const inp=m.querySelector("#rTxt"),mute=m.querySelector("#rMute"),shut=()=>{$("#sModal").hidden=true;kbLift()},label=()=>{mute.textContent=reactOn()?"Couper les réactions":"Réactiver les réactions"};label();
+    m.querySelector(".rcols").onclick=e=>{const b=e.target.closest("[data-k]");if(b){reactSend({k:+b.dataset.k});shut()}};
+    m.querySelector(".rwrite").onsubmit=e=>{e.preventDefault();const x=inp.value.trim();if(x){reactSend({x});shut()}};
+    inp.oninput=()=>{m.querySelector("#rCnt").textContent=inp.value.length+"/"+REACT_LEN};
+    mute.onclick=()=>{const on=!reactOn();try{localStorage.setItem(REACT_KEY,on?"1":"0")}catch(e){}ga(on?"enligne_reactions_reactivees":"enligne_reactions_coupees");label()};
+    m.querySelector("#sStay").onclick=shut})}
+function reactSend(o){if(!rsend({t:"react",...o}))return;NET.reactAt=Date.now();const k=$("#sRKey");k.classList.add("idle");setTimeout(()=>k.classList.remove("idle"),REACT_MS);
+  ga("enligne_reaction",o.k!=null?{type:REACTS[o.k>>2][0],phrase:RFLAT[o.k][0]}:{type:"Mot libre"})}
+/* tête d'un joueur redessinée avec son humeur du moment (ou revenue à la normale) ; « cache » : elle plonge dans son cadre */
+function faceOf(i){const pf=pfOf(i),p=NP()[i],m=moodOf(i);if(!pf||!p)return;const h=pf.querySelector(".nav:not(.ini),.av");
+  if(h&&p.av&&window.YamsAvatar)h.innerHTML=YamsAvatar.svg(p.av,34,m);pf.classList.toggle("rx",!!m);pf.classList.toggle("dip",m==="cache")}
+/* réaction reçue (la mienne aussi, renvoyée par le serveur) : bulle sous la tête du joueur et expression, 2,6 s */
+function reactShow(m){const p=NP()[m.p];if(!NET.open||!p||m.p!==NET.me&&!reactOn())return;
+  const r=m.k!=null?RFLAT[m.k]:[String(m.x||"").slice(0,REACT_LEN),"parle"];if(!r||!r[0])return;
+  NET.mood[m.p]={m:r[1],until:Date.now()+REACT_SHOW};faceOf(m.p);setTimeout(()=>{if(NET.open)faceOf(m.p)},REACT_SHOW+50);
+  const b=$("#sRSay"),pf=pfOf(m.p);b.querySelector("p").innerHTML=`${E(p.ps)} : <b>${E(r[0])}</b>`;b.classList.remove("off");
+  /* la bulle se cale sous la tête : sa pointe vise le milieu de l'avatar, sans sortir du tapis */
+  if(pf){const z=$("#sZone").getBoundingClientRect(),h=pf.getBoundingClientRect(),x=h.left+h.width/2-z.left,w=b.offsetWidth,l=Math.max(12,Math.min(x-24,z.width-12-w));
+    b.style.left=l+"px";b.style.setProperty("--ax",Math.max(6,Math.min(x-l-9,w-24))+"px")}
+  clearTimeout(NET.rsayT);NET.rsayT=setTimeout(()=>b.classList.add("off"),REACT_SHOW);if(m.p!==NET.me)sfx.light()}
+
 /* pour les tests automatiques : image de partage d'un résultat en ligne */
 try{window.__yamsResultImg=resultImage}catch(e){}
 /* lecture seule pour les tests automatiques : dernier état reçu du serveur */

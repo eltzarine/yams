@@ -4,7 +4,8 @@
      salle fermée au bout de 15 min), puis la partie : tours de 30 s, robot pour les absents,
      reprise de la partie si le joueur revient. L'état est gardé dans le stockage de l'objet : rien ne dépend d'un téléphone.
    Le joueur qui a la main lance ses dés 3D sur son téléphone et envoie les valeurs ; le serveur vérifie, compte les points
-   et prévient tout le monde. Le robot tire ses dés ici. */
+   et prévient tout le monde. Le robot tire ses dés ici.
+   Réactions (chambrer, bravo, se vanter, ou un mot libre) : simplement relayées aux téléphones de la salle, jamais gardées. */
 import { DurableObject } from "cloudflare:workers";
 import { SignJWT, importPKCS8 } from "jose";
 import { ALL, pts, total, botKeep, botPick, within, dice, results } from "./regles.js";
@@ -18,6 +19,8 @@ export const BEAT_MS = 5000;    // en salle d'attente, on revérifie qui est enc
 export const VS_MS = 13500;     // écran VS + tirage « Qui commence ? » + « Ready ? Fight ! » avant le premier tour
 export const NEXT_MS = 1800;    // pause après une case inscrite (le coup s'affiche chez tout le monde)
 export const BOT_MS = 3200;     // entre deux lancers du robot (le temps de voir ses dés rouler chez tout le monde)
+export const REACT_MS = 5000;   // une réaction toutes les 5 s par joueur
+export const REACT_N = 12, REACT_LEN = 40; // phrases toutes faites (numéro), ou mot libre de 40 caractères au plus
 export const MAX_P = 4, ROUNDS = 13;
 const STAGES = ["parvis", "eglise", "noel"];
 const KEEP_END = 3600000;       // une partie finie est effacée au bout d'une heure
@@ -38,6 +41,8 @@ const accept101 = client => new Response(null, { status: 101, webSocket: client,
 const dec = x => { try { return x ? decodeURIComponent(x) : null; } catch (e) { return null; } };
 /* journal du serveur (Cloudflare, Observability) : qui s'est connecté, qui a perdu la connexion, quel chrono a sauté */
 const log = (k, o) => { try { console.log(JSON.stringify({ k, ...o })); } catch (e) { } };
+/* mot libre d'une réaction : une seule ligne, sans caractères de contrôle, 40 caractères au plus */
+const okTxt = x => typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim().slice(0, REACT_LEN) : "";
 const same = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
 const who = req => ({ uid: req.headers.get("x-uid") || null, ps: dec(req.headers.get("x-pseudo")), av: req.headers.get("x-av") || null });
 
@@ -308,6 +313,14 @@ export class Room extends DurableObject {
         if (mine && m.n != null && m.n !== s.th) return this.nack(ws, false, m);
         if (!mine || !s.th || !ALL.includes(m.k) || pl.sc[m.k] != null) return this.nack(ws, false, m);
         this.pick(m.k); return this.commit();
+      }
+      case "react": {
+        /* relayée telle quelle à toute la salle : rien n'est écrit, la partie ne change pas (pas de nouvel état) */
+        const k = Number.isInteger(m.k) && m.k >= 0 && m.k < REACT_N ? m.k : null, x = k == null ? okTxt(m.x) : "", t = Date.now();
+        if (s.ph !== "play" && s.ph !== "end" || pl.left || k == null && !x || a.rt && t - a.rt < ms(REACT_MS)) return;
+        a.rt = t; ws.serializeAttachment(a);
+        for (const w of this.ctx.getWebSockets()) if (w.readyState === 1) send(w, { t: "r", p: i, ...(k == null ? { x } : { k }) });
+        return;
       }
       case "back": {
         if (!pl.ab || pl.left) return;

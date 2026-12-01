@@ -30,7 +30,7 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .spf .ini{display:grid;place-items:center;height:100%;border-radius:3px;font:400 18px/1 "Bungee",sans-serif;color:#F4EFE3;background:linear-gradient(160deg,#2f6b4a,#123d28)}
 .story .sside{display:flex;flex-direction:column;gap:4px}.story .sside.r{align-items:flex-end}
 .story .shp{width:100%;height:15px;border:2px solid #f3e6c4;border-radius:3px;background:#5b0f12;position:relative;overflow:hidden;box-shadow:0 0 0 1.5px #2a1608}
-.story .shp i{position:absolute;top:0;bottom:0;left:0;width:0;min-width:30px;background:linear-gradient(#fff3a0,#ffd21f 45%,#e09b00);transition:width .6s cubic-bezier(.2,1.4,.4,1)}
+.story .shp i{position:absolute;top:0;bottom:0;left:0;width:0;min-width:calc(var(--n,2)*10px + 9px);background:linear-gradient(#fff3a0,#ffd21f 45%,#e09b00);transition:width .6s cubic-bezier(.2,1.4,.4,1)}
 .story .sside.r .shp i{left:auto;right:0}
 .story .shp b{position:absolute;inset:0;display:flex;align-items:center;padding:0 5px;font:400 12px/1 "Bungee",sans-serif;color:#3a1500}
 .story .sside.r .shp b{justify-content:flex-end}
@@ -284,34 +284,23 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .svs .f.me .big{border-color:var(--gold)}
 @keyframes nvin{from{opacity:0;transform:scale(.3) rotate(-8deg)}}
 
-/* 3 ou 4 joueurs : une vignette par joueur au-dessus du plateau */
-.story.multi .shud{display:none}
-.story .nchips{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:5px;image-rendering:auto}
-.story .nchips[hidden]{display:none}
-.story .nchip{position:relative;display:flex;align-items:center;gap:5px;min-width:0;padding:4px 5px;border-radius:var(--r-s);background:rgba(10,6,4,.72);border:1.5px solid #c89b6a;transition:opacity .3s,filter .3s}
-.story .nchip .nh{position:relative;flex:none;width:30px;height:30px}
-.story .nchip .nh .nav{width:30px;height:30px;border-radius:var(--r-s)}.story .nchip .nh .nav.ini{font-size:14px}
-.story .nchip .nh i{position:absolute;inset:-4px;padding:3px;border-radius:calc(var(--r-s) + 4px);pointer-events:none;opacity:0}
-.story .nchip.cur{border-color:var(--gold);box-shadow:0 0 12px rgba(255,200,40,.55)}
-/* chrono du joueur en cours : cadre carré arrondi qui épouse l'avatar (même arrondi + 4 px), se vide dans le sens des aiguilles d'une montre */
-.story .nchip.cur .nh i{opacity:1;background:conic-gradient(var(--gold) var(--t,360deg),rgba(255,255,255,.14) 0);
+/* 3 ou 4 joueurs : le même en-tête qu'à 2 (tête, jauge, pseudo), en plus serré, « Tour » au centre */
+.story.multi .shud:not(.m){display:none}
+.story .shud.m{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr)}
+.story .shud.m[hidden]{display:none}
+.story .sgrp{display:flex;gap:6px;min-width:0}
+.story .su{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+.story .su .spf{flex:none}.story .su .sside{flex:1;min-width:0}
+.story .sgrp.s .su{gap:5px}
+.story .sgrp.s .spf{width:28px;height:28px}
+.story .sgrp.s .snm{font-size:11px;-webkit-text-stroke:.6px #4A1404;text-shadow:0 1.5px 0 #C4320A}
+
+/* chrono du tour : cadre arrondi autour de la tête du joueur qui a la main, qui se vide dans le sens des aiguilles d'une montre
+   (--t posé par netTick) ; orange sous 10 s */
+.story .spf.cur::before{content:"";position:absolute;inset:-8px;padding:3px;border-radius:calc(var(--r-s) + 6px);pointer-events:none;--c:var(--gold);
+  background:conic-gradient(var(--c) var(--t,360deg),rgba(255,255,255,.14) 0);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.story .nchip .nt{display:flex;flex-direction:column;min-width:0;gap:2px}
-.story .nchip .nt b{font:600 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#F4EFE3}
-.story .nchip.me .nt b{color:var(--gold)}
-.story .nchip .nt em{font-style:normal;font-size:14px;line-height:1}
-.story .nchip small{position:absolute;right:3px;bottom:-7px;padding:1px 4px;border-radius:4px;background:#5b0f12;color:#fff;font:600 12px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase}
-.story .nchip.ab .nh,.story .nchip.off .nh{filter:grayscale(1) brightness(.75)}
-.story .nchip.off{opacity:.65}
-
-/* chrono du tour : fine barre rangée dans le rebord en cuir du haut (entre les arrondis des coins), secondes dans une pastille au bout */
-.story .ntime{position:absolute;left:58px;right:100px;top:18px;z-index:4;height:5px;border-radius:3px;background:rgba(20,8,2,.6);box-shadow:inset 0 1px 1px rgba(0,0,0,.6),0 1px 0 rgba(255,220,170,.18);pointer-events:none}
-.story .ntime[hidden]{display:none}
-.story .ntime i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#9fd4a8,var(--gold));transition:width .25s linear}
-.story .ntime.hot i{background:linear-gradient(90deg,#ff6b4a,#ffb13b)}
-.story .ntime b{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);min-width:34px;padding:2px 5px 1px;border-radius:var(--r-s);background:rgba(20,8,2,.85);border:1px solid rgba(233,185,73,.55);text-align:center;font:400 11px/1 "Bungee",sans-serif;color:#F4EFE3;white-space:nowrap}
-.story .ntime.hot b{color:#ffb13b;animation:sglow .5s ease-in-out infinite}
-
+.story .spf.cur.hot::before{--c:#ff6b4a;animation:sglow .5s ease-in-out infinite}
 /* connexion perdue : petite pastille sous le chrono, le temps que l'appli se reconnecte */
 .story .noff{position:absolute;left:50%;top:40px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:rgba(20,16,14,.82);border:1px solid rgba(255,177,59,.55);font:600 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffb13b;white-space:nowrap;pointer-events:none;image-rendering:auto}
 .story .noff[hidden]{display:none}
@@ -322,6 +311,7 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .nabs>div{width:100%;max-width:300px;text-align:center;animation:sNew .3s both}
 .story .nabs p{margin:0 0 4px;font:600 18px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#F4EFE3;text-shadow:0 2px 4px #000}
 .story .nabs .sbtn{height:56px;font-size:18px}
+
 /* classement de fin */
 .story .nrank{list-style:none;margin:6px 0 12px;padding:0;text-align:left}
 .story .nrank li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--r-s);margin-bottom:4px;background:rgba(255,255,255,.05)}
@@ -378,8 +368,9 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .storybox .nb-dot{display:inline-block;width:8px;height:8px;margin:0 5px 0 2px;border-radius:50%;background:#5BD16E;box-shadow:0 0 6px #5BD16E;animation:sglow 1.6s ease-in-out infinite;vertical-align:0}
 
 
-/* chrono : « +20 s » quand le joueur a joué pendant ses 30 s */
-.story .ntime em{position:absolute;left:calc(100% + 8px);top:-18px;white-space:nowrap;font:400 12px/1 "Bungee",sans-serif;font-style:normal;color:#9fd4a8;text-shadow:0 1px 2px #000;animation:nbonus 1.6s ease-out both}
+/* chrono : « +20 s » en haut du tapis quand le joueur a joué pendant ses 30 s */
+.story .nbonus{position:absolute;left:50%;top:14px;z-index:4;margin-left:-22px;white-space:nowrap;font:400 12px/1 "Bungee",sans-serif;font-style:normal;color:#9fd4a8;text-shadow:0 1px 2px #000;pointer-events:none;animation:nbonus 1.6s ease-out both}
+.story .nbonus[hidden]{display:none}
 @keyframes nbonus{0%{opacity:0;transform:translateY(6px) scale(.6)}20%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
 /* classement en ligne : victoires / défaites, record en avant */
 .storybox .sb-rank.nr li .nr-vd,.rank.nrk li .nr-vd{flex:none;font:600 14px/1 "Barlow Condensed",sans-serif;font-style:normal;color:#c8b48f;white-space:nowrap}
@@ -428,3 +419,35 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 
 /* ligne au-dessus de la grille : bandeau sombre pour rester lisible sur tous les décors (neige de Noël comprise) */
 .story .sinfo{margin:0 0 6px;padding:5px 8px;border-radius:var(--r-s);background:rgba(10,6,4,.78)}
+
+/* ===== réactions en ligne : touche dans le rebord du bas, volet, bulle sous la tête, expressions ===== */
+/* même touche que les pouvoirs du chapitre 2, en or, à cheval sur le cuir du bas */
+.story .pk.rkey{position:absolute;left:50%;bottom:10px;margin-left:-16px;z-index:4;--c:#fff08a;--d:#f2b81c;color:#4A1404;cursor:pointer}
+.story .pk.rkey[hidden]{display:none}
+/* la touche prend la place du compteur de lancers sur le cuir : il remonte sur le tapis, et la consigne avec lui */
+.story.rk .shudl{bottom:46px}.story.rk .shint{bottom:76px}
+.story .pk.rkey svg{filter:none}
+/* bulle d'une réaction : même bulle que celle du boss, large comme son texte, pointe sous la tête du joueur (--ax posé par reactShow) */
+.story .ssay.rsay{right:auto;max-width:calc(100% - 24px)}
+.story .ssay.rsay p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.story .ssay.rsay p::before{right:auto;left:var(--ax,14px)}
+/* tête qui réagit : petit sursaut ; « Chapeau bas » : elle plonge dans son cadre puis revient */
+.story .spf .av,.story .spf .nav{overflow:hidden}
+.story .spf.rx{animation:rpop .35s cubic-bezier(.2,1.5,.4,1)}
+.story .spf.dip svg{animation:rdip 2.4s ease-in-out both}
+@keyframes rpop{0%{transform:scale(.8)}}
+@keyframes rdip{0%,100%{transform:none}22%,72%{transform:translateY(72%)}}
+/* volet : les trois colonnes de phrases sur un seul écran, le champ libre, puis « Couper les réactions » en discret */
+.story .rcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.story .rcol{display:flex;flex-direction:column;gap:6px;min-width:0}
+.story .rcol em{font:700 12px/1 "Barlow Condensed",sans-serif;font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.story .rcol.c0 em{color:#ff8a7a}.story .rcol.c1 em{color:#9df0b2}
+.story .rcol .sbtn{margin:0;height:38px;padding:0 4px;font:600 14px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:none}
+.story .rwrite{display:flex;gap:8px;margin-top:12px}
+.story .rwrite label{position:relative;flex:1;min-width:0}
+.story .rwrite input{width:100%;box-sizing:border-box;height:var(--h-m);padding:0 50px 0 12px;border:2px solid var(--brass);border-radius:var(--r-s);background:var(--night);color:var(--cream);font:400 16px/1 "Barlow",sans-serif;-webkit-user-select:text;user-select:text}
+.story .rwrite input::placeholder{color:#b9a98a}
+.story .rwrite label span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 13px/1 "Barlow Condensed",sans-serif;color:#c8b48f;pointer-events:none}
+.story .rwrite .sbtn{margin:0;flex:none;width:var(--h-m);height:var(--h-m);padding:0;display:grid;place-items:center}
+.story .rmute{min-height:var(--h-m);margin-top:4px;padding:0 8px;border:0;background:transparent;color:#c8b48f;font:600 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em}
+@media (prefers-reduced-motion:reduce){.story .spf.rx,.story .spf.dip svg{animation:none}}
