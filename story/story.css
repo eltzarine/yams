@@ -424,11 +424,11 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 /* même touche que les pouvoirs du chapitre 2, en or, à cheval sur le cuir du bas */
 .story .pk.rkey{position:absolute;left:50%;bottom:10px;margin-left:-16px;z-index:4;--c:#fff08a;--d:#f2b81c;color:#4A1404;cursor:pointer}
 .story .pk.rkey[hidden]{display:none}
-/* en ligne, la touche prend la place du compteur de lancers sur le cuir du bas : il passe tout en bas de l'écran, sous les cases
-   (place réservée sous la grille pendant toute la partie, pour que le tapis ne change pas de taille) */
-.story.net .sgrid{margin-bottom:32px}
-.story.net .shudl{bottom:calc(env(safe-area-inset-bottom,0px) + 7px)}
-.story .pk.rkey svg{filter:none}
+/* en ligne, la touche prend la place du compteur de lancers sur le cuir du bas : il passe tout en bas de l'écran, sous les cases,
+   dans la marge du bas (10 px + la zone de la barre d'accueil de l'iPhone). Le tapis garde sa taille : on ne réserve de la place
+   sous la grille que sur les téléphones où cette marge ne suffit pas. */
+.story.net .sgrid{margin-bottom:max(0px,calc(22px - env(safe-area-inset-bottom,0px)))}
+.story.net .shudl{padding:4px 12px;bottom:max(6px,calc(env(safe-area-inset-bottom,0px) - 16px))}
 /* bulle d'une réaction : même bulle que celle du boss, large comme son texte, pointe sous la tête du joueur (--ax posé par reactShow) */
 .story .ssay.rsay{right:auto;max-width:calc(100% - 24px)}
 .story .ssay.rsay p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
