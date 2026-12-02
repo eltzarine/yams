@@ -141,6 +141,9 @@ window.storyAcct=()=>{try{netAcct()}catch(e){}const u=uid();if(u&&synced!==u)syn
 /* ---------- écran de combat ---------- */
 let root=null,box=null,boxP=null;
 const G={phase:"off",turn:1,throws:0,me:{},bot:{},locked:new Set(),broken:new Set(),pending:null,busy:false,lastTap:0,tapT:0,vals:[],tut:0};
+/* version ordinateur : mêmes seuils que story.css ; à la souris, les consignes parlent de clic (window.mouseWords, index.html) */
+const DESK=window.matchMedia("(min-width:1024px) and (min-height:600px)"),MOUSE=window.matchMedia("(hover:hover) and (pointer:fine)");
+const mw=t=>typeof window.mouseWords==="function"?window.mouseWords(t):t;
 const $=s=>root.querySelector(s);
 
 function build(){
@@ -174,6 +177,7 @@ function build(){
   </section>
   <div class="sinfo" id="sInfo"></div>
   <section class="sgrid" id="sGrid"></section>
+  <div class="srpanel" id="sRPanel" hidden></div>
   <div class="svs off" id="sVs"></div>
   <div class="nabs" id="sBackNet" hidden><div><p>Le robot joue pour toi</p><button class="sbtn gold" type="button">Reprendre la partie</button></div></div>
   <div class="sko" id="sKo"></div>
@@ -187,6 +191,7 @@ function build(){
   if(window.visualViewport)visualViewport.addEventListener("resize",kbLift);["pointerdown","touchend","click"].forEach(ev=>root.addEventListener(ev,()=>{revive();audio();if(musicOn())ctx()},{passive:true}));
   $("#sGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(c&&G.phase==="me")choose(c.dataset.k)});
   $("#sVs").addEventListener("click",()=>{if(G.phase==="vs"&&mus.want==="entree")mus.play("match",.6);skipVs()});
+  document.addEventListener("keydown",keys);
 }
 
 function open(ch){
@@ -239,8 +244,8 @@ let koT=0;function ko(small,big){const k=$("#sKo");clearTimeout(koT);k.innerHTML
 /* ---------- textes ---------- */
 let sayT=0;
 function say(html,ms,force){const s=$("#sSay");clearTimeout(sayT);if(!html||(!tipsOn()&&!ms&&!force)||(CH===4&&!force)){s.classList.add("off");return}
-  s.querySelector("p").innerHTML=html;s.classList.remove("off");if(ms)sayT=setTimeout(()=>s.classList.add("off"),ms)}
-function hint(t){$("#sHint").textContent=t||""}
+  s.querySelector("p").innerHTML=mw(html);s.classList.remove("off");if(ms)sayT=setTimeout(()=>s.classList.add("off"),ms)}
+function hint(t){$("#sHint").textContent=mw(t)||""}
 /* lancers du tour : un point par lancer (4 avec le pouvoir « 4e lancer »), plein quand il est fait ; le détail est lu par les lecteurs d'écran */
 function hud(){paintPow();const h=$("#sHud");if(G.phase!=="me"&&G.phase!=="bot"||!G.throws&&G.phase!=="me"){h.hidden=true;return}h.hidden=false;
   const n=G.extra?4:3;h.innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<G.throws?"":"off"}"></i>`).join("");
@@ -527,13 +532,24 @@ function winIds(k,set){const rs=rolls(),u=UPPER.find(x=>x[0]===k);
   if(u)rs.filter(r=>r.value===u[2]).forEach(r=>set.add(r.rollId));
   else if(k==="brelan"||k==="carre"){const c=counts(rs.map(r=>r.value)),n=[6,5,4,3,2,1].find(n=>c[n]>=(k==="carre"?4:3));rs.filter(r=>r.value===n).forEach(r=>set.add(r.rollId))}
   else rs.forEach(r=>set.add(r.rollId))}
+/* garder ou relâcher un dé (au toucher, ou au clavier sur ordinateur) */
+function holdDie(hit){G.lastTap=0;clearTimeout(G.tapT);
+  if(G.frozen.has(hit)){sfx.miss();say("Ce dé est <b>gelé</b> : tu le gardes jusqu'à la fin du tour.",1800,true);return}
+  if(G.locked.has(hit)){G.locked.delete(hit);sfx.unlock()}else{G.locked.add(hit);sfx.lock()}paintDice();if(CH===4)netHold();
+  if(G.turn===1&&G.throws===1&&G.locked.size===1)say("C'est ça ! Garde ceux que tu veux, puis <b>tape 2 fois</b> pour relancer le reste.")}
+/* clavier (ordinateur) : Espace = lancer (ou passer l'écran VS), 1 à 5 = garder un dé, de gauche à droite sur le tapis, Échap = fermer le volet */
+function keys(e){if(!root||root.hidden||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target,sh=document.getElementById("sheet");
+  if((t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||""))||(sh&&!sh.inert))return;
+  if(!$("#sModal").hidden){if(e.key==="Escape"){const b=$("#sBox").querySelector("#sStay,#sOk");if(b){e.preventDefault();b.click()}}return}
+  if(e.key===" "||e.code==="Space"){e.preventDefault();if(G.phase==="vs")return $("#sVs").click();
+    if(G.phase==="me"&&!G.busy&&!G.hold&&box){G.lastTap=0;clearTimeout(G.tapT);myThrow()}return}
+  if(/^[1-5]$/.test(e.key)&&G.phase==="me"&&!G.busy&&!G.hold&&box&&G.throws>0&&(G.throws<3||G.extra)&&!G.pending&&peek()){
+    const ds=live().map(d=>({id:d.config.rollId,x:geo(d).x})).sort((a,b)=>a.x-b.x)[+e.key-1];if(ds){e.preventDefault();holdDie(ds.id)}}}
 function tap(e){if(G.arm&&G.phase==="bot"&&!G.busy&&box)return aim(e);
   if(G.phase!=="me"||G.busy||G.hold||!box)return;
   if(G.throws>0&&(G.throws<3||G.extra)&&!G.pending){const p=peek();if(p){const cr=p.canvas.getBoundingClientRect(),x=e.clientX-cr.left,y=e.clientY-cr.top;let hit=null,bd=1e9;
     live().forEach(d=>{const g=geo(d),dist=Math.hypot(g.x-x,g.y-y);if(dist<g.size*.7&&dist<bd){bd=dist;hit=d.config.rollId}});
-    if(hit!=null&&G.frozen.has(hit)){G.lastTap=0;clearTimeout(G.tapT);sfx.miss();say("Ce dé est <b>gelé</b> : tu le gardes jusqu'à la fin du tour.",1800,true);return}
-    if(hit!=null){G.lastTap=0;clearTimeout(G.tapT);if(G.locked.has(hit)){G.locked.delete(hit);sfx.unlock()}else{G.locked.add(hit);sfx.lock()}paintDice();if(CH===4)netHold();
-      if(G.turn===1&&G.throws===1&&G.locked.size===1)say("C'est ça ! Garde ceux que tu veux, puis <b>tape 2 fois</b> pour relancer le reste.");return}}}
+    if(hit!=null)return holdDie(hit)}}
   const now=Date.now();clearTimeout(G.tapT);
   if(now-G.lastTap<420){G.lastTap=0;return myThrow()}
   G.lastTap=now;G.tapT=setTimeout(()=>{if(G.lastTap&&(G.throws<3||G.extra))hint("Encore un tap pour lancer")},430)}
@@ -641,7 +657,7 @@ function gear(){modal(`<h3 class="sark">Réglages</h3>
   <label class="stog">Musique<input type="checkbox" id="sMus" ${musicOn()?"checked":""}></label>
   <label class="stog">Son des dés et bruitages<input type="checkbox" id="sSnd" ${soundOn()?"checked":""}></label>
   <label class="stog">Dés du boss<input type="checkbox" id="sDes" ${bossDiceOn()?"checked":""}></label>
-  <ul class="srules"><li>13 tours chacun, 3 lancers maximum par tour.</li><li>Touche un dé pour le garder, tape 2 fois sur le tapis pour lancer.</li><li>Prime de ${ST.prime} si tu fais ${ST.seuil} ou plus sur les cases 1 à 6.</li><li>Full ${ST.fullFixe}, petite suite ${ST.petite}, grande suite ${ST.grande}, Yam's ${ST.yams}.</li>${CH===2?`<li><b>Pouvoirs</b> : fais la combinaison pendant ton tour (pas besoin de l'inscrire), un seul de chaque à la fois. Full = geler un dé de Bruno, petite suite = relancer un de ses dés, grande suite = 4e lancer, Yam's = double garanti au prochain lancer.</li><li>Les attaques (rouge) se jouent au tour de Bruno, juste après un de ses lancers, sur un dé qu'il n'a pas gardé.</li>`:""}</ul>
+  <ul class="srules"><li>13 tours chacun, 3 lancers maximum par tour.</li><li>${mw("Touche un dé pour le garder, tape 2 fois sur le tapis pour lancer.")}${MOUSE.matches?" Au clavier : Espace pour lancer, 1 à 5 pour garder un dé (de gauche à droite).":""}</li><li>Prime de ${ST.prime} si tu fais ${ST.seuil} ou plus sur les cases 1 à 6.</li><li>Full ${ST.fullFixe}, petite suite ${ST.petite}, grande suite ${ST.grande}, Yam's ${ST.yams}.</li>${CH===2?`<li><b>Pouvoirs</b> : fais la combinaison pendant ton tour (pas besoin de l'inscrire), un seul de chaque à la fois. Full = geler un dé de Bruno, petite suite = relancer un de ses dés, grande suite = 4e lancer, Yam's = double garanti au prochain lancer.</li><li>Les attaques (rouge) se jouent au tour de Bruno, juste après un de ses lancers, sur un dé qu'il n'a pas gardé.</li>`:""}</ul>
   <button class="sbtn gold" id="sOk" type="button">OK</button>`,
   m=>{m.querySelector("#sMus").onchange=e=>{try{localStorage.setItem(MKEY,e.target.checked?"1":"0")}catch(_){}
     if(!e.target.checked){mus.pauseAt();mus.stop(.3)}else if(G.phase==="me"||G.phase==="bot"){mus.play("match",.8)}};
@@ -907,7 +923,7 @@ function waitUI(searching){if(!wEl){wEl=document.createElement("div");wEl.classN
   const s=NET.s&&(NET.s.ph==="wait"||NET.s.ph==="seul")?NET.s:null,ps=s?s.p:[],me=s&&ps[NET.me],here=ps.filter(p=>p.on),seul=!!s&&here.length<2,nR=here.filter(p=>p.rdy).length;
   wEl.classList.toggle("seul",seul);
   const msg=!s?"Recherche d'une partie…":seul?"En attente d'adversaires. Invite tes potes, ou joue contre le robot en attendant."
-    :me&&me.rdy?`Tu es prêt. On lance dès que tout le monde l'est (${nR}/${here.length}).`:`Touche « Prêt » quand tu veux lancer la partie (${nR}/${here.length} prêts).`;
+    :me&&me.rdy?`Tu es prêt. On lance dès que tout le monde l'est (${nR}/${here.length}).`:mw(`Touche « Prêt » quand tu veux lancer la partie (${nR}/${here.length} prêts).`);
   wEl.innerHTML=`<img class="nw-logo" src="${typeof LOGO==="string"?LOGO:"logo-yams-club.webp"}" alt="Yam’s Club" width="1086" height="362"><div class="nw-box"><small>Jouer en ligne</small><h2 class="sark">Partie rapide</h2><p>${msg}</p>
     <div class="nw-seats">${[0,1,2,3].map(i=>{const p=ps[i];return p?`<div class="nw-seat on${i===NET.me?" me":""}${p.rdy&&p.on?" rdy":""}${p.on?"":" off"}">${avSvg(p.av,56,p.ps)}<b>${E(i===NET.me?"Toi":p.ps)}</b><em>${!p.on?"hors ligne":p.rdy?"✓ prêt":"…"}</em></div>`:`<div class="nw-seat"><span class="nav q">?</span><b>…</b></div>`}).join("")}</div>
     ${s&&!seul?`<button class="sbtn${me&&me.rdy?"":" gold"} nw-rdy" data-a="rdy" type="button">${me&&me.rdy?"Je ne suis plus prêt":"Prêt !"}</button>`:""}
@@ -1200,22 +1216,27 @@ const RFLAT=REACTS.flatMap(c=>c[1]);
 const reactOn=()=>{try{return localStorage.getItem(REACT_KEY)!=="0"}catch(e){return true}};
 const moodOf=i=>{const m=NET.mood[i];return m&&m.until>Date.now()?m.m:null};
 /* la touche n'apparaît que face à au moins un autre vrai joueur encore dans la partie */
-function reactKey(on){const s=NET.s;$("#sRKey").hidden=!(on!==false&&NET.open&&s&&s.p.some((p,i)=>i!==NET.me&&!p.bot&&!p.left))}
-function reactOff(){clearTimeout(NET.rsayT);NET.mood={};reactKey(false);root.querySelectorAll(".spf.rx,.spf.dip").forEach(e=>e.classList.remove("rx","dip"));$("#sRKey").classList.remove("idle");$("#sRSay").classList.add("off");kbLift()}
+function reactKey(on){const s=NET.s,show=!!(on!==false&&NET.open&&s&&s.p.some((p,i)=>i!==NET.me&&!p.bot&&!p.left)),pn=$("#sRPanel");$("#sRKey").hidden=!show;
+  /* ordinateur : le même contenu, ouvert en permanence en bas à droite (affiché par story.css au-delà de 1024 px) */
+  if(show&&!pn.firstChild){pn.innerHTML=reactHTML(false);reactBind(pn,()=>{})}pn.hidden=!show}
+function reactOff(){clearTimeout(NET.rsayT);NET.mood={};reactKey(false);root.querySelectorAll(".spf.rx,.spf.dip").forEach(e=>e.classList.remove("rx","dip"));$("#sRKey").classList.remove("idle");$("#sRPanel").classList.remove("idle");$("#sRSay").classList.add("off");kbLift()}
 /* clavier du téléphone : le volet remonte au-dessus (sur iPhone, le clavier recouvre le bas de la page sans la redimensionner) */
 function kbLift(){const v=window.visualViewport,m=$("#sModal");m.style.paddingBottom=v&&!m.hidden?Math.max(0,innerHeight-v.height-v.offsetTop)+"px":""}
-function reactOpen(){if(Date.now()-NET.reactAt<REACT_MS){sfx.miss();return}
-  let n=0;modal(`<div class="rcols">${REACTS.map(([t,l],c)=>`<div class="rcol c${c}"><em>${t}</em>${l.map(r=>`<button class="sbtn" type="button" data-k="${n++}">${r[0]}</button>`).join("")}</div>`).join("")}</div>
-  <form class="rwrite"><label><input id="rTxt" type="text" maxlength="${REACT_LEN}" autocomplete="off" enterkeyhint="send" placeholder="Écris ton message…" aria-label="Ton message"><span id="rCnt">0/${REACT_LEN}</span></label>
+/* les 12 phrases, le champ libre et « Couper les réactions » : dans le volet (téléphone) ou dans le bloc ouvert en permanence (ordinateur) */
+function reactHTML(close){let n=0;return`<div class="rcols">${REACTS.map(([t,l],c)=>`<div class="rcol c${c}"><em>${t}</em>${l.map(r=>`<button class="sbtn" type="button" data-k="${n++}">${r[0]}</button>`).join("")}</div>`).join("")}</div>
+  <form class="rwrite"><label><input ${close?'id="rTxt" ':""}class="rtxt" type="text" maxlength="${REACT_LEN}" autocomplete="off" enterkeyhint="send" placeholder="Écris ton message…" aria-label="Ton message"><span ${close?'id="rCnt" ':""}class="rcnt">0/${REACT_LEN}</span></label>
     <button class="sbtn gold" type="submit" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
-  <button class="rmute" id="rMute" type="button"></button><button class="sbtn ghost" id="sStay" type="button">Fermer</button>`,
-  m=>{const inp=m.querySelector("#rTxt"),mute=m.querySelector("#rMute"),shut=()=>{$("#sModal").hidden=true;kbLift()},label=()=>{mute.textContent=reactOn()?"Couper les réactions":"Réactiver les réactions"};label();
-    m.querySelector(".rcols").onclick=e=>{const b=e.target.closest("[data-k]");if(b){reactSend({k:+b.dataset.k});shut()}};
-    m.querySelector(".rwrite").onsubmit=e=>{e.preventDefault();const x=inp.value.trim();if(x){reactSend({x});shut()}};
-    inp.oninput=()=>{m.querySelector("#rCnt").textContent=inp.value.length+"/"+REACT_LEN};
-    mute.onclick=()=>{const on=!reactOn();try{localStorage.setItem(REACT_KEY,on?"1":"0")}catch(e){}ga(on?"enligne_reactions_reactivees":"enligne_reactions_coupees");label()};
-    m.querySelector("#sStay").onclick=shut})}
-function reactSend(o){if(!rsend({t:"react",...o}))return;NET.reactAt=Date.now();const k=$("#sRKey");k.classList.add("idle");setTimeout(()=>k.classList.remove("idle"),REACT_MS);
+  <button class="rmute" ${close?'id="rMute" ':""}type="button"></button>${close?`<button class="sbtn ghost" id="sStay" type="button">Fermer</button>`:""}`}
+function reactBind(m,shut){const inp=m.querySelector(".rtxt"),cnt=m.querySelector(".rcnt"),mute=m.querySelector(".rmute"),label=()=>{mute.textContent=reactOn()?"Couper les réactions":"Réactiver les réactions"};label();
+  const wait=()=>{if(Date.now()-NET.reactAt<REACT_MS){sfx.miss();return true}return false};
+  m.querySelector(".rcols").onclick=e=>{const b=e.target.closest("[data-k]");if(b&&!wait()){reactSend({k:+b.dataset.k});shut()}};
+  m.querySelector(".rwrite").onsubmit=e=>{e.preventDefault();const x=inp.value.trim();if(x&&!wait()){reactSend({x});inp.value="";cnt.textContent="0/"+REACT_LEN;shut()}};
+  inp.oninput=()=>{cnt.textContent=inp.value.length+"/"+REACT_LEN};
+  mute.onclick=()=>{const on=!reactOn();try{localStorage.setItem(REACT_KEY,on?"1":"0")}catch(e){}ga(on?"enligne_reactions_reactivees":"enligne_reactions_coupees");root.querySelectorAll(".rmute").forEach(x=>{x.textContent=on?"Couper les réactions":"Réactiver les réactions"})};
+  const st=m.querySelector("#sStay");if(st)st.onclick=shut}
+function reactOpen(){if(Date.now()-NET.reactAt<REACT_MS){sfx.miss();return}
+  modal(reactHTML(true),m=>reactBind(m,()=>{$("#sModal").hidden=true;kbLift()}))}
+function reactSend(o){if(!rsend({t:"react",...o}))return;NET.reactAt=Date.now();const k=$("#sRKey"),pn=$("#sRPanel");k.classList.add("idle");pn.classList.add("idle");setTimeout(()=>{k.classList.remove("idle");pn.classList.remove("idle")},REACT_MS);
   ga("enligne_reaction",o.k!=null?{type:REACTS[o.k>>2][0],phrase:RFLAT[o.k][0]}:{type:"Mot libre"})}
 /* tête d'un joueur redessinée avec son humeur du moment (ou revenue à la normale) ; « cache » : elle plonge dans son cadre */
 function faceOf(i){const pf=pfOf(i),p=NP()[i],m=moodOf(i);if(!pf||!p)return;const h=pf.querySelector(".nav:not(.ini),.av");
@@ -1226,8 +1247,10 @@ function reactShow(m){const p=NP()[m.p];if(!NET.open||!p||m.p!==NET.me&&!reactOn
   NET.mood[m.p]={m:r[1],until:Date.now()+REACT_SHOW};faceOf(m.p);setTimeout(()=>{if(NET.open)faceOf(m.p)},REACT_SHOW+50);
   const b=$("#sRSay"),pf=pfOf(m.p);b.querySelector("p").innerHTML=`${E(p.ps)} : <b>${E(r[0])}</b>`;b.classList.remove("off");
   /* la bulle se cale sous la tête : sa pointe vise le milieu de l'avatar, sans sortir du tapis */
-  if(pf){const z=$("#sZone").getBoundingClientRect(),h=pf.getBoundingClientRect(),x=h.left+h.width/2-z.left,w=b.offsetWidth,l=Math.max(12,Math.min(x-24,z.width-12-w));
-    b.style.left=l+"px";b.style.setProperty("--ax",Math.max(6,Math.min(x-l-9,w-24))+"px")}
+  if(pf){const z=$("#sZone").getBoundingClientRect(),h=pf.getBoundingClientRect(),x=h.left+h.width/2-z.left,w=b.offsetWidth;
+    /* ordinateur : les cartes joueur sont de chaque côté du tapis, la bulle sort juste sous la carte de celui qui parle */
+    const desk=DESK.matches,l=desk?(h.left<z.left?h.left-z.left:h.right-z.left-w):Math.max(12,Math.min(x-24,z.width-12-w));
+    b.style.top=desk?(h.bottom-z.top+12)+"px":"";b.style.left=l+"px";b.style.setProperty("--ax",Math.max(6,Math.min(x-l-9,w-24))+"px")}
   clearTimeout(NET.rsayT);NET.rsayT=setTimeout(()=>b.classList.add("off"),REACT_SHOW);if(m.p!==NET.me)sfx.light()}
 
 /* pour les tests automatiques : image de partage d'un résultat en ligne */

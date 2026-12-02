@@ -184,9 +184,10 @@ const row=(x,i,me)=>`<li class="${i===me?"moi":""}"><b>${i+1}</b>${head(x)}<span
 function rankBox(){
   if(!RK)return`<div class="nrk" id="noelRank" role="button" tabindex="0"><div class="nrk-h"><span>Top dégâts</span></div><p class="nrk-e">${RK_ERR?"Classement indisponible pour le moment.":"Chargement…"}</p></div>`;
   if(!RK.length)return`<div class="nrk" id="noelRank" role="button" tabindex="0"><div class="nrk-h"><span>Top dégâts</span></div><p class="nrk-e">Personne ne l'a encore touché. Le premier coup est pour toi !</p></div>`;
-  const me=myRow();
+  /* sur ordinateur, la carte prend toute la hauteur de la colonne : le top s'allonge (10 lignes, déjà en mémoire, aucune lecture en plus) */
+  const me=myRow(),n=typeof isDesk==="function"&&isDesk()?10:3;
   return`<div class="nrk" id="noelRank" role="button" tabindex="0" aria-label="Voir le classement des dégâts"><div class="nrk-h"><span>Top dégâts</span><span class="arr">Tout voir →</span></div>
-    <ol>${RK.slice(0,3).map((x,i)=>row(x,i,me)).join("")}</ol>${me>2?`<p class="nrk-me">Toi : <b>${me+1}<sup>e</sup></b> · ${fmt(RK[me].d)} dégâts</p>`:""}</div>`}
+    <ol>${RK.slice(0,n).map((x,i)=>row(x,i,me)).join("")}</ol>${me>n-1?`<p class="nrk-me">Toi : <b>${me+1}<sup>e</sup></b> · ${fmt(RK[me].d)} dégâts</p>`:""}</div>`}
 function openRank(){if(typeof openSheet!=="function")return;const me=myRow();
   let line="";if(me===0)line=`<p class="nrk-me">Tu es <b>1<sup>er</sup></b>. Personne ne lui a fait plus mal que toi… pour l'instant.</p>`;
   else if(me>0){const nx=RK[me-1],gap=nx.d-RK[me].d+1;line=`<p class="nrk-me">Tu es <b>${me+1}<sup>e</sup></b>. Encore <b>${fmt(gap)} dégâts</b> pour passer devant <b>${E(nx.n)}</b>.</p>`}

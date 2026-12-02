@@ -448,3 +448,64 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .rwrite .sbtn{margin:0;flex:none;width:var(--h-m);height:var(--h-m);padding:0;display:grid;place-items:center}
 .story .rmute{min-height:var(--h-m);margin-top:4px;padding:0 8px;border:0;background:transparent;color:#c8b48f;font:600 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em}
 @media (prefers-reduced-motion:reduce){.story .spf.rx,.story .spf.dip svg{animation:none}}
+
+/* ===== Version ordinateur (à partir de 1024 px de large) : le plateau reste au centre, aux proportions du téléphone, les joueurs autour.
+   Mêmes composants que sur téléphone, seulement replacés. Les réactions sont ouvertes en permanence en bas à droite (.srpanel). ===== */
+.story .srpanel{display:none}
+@media (min-width:1024px) and (min-height:600px){
+.story{--bh:calc(100dvh - 158px);--bw:min(calc(var(--bh)*.68),44vw);--sw:clamp(300px,calc((100vw - var(--bw) - 170px)/2),430px)}
+.story .scr{max-width:none;display:grid;padding:0 0 18px;column-gap:30px;
+  grid-template-columns:minmax(24px,1fr) var(--sw) var(--bw) var(--sw) minmax(24px,1fr);grid-template-rows:auto auto auto 1fr auto auto;
+  background:linear-gradient(rgba(0,0,0,.22),rgba(0,0,0,.5)),var(--stage,#4a2416) center/cover}
+.story .stop{grid-column:1/-1;grid-row:1;margin:0 0 4px;padding:10px max(24px,calc(50% - 640px)) 8px}
+.story .stop .brand img{height:56px}
+.story .sib,.story .sbtn,.story .pk{cursor:pointer}
+.story .sib:hover{background:rgba(255,255,255,.22)}
+.story .sib.acct{max-width:260px}
+.story .shud{display:contents}
+.story .stimer{grid-column:3;grid-row:2}
+.story .szone{grid-column:3;grid-row:3/7;margin:8px 0 0;min-height:0;cursor:pointer}
+/* cartes joueur : même tête, même jauge, plus grandes */
+.story .spf,.story .sgrp.s .spf{width:56px;height:56px}
+.story .spf .ini{font-size:28px}
+.story .shp{height:22px}.story .shp b{font-size:16px;padding:0 7px}
+.story .shp i{min-width:calc(var(--n,2)*13px + 14px)}
+.story .snm,.story .sgrp.s .snm{font-size:20px;-webkit-text-stroke:1px #4A1404;text-shadow:0 2px 0 #C4320A,0 3px 0 #4A1404}
+.story .sside{gap:6px}
+/* 2 joueurs : toi à gauche, l'adversaire à droite */
+.story .shud:not(.m)>.spf,.story .shud:not(.m)>.sside{grid-row:3;align-self:start;margin-top:26px}
+.story #sPfMe{grid-column:2;justify-self:start}.story #sPfB{grid-column:4;justify-self:end}
+.story .shud:not(.m)>.sside:not(.r){grid-column:2;margin-left:74px}
+.story .shud:not(.m)>.sside.r{grid-column:4;margin-right:74px}
+/* 3 ou 4 joueurs : un groupe de chaque côté, les cartes l'une sous l'autre */
+.story .shud.m>.sgrp{grid-row:3/5;align-self:start;margin-top:26px;flex-direction:column;gap:64px} /* la place d'une bulle de réaction sous chaque carte */
+.story .shud.m>.sgrp:first-child{grid-column:2}.story .shud.m>.sgrp:last-child{grid-column:4}
+.story .su,.story .sgrp.s .su{gap:18px;flex:none}
+/* ta grille : en bas à gauche */
+.story .sinfo{grid-column:2;grid-row:5;margin:0 0 10px;font-size:16px}
+.story .sgrid{grid-column:2;grid-row:6;padding:0;gap:8px;margin-bottom:16px}
+.story .srow{gap:7px}
+.story .sc{height:44px;font-size:14px;padding:0 7px}.story .sc b{font-size:18px}
+.story .sc:not(.done){cursor:pointer}.story .sc:not(.done):hover{filter:brightness(1.25)}
+/* bulle du boss : à droite du plateau, sous sa carte */
+.story .ssay:not(.rsay){left:calc(100% + 30px);right:auto;width:var(--sw);top:108px}
+.story .ssay:not(.rsay) p{font-size:19px;padding:12px 14px}
+.story .ssay:not(.rsay) p::before{right:19px}
+/* bulle de réaction : sous la carte du joueur qui parle (position posée par reactShow) */
+.story .ssay.rsay{right:auto;max-width:var(--sw)}
+/* réactions : volet ouvert en permanence en bas à droite, la touche du rebord disparaît */
+.story .rkey{display:none}
+.story .srpanel:not([hidden]){display:block;grid-column:4;grid-row:4/7;align-self:end;margin-bottom:16px;padding:14px 14px 6px;border:2px solid #C89B6A;border-radius:14px;background:rgba(26,15,8,.92);box-shadow:0 8px 24px rgba(0,0,0,.45);text-align:center}
+.story .srpanel .rcol .sbtn:hover{filter:brightness(1.2)}
+.story .srpanel.idle .rcol .sbtn,.story .srpanel.idle .rwrite{opacity:.38;pointer-events:none}
+.story .srpanel .rmute{cursor:pointer;display:block;margin:2px auto 0}
+/* écran VS : combattants rapprochés */
+.story .svs{padding-left:max(20px,calc(50% - 420px));padding-right:max(20px,calc(50% - 420px))}
+.story .svs .big{width:190px;height:190px}.story .svs .sprite{height:320px}
+/* volets : s'ouvrent à droite */
+.story .smodal{place-items:stretch end}
+.story .smodal .box{max-width:440px;height:100%;max-height:none;border-radius:0;border-top:0;border-left:2px solid #C89B6A;padding:32px 26px;box-shadow:-10px 0 24px rgba(0,0,0,.45);animation:svoletd .22s ease-out;display:flex;flex-direction:column}
+.story .smodal .box>:first-child{margin-top:auto}.story .smodal .box>:last-child{margin-bottom:auto}
+.story .smodal .box::before{display:none}
+@keyframes svoletd{from{transform:translateX(100%)}to{transform:none}}
+}

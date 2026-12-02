@@ -43,11 +43,12 @@ def navigateur(p):
         args=["--no-sandbox","--use-angle=swiftshader","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required",
               "--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults"])
 IPHONE="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
-def telephone(br,nom,avant="",ua=None):
+def telephone(br,nom,avant="",ua=None,ordinateur=False):
     """Un téléphone : 390×844 tactile, service worker bloqué, Firebase sur les émulateurs, erreurs JS relevées dans pg.errs.
-    avant : script lancé avant ceux de la page (faux partage, etc.) ; ua : navigateur annoncé (IPHONE pour Safari sur iPhone)"""
-    ctx=br.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True,service_workers="block",locale="fr-FR",
-        permissions=["clipboard-read","clipboard-write"],**({"user_agent":ua} if ua else {}))
+    avant : script lancé avant ceux de la page (faux partage, etc.) ; ua : navigateur annoncé (IPHONE pour Safari sur iPhone) ;
+    ordinateur : un écran d'ordinateur 1440×900 à la souris à la place du téléphone (version ordinateur, ordinateur.py)"""
+    ctx=br.new_context(**({"viewport":{"width":1440,"height":900}} if ordinateur else {"viewport":{"width":390,"height":844},"device_scale_factor":2,"is_mobile":True,"has_touch":True}),
+        service_workers="block",locale="fr-FR",permissions=["clipboard-read","clipboard-write"],**({"user_agent":ua} if ua else {}))
     def route(r):
         u=r.request.url
         m=re.search(r"firebasejs/10\.12\.2/(firebase-[a-z]+-compat\.js)$",u)
@@ -88,13 +89,17 @@ DES="""async()=>{const b=await yamsDice.ready(),st=document.getElementById('stor
 def des(pg):return pg.evaluate(DES)
 def coin_libre(pg,zone):
     """un point du tapis loin de tous les dés (pour taper 2 fois sans toucher un dé)"""
-    b=pg.locator(zone).bounding_box();ds=des(pg);best=None
+    b=pg.locator(zone).bounding_box();ds=des(pg);best=None;vp=pg.viewport_size or {"width":390,"height":844}
     for i in range(1,10):
         for j in range(1,10):
             x=b["x"]+b["width"]*i/10;y=b["y"]+b["height"]*j/10
-            if not (0<x<390 and 0<y<844):continue
+            if not (0<x<vp["width"] and 0<y<vp["height"]):continue
             d=min([((x-a["x"])**2+(y-a["y"])**2)**.5 for a in ds] or [999])
             if not best or d>best[0]:best=(d,x,y)
     return best[1],best[2]
+def ordi(pg):
+    """écran d'ordinateur (mêmes seuils que les styles) : on y joue à la souris"""
+    vp=pg.viewport_size or {"width":390,"height":844};return vp["width"]>=1024 and vp["height"]>=600
+def tap1(pg,x,y):(pg.mouse.click if ordi(pg) else pg.touchscreen.tap)(x,y)
 def double_tap(pg,x,y):
-    pg.touchscreen.tap(x,y);pg.wait_for_timeout(120);pg.touchscreen.tap(x,y)  # le jeu attend les 2 taps à moins de 420 ms l'un de l'autre
+    tap1(pg,x,y);pg.wait_for_timeout(120);tap1(pg,x,y)  # le jeu attend les 2 taps à moins de 420 ms l'un de l'autre

@@ -12,7 +12,9 @@ fails = []
 def ok(c, m):
     print(("✓ " if c else "✗ ") + m, flush=True)
     if not c: fails.append(m)
-SHOT = "/tmp/enligne"; os.makedirs(SHOT, exist_ok=True)
+# ECRAN=ordinateur python3 test/online_e2e.py : la même partie sur trois écrans d'ordinateur (1440 × 900), réactions dans le bloc ouvert à droite
+DESK = os.environ.get("ECRAN") == "ordinateur"
+SHOT = "/tmp/enligne" + ("-ordinateur" if DESK else ""); os.makedirs(SHOT, exist_ok=True)
 
 # ---------- serveurs de test ----------
 os.chdir(AUTH)
@@ -57,7 +59,8 @@ def member(name, i):
 
 UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
 def phone(br, u, av):
-    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, user_agent=UA, service_workers="block", locale="fr-FR")
+    ctx = (br.new_context(viewport={"width": 1440, "height": 900}, service_workers="block", locale="fr-FR") if DESK else
+           br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, user_agent=UA, service_workers="block", locale="fr-FR"))
     def route(r):
         url = r.request.url
         if "firebase-app-compat" in url: return r.fulfill(body=fake, content_type="application/javascript")
@@ -164,30 +167,50 @@ try:
         ok(attend(A, "document.querySelector('#sVs:not(.off) .f')", 3000), "puis l'écran VS")
         A.wait_for_timeout(1500); A.screenshot(path=SHOT + "/04-vs3.png")
         ok(A.locator("#sVs .f").count() == 3, "écran VS à 3 joueurs")
-        r = attend(A, "/À toi/.test(document.getElementById('sKo').textContent)||/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000)
+        r = attend(A, "/À toi/.test(document.getElementById('sKo').textContent)||/Tape 2 fois|Double-clique/.test(document.getElementById('sHint').textContent)", 15000)
         if not r: print("DBG main", A.evaluate("({ko:document.getElementById('sKo').textContent,hint:document.getElementById('sHint').textContent,net:JSON.stringify(window.__yamsNet),vs:document.getElementById('sVs').className})"), [l[:200] for l in A.logs if not l.startswith('>>')][-15:])
         ok(r, "Alice a la main")
         ok(attend(Bp, "document.querySelector('#sChips .spf.cur')&&!document.getElementById('sChips').hidden", 12000), "à 3 : même en-tête qu'à 2, chrono en anneau sur la tête du joueur qui a la main (Bruno)")
         ok(Bp.evaluate("document.querySelectorAll('#sChips .su .shp').length===3&&document.querySelector('#sChips .stimer b').textContent==='1'&&document.querySelector('#sChips .su.me')===document.querySelector('#sChips .su')"), "3 jauges, « Tour 1 » au centre, moi à gauche")
         ok(Bp.evaluate("!document.getElementById('sNetT')&&/deg/.test(document.querySelector('#sChips .spf.cur').style.getPropertyValue('--t'))"), "plus de barre de chrono sur la bordure : l'anneau se vide")
         # réactions : Bruno chambre, tout le monde le voit ; Alice coupe les réactions ; Chloé écrit un mot libre
-        ok(Bp.evaluate("(()=>{const k=document.getElementById('sRKey').getBoundingClientRect(),z=document.getElementById('sZone').getBoundingClientRect();return !document.getElementById('sRKey').hidden&&Math.abs(k.left+k.width/2-(z.left+z.width/2))<3&&k.bottom<=z.bottom})()"), "touche Réagir centrée en bas du tapis")
-        Bp.locator("#sRKey").click()
-        ok(Bp.locator("#sBox .rcol").count() == 3 and Bp.locator("#sBox .rcols [data-k]").count() == 12 and Bp.locator("#sBox #rTxt").count() == 1, "volet : 3 colonnes, 12 phrases et le champ libre sur un seul écran")
-        Bp.screenshot(path=SHOT + "/04b-volet-reagir.png")
-        Bp.locator("#sBox [data-k='1']").click()
-        ok(attend(A, "!document.getElementById('sRSay').classList.contains('off')&&/Bruno.*Mdr/.test(document.getElementById('sRSay').textContent)", 3000), "Alice voit la bulle « Bruno : Mdr »")
-        ok(A.evaluate("(()=>{const b=document.getElementById('sRSay').getBoundingClientRect(),z=document.getElementById('sZone').getBoundingClientRect(),h=document.querySelector('#sChips .spf.rx');return b.width<z.width*.7&&!!h&&/Bruno/.test(h.parentNode.textContent)})()"), "bulle large comme son texte, et la tête de Bruno réagit")
-        A.screenshot(path=SHOT + "/04c-bulle-reaction.png")
-        ok(Bp.evaluate("document.getElementById('sModal').hidden&&document.getElementById('sRKey').classList.contains('idle')"), "volet refermé, touche en pause 5 s")
-        A.locator("#sRKey").click(); A.locator("#rMute").click()
-        ok(A.locator("#rMute").inner_text() == "Réactiver les réactions", "Alice coupe les réactions")
-        A.locator("#sBox #sStay").click(); A.wait_for_timeout(2800)
-        C.locator("#sRKey").click(); C.locator("#rTxt").fill("Salut <b>les potes</b>"); C.locator("#sBox .rwrite button").click()
-        ok(attend(Bp, "/Chloe.*Salut <b>les potes<\\/b>/.test(document.getElementById('sRSay').textContent)&&!document.querySelector('#sRSay p b b')", 3000), "mot libre de Chloé affiché chez Bruno, sans balise interprétée")
-        ok(A.evaluate("document.getElementById('sRSay').classList.contains('off')"), "réactions coupées chez Alice : rien ne s'affiche")
-        A.locator("#sRKey").click(); A.locator("#rMute").click(); A.locator("#sBox #sStay").click()
-        ok(A.evaluate("localStorage.getItem('yamsReactions')==='1'&&document.getElementById('sModal').hidden"), "Alice réactive les réactions")
+        if DESK:
+            ok(Bp.evaluate("(()=>{const k=document.getElementById('sRKey'),p=document.getElementById('sRPanel'),r=p.getBoundingClientRect(),z=document.getElementById('sZone').getBoundingClientRect();return getComputedStyle(k).display==='none'&&!p.hidden&&r.width>200&&r.left>=z.right&&r.bottom<=innerHeight})()"), "ordinateur : réactions ouvertes à droite du tapis, plus de touche Réagir")
+            ok(Bp.locator("#sRPanel .rcol").count() == 3 and Bp.locator("#sRPanel .rcols [data-k]").count() == 12 and Bp.locator("#sRPanel .rtxt").count() == 1 and Bp.locator("#sRPanel #sStay").count() == 0, "bloc : 3 colonnes, 12 phrases, le champ libre, pas de bouton Fermer")
+            ok(Bp.evaluate("(()=>{const z=document.getElementById('sZone').getBoundingClientRect(),g=[...document.querySelectorAll('#sChips .sgrp')].map(e=>e.getBoundingClientRect()),q=document.getElementById('sGrid').getBoundingClientRect();return g.length===2&&g[0].right<=z.left&&g[1].left>=z.right&&q.right<=z.left&&z.height>600})()"), "ordinateur : tapis au centre, joueurs de chaque côté, ma grille à gauche")
+            Bp.screenshot(path=SHOT + "/04b-bloc-reactions.png")
+            Bp.locator("#sRPanel [data-k='1']").click()
+            ok(attend(A, "!document.getElementById('sRSay').classList.contains('off')&&/Bruno.*Mdr/.test(document.getElementById('sRSay').textContent)", 3000), "Alice voit la bulle « Bruno : Mdr »")
+            ok(A.evaluate("(()=>{const b=document.getElementById('sRSay').getBoundingClientRect(),h=document.querySelector('#sChips .spf.rx');if(!h)return false;const r=h.getBoundingClientRect();return /Bruno/.test(h.parentNode.textContent)&&b.top>=r.bottom&&b.top-r.bottom<30&&b.right<=r.right+2&&b.left>=r.left-2-400})()"), "bulle sous la carte de Bruno, et sa tête réagit")
+            A.screenshot(path=SHOT + "/04c-bulle-reaction.png")
+            ok(Bp.evaluate("document.getElementById('sRPanel').classList.contains('idle')"), "phrases grisées pendant 5 s")
+            A.locator("#sRPanel .rmute").click()
+            ok(A.locator("#sRPanel .rmute").inner_text() == "Réactiver les réactions", "Alice coupe les réactions")
+            A.wait_for_timeout(2800)
+            C.locator("#sRPanel .rtxt").fill("Salut <b>les potes</b>"); C.locator("#sRPanel .rwrite button").click()
+            ok(attend(Bp, "/Chloe.*Salut <b>les potes<\\/b>/.test(document.getElementById('sRSay').textContent)&&!document.querySelector('#sRSay p b b')", 3000), "mot libre de Chloé affiché chez Bruno, sans balise interprétée")
+            ok(C.evaluate("document.querySelector('#sRPanel .rtxt').value===''"), "champ libre vidé après l'envoi")
+            ok(A.evaluate("document.getElementById('sRSay').classList.contains('off')"), "réactions coupées chez Alice : rien ne s'affiche")
+            A.locator("#sRPanel .rmute").click()
+            ok(A.evaluate("localStorage.getItem('yamsReactions')==='1'"), "Alice réactive les réactions")
+        else:
+            ok(Bp.evaluate("(()=>{const k=document.getElementById('sRKey').getBoundingClientRect(),z=document.getElementById('sZone').getBoundingClientRect();return !document.getElementById('sRKey').hidden&&Math.abs(k.left+k.width/2-(z.left+z.width/2))<3&&k.bottom<=z.bottom})()"), "touche Réagir centrée en bas du tapis")
+            Bp.locator("#sRKey").click()
+            ok(Bp.locator("#sBox .rcol").count() == 3 and Bp.locator("#sBox .rcols [data-k]").count() == 12 and Bp.locator("#sBox #rTxt").count() == 1, "volet : 3 colonnes, 12 phrases et le champ libre sur un seul écran")
+            Bp.screenshot(path=SHOT + "/04b-volet-reagir.png")
+            Bp.locator("#sBox [data-k='1']").click()
+            ok(attend(A, "!document.getElementById('sRSay').classList.contains('off')&&/Bruno.*Mdr/.test(document.getElementById('sRSay').textContent)", 3000), "Alice voit la bulle « Bruno : Mdr »")
+            ok(A.evaluate("(()=>{const b=document.getElementById('sRSay').getBoundingClientRect(),z=document.getElementById('sZone').getBoundingClientRect(),h=document.querySelector('#sChips .spf.rx');return b.width<z.width*.7&&!!h&&/Bruno/.test(h.parentNode.textContent)})()"), "bulle large comme son texte, et la tête de Bruno réagit")
+            A.screenshot(path=SHOT + "/04c-bulle-reaction.png")
+            ok(Bp.evaluate("document.getElementById('sModal').hidden&&document.getElementById('sRKey').classList.contains('idle')"), "volet refermé, touche en pause 5 s")
+            A.locator("#sRKey").click(); A.locator("#rMute").click()
+            ok(A.locator("#rMute").inner_text() == "Réactiver les réactions", "Alice coupe les réactions")
+            A.locator("#sBox #sStay").click(); A.wait_for_timeout(2800)
+            C.locator("#sRKey").click(); C.locator("#rTxt").fill("Salut <b>les potes</b>"); C.locator("#sBox .rwrite button").click()
+            ok(attend(Bp, "/Chloe.*Salut <b>les potes<\\/b>/.test(document.getElementById('sRSay').textContent)&&!document.querySelector('#sRSay p b b')", 3000), "mot libre de Chloé affiché chez Bruno, sans balise interprétée")
+            ok(A.evaluate("document.getElementById('sRSay').classList.contains('off')"), "réactions coupées chez Alice : rien ne s'affiche")
+            A.locator("#sRKey").click(); A.locator("#rMute").click(); A.locator("#sBox #sStay").click()
+            ok(A.evaluate("localStorage.getItem('yamsReactions')==='1'&&document.getElementById('sModal').hidden"), "Alice réactive les réactions")
         A.wait_for_timeout(500)
         # Alice lance ses dés 3D
         for essai in range(5):
@@ -252,7 +275,7 @@ try:
         ok(attend(A, "document.querySelectorAll('.nwait .nw-seat.on').length===2&&document.querySelector('.nwait [data-a=rdy]')", 10000), "Bruno arrive par « Partie rapide »")
         A.click(".nwait [data-a=rdy]"); Bp.click(".nwait [data-a=rdy]")
         ok(attend(A, "document.getElementById('story')&&!document.getElementById('story').hidden&&!document.getElementById('story').classList.contains('multi')", 10000), "partie à 2 lancée (plateau à 2)")
-        ok(attend(A, "/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 15000), "à Alice de jouer")
+        ok(attend(A, "/Tape 2 fois|Double-clique/.test(document.getElementById('sHint').textContent)", 15000), "à Alice de jouer")
         ok(not A.locator("#sPfB.ab").count(), "Bruno est là : avatar normal")
         # coupure de réseau chez Alice pendant son tour : son lancer part dans le vide, puis repart tout seul à la reconnexion
         A.wait_for_timeout(1500)
@@ -285,7 +308,7 @@ try:
         A.wait_for_timeout(400); A.screenshot(path=SHOT + "/11-robot-pour-bruno.png")
         Bp.click("#sBackNet button")
         ok(attend(A, "!document.querySelector('#sPfB.ab')", 8000), "Bruno reprend la main : avatar normal chez Alice")
-        ok(attend(A, "/Tape 2 fois/.test(document.getElementById('sHint').textContent)", 75000), "à nouveau à Alice de jouer")
+        ok(attend(A, "/Tape 2 fois|Double-clique/.test(document.getElementById('sHint').textContent)", 75000), "à nouveau à Alice de jouer")
         # Bruno met l'appli en pause pendant qu'Alice lance 3 fois : au retour, aucun lancer rejoué, les dés posés directement
         n0 = Bp.evaluate("__yamsNet.nAnim")
         Bp.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))")

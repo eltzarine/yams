@@ -1042,6 +1042,70 @@ thead th{top:calc(var(--hdrh,env(safe-area-inset-top,0px)) + var(--updh,0px))!im
 header h1.brand img{height:clamp(56px,16vw,68px)}
 .sbar,.keep,.noelbox{margin-bottom:14px}
 .storywrap .storybox{margin-top:14px}
+
+/* ===== Version ordinateur (à partir de 1024 px de large). Rien ne s'applique en dessous : le téléphone ne change pas.
+   .wrap.hub = menu du club (et « Qui joue ? » dans le bloc du milieu) ; .wrap.duo = partie classique en cours. ===== */
+@media (min-width:1024px) and (min-height:600px){
+/* accueil : piste centrée, aux proportions du téléphone ; post-it à gauche, entrée à droite */
+html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padding-top:18px}
+.splash .logo{width:400px}
+.splash .piste,.splash .feltmsg,.splash .dload{left:calc(50% - var(--pw)/2);right:auto;width:var(--pw);box-sizing:border-box}
+.splash .dice3d{left:calc(50% - var(--pw)/2 - 20px);right:auto;width:calc(var(--pw) + 40px);cursor:pointer}
+.splash .postwrap{left:calc(50% - var(--pw)/2 - 210px);bottom:auto;top:calc(var(--pt) + 36px)}
+.splash .postit{width:160px;font-size:18px;padding:10px 12px 11px}.splash .postit small{font-size:12px}
+.splash .play.enter{right:auto;left:calc(50% + var(--pw)/2 + 34px);bottom:calc(var(--pb) + 44px);height:50px;padding:0 22px;font-size:18px;cursor:pointer}
+.splash .play.enter:hover{filter:brightness(1.15)}
+/* souris */
+.wrap button,#turn button,.sheet button{cursor:pointer}
+.wrap .big:hover,.wrap .sbar:hover,.wrap .iconbtn:hover{filter:brightness(1.08)}
+/* menu du club : trois colonnes calées sur la hauteur de l'écran, sans défilement de page */
+.wrap.hub{max-width:1240px;height:100dvh;box-sizing:border-box;padding:0 24px 24px;display:flex;flex-direction:column}
+.wrap.hub>*{flex:none}
+.wrap.hub>header{margin-bottom:16px}
+.wrap.hub>.sbar{margin-bottom:20px}
+.wrap.hub>.hubrow{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:20px}
+.wrap.hub .hubcol{display:flex;flex-direction:column;gap:20px;min-height:0}
+.wrap.hub .hubcol>*{margin:0}
+.wrap.hub .hubcol>.noelbox{flex:1;min-height:0;display:flex;flex-direction:column}
+.wrap.hub .hubcol>.rkp,.wrap.hub .hubcol>.setup:not(.choice){flex:1;min-height:0;overflow-y:auto}
+.wrap.hub .hubcol>.arcband{flex:1;min-height:0;overflow-y:auto;border-radius:var(--r-l)}
+.wrap.hub #cRank{display:none}
+.wrap.hub .choice .hint{margin-bottom:0}
+/* carte du boss de saison : le top dégâts remplit la hauteur disponible */
+.wrap.hub .noelbox .nrk{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.wrap.hub .noelbox .nrk ol{flex:1;min-height:0;overflow-y:auto}
+.wrap.hub .noelbox .nrk li{padding:5px 0}
+.wrap.hub .noelbox .nsprite{bottom:14px}
+/* classement du mois ouvert sous la carte Classique, avec le record */
+.rkp .hsec{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.rkp .hsec small{font:400 13px/1 "Barlow",sans-serif;color:var(--muted)}
+.rkp .hsec .replay{margin:0;padding:0;min-height:0;font-size:14px}
+.rkp .allrec{margin:8px 0 6px}
+.rkp .rank{margin:0}.rkp .rank li{padding:7px 4px;font-size:16px;gap:10px}.rkp .rank li:last-child{border-bottom:0}
+.rkp .rank li em{font-size:20px}
+.rkp .hint{margin:10px 0 0}
+/* partie classique : le tour du joueur à gauche, le tableau à droite, plus d'onglets */
+.wrap.duo{max-width:1240px;padding:0 24px 24px}
+.wrap.duo>header{margin-bottom:16px}.wrap.duo>.sbar{margin-bottom:20px}
+.wrap.duo>.tabs{display:none}
+.wrap.duo.mode-turn>.scroller,.wrap.duo.mode-turn>.hint{display:block}
+.wrap.duo>.scroller,.wrap.duo>.hint{width:calc(100% - 592px);margin-left:592px}
+.wrap.duo>.hint{margin-bottom:0}
+.wrap.duo td.cell,.wrap.duo td.cell button{height:calc((100dvh - 452px)/13);min-height:34px;font-size:20px}
+.wrap.duo td.cell button:hover{background:var(--bg)}
+.wrap.duo tr.grand th.cat,.wrap.duo tr.grand td{height:44px}
+.wrap.duo~#turn{position:absolute;top:var(--tt,164px);left:max(24px,calc(50% - 596px));width:560px;max-width:none;margin:0;padding:0}
+.wrap.duo~#turn .tcard{margin:0;min-height:var(--th,0px);box-sizing:border-box}
+/* volets : panneau latéral à droite */
+.sheet{left:auto;right:0;top:0;bottom:0;width:460px;max-width:460px;max-height:none;margin:0;border-radius:0;padding:28px 24px;transform:translateX(105%);box-shadow:-12px 0 28px rgba(0,0,0,.35)}
+.sheet.arc{border-top:0;border-left:2px solid var(--brass)}
+/* « Rejoindre une partie » : le volet se pose sur le bloc du milieu du menu (position posée par openJoin) */
+.sheet.mid{left:var(--ml);right:auto;top:var(--mt);bottom:24px;width:var(--mw);max-width:none;border-radius:var(--r-l);border:1px solid var(--line);padding:18px;transform:none;opacity:0;transition:opacity .15s;box-shadow:none}
+.sheet.mid.open{opacity:1}.sheet.mid:not(.open){pointer-events:none}
+.backdrop.mid{background:transparent}
+}
+/* tous les écrans : le classement des dégâts garde le fond de la carte du Faux Père Noël */
+.sheet:has(#noelRankAll){background:linear-gradient(180deg,rgba(12,16,40,.94),rgba(12,16,40,.8)),url(story/noel_stage.png) 20% 70%/cover;image-rendering:pixelated;color:#fff}
+.sheet:has(#noelRankAll) *{image-rendering:auto}
 </style>
 </head>
 <body>
@@ -1112,6 +1176,15 @@ const KEY="yams-feuille-v1";
 const VIEW=(()=>{const c=new URLSearchParams(location.search).get("partie");return c&&/^[A-Za-z0-9]{4,8}$/.test(c)?c.toUpperCase():null})();
 let S=VIEW?{players:[],scores:{},started:false,settings:{...DEFAULTS},dice:[]}:load();
 let ui={sheet:null,turnOpen:true,sel:null};
+/* version ordinateur (mêmes seuils que les styles) : menu en colonnes, tour et tableau côte à côte, classements ouverts */
+const DESK=window.matchMedia("(min-width:1024px) and (min-height:600px)");
+const isDesk=()=>DESK.matches;window.isDesk=isDesk;
+/* à la souris, les consignes parlent de clic et de double-clic (les textes d'origine restent ceux du téléphone) */
+const MOUSE=window.matchMedia("(hover:hover) and (pointer:fine)");
+const mouseWords=t=>!MOUSE.matches||!t?t:String(t).replace(/Tape 2 fois pour lancer/g,"Double-clique ou Espace pour lancer").replace(/Tape 2 fois/g,"Double-clique").replace(/tape 2 fois/g,"double-clique")
+  .replace(/Encore un tap/g,"Encore un clic").replace(/([Tt])ouche encore/g,(m,a)=>(a==="T"?"C":"c")+"lique encore").replace(/([Tt])ouche (les|une|un|«)/g,(m,a,b)=>(a==="T"?"C":"c")+"lique sur "+b);
+window.mouseWords=mouseWords;
+(DESK.addEventListener?DESK.addEventListener.bind(DESK,"change"):DESK.addListener.bind(DESK))(()=>{try{closeSheet()}catch(e){}try{render()}catch(e){}});
 if(!Array.isArray(S.dice))S.dice=[];
 
 function load(){
@@ -1186,9 +1259,10 @@ function render(){try{return renderMain()}finally{syncWake()}}
 function renderMain(){
   if(VIEW)return renderView();
   const app=document.getElementById("app");
+  const desk=isDesk();app.classList.toggle("hub",desk&&!S.started);app.classList.toggle("duo",desk&&S.started&&!finished());
   if(!S.started&&!ui.created){document.getElementById("turn").innerHTML="";app.classList.remove("mode-turn");app.innerHTML=choiceHTML();bindChoice();return}
   if(typeof avNeed==="function")avNeed(S.players,render);
-  if(!S.started){if(typeof ensureMe==="function")ensureMe();ensureLiveCode();document.getElementById("turn").innerHTML="";app.classList.remove("mode-turn");app.innerHTML=setupHTML();bindSetup();window.scrollTo(0,0);return}
+  if(!S.started){if(typeof ensureMe==="function")ensureMe();ensureLiveCode();document.getElementById("turn").innerHTML="";app.classList.remove("mode-turn");app.innerHTML=setupHTML();bindSetup();if(desk)bindHubSides();window.scrollTo(0,0);return}
   const tot=S.players.map((_,p)=>totals(p));
   const best=Math.max(...tot.map(t=>t.total));
   const anyScore=tot.some(t=>t.total>0);
@@ -1208,16 +1282,20 @@ function renderMain(){
     <button id="tabBoard" aria-pressed="${!ui.turnOpen}">Tableau</button>
     <button id="tabTurn" aria-pressed="${ui.turnOpen}">▶ ${nm(S.players[cp])}</button></div>`:""}
   ${boardHTML(head,UPPER.map(u=>row(u[0])),LOWER.map(l=>row(l[0])),tot,t=>t.prime?`<td class="got">+${t.prime}</td>`:`<td>${t.upperDone?"–":"encore "+t.manque}</td>`,`Prime <small>${S.settings.seuil}+</small>`)}
-  <p class="hint">Touche une case du tableau pour corriger un score.</p>`;
+  <p class="hint">${mouseWords("Touche une case du tableau pour corriger un score.")}</p>`;
   document.getElementById("btnSettings").onclick=openSettings;
   document.getElementById("btnQuitGame").onclick=openNew;
   document.getElementById("btnLive").onclick=openInvite;
-  app.classList.toggle("mode-turn",cp>=0&&ui.turnOpen);
+  app.classList.toggle("mode-turn",cp>=0&&turnShown());
   const tb=document.getElementById("tabBoard"),tt=document.getElementById("tabTurn");
   if(tb)tb.onclick=()=>{if(!ui.turnOpen)return;ui.turnOpen=false;render();window.scrollTo(0,0);jumpTo(cp)};
   if(tt)tt.onclick=()=>{if(ui.turnOpen)return;ui.turnOpen=true;render();window.scrollTo(0,0)};
   renderTurn();
+  /* ordinateur : le tour se cale à gauche du tableau, à la même hauteur */
+  if(desk&&cp>=0){const sc=app.querySelector(".scroller"),el=document.getElementById("turn");if(sc){el.style.setProperty("--tt",sc.offsetTop+"px");el.style.setProperty("--th",sc.offsetHeight+"px")}}
 }
+/* sur ordinateur, le tour du joueur reste toujours affiché à côté du tableau (pas d'onglets) */
+function turnShown(){return ui.turnOpen||isDesk()}
 
 function boardHTML(head,upRows,lowRows,tot,primeCell,primeLabel){
   const sumRow=(label,f,cls="sum")=>`<tr class="${cls}"><th class="cat" scope="row">${label}</th>${tot.map(f).join("")}</tr>`;
@@ -1244,7 +1322,7 @@ function curPlayer(){
 }
 function renderTurn(){
   const el=document.getElementById("turn"),app=document.getElementById("app");
-  if(!S.started||finished()||!ui.turnOpen){el.innerHTML="";turnCtx=null;return}
+  if(!S.started||finished()||!turnShown()){el.innerHTML="";turnCtx=null;return}
   const {p,round}=curPlayer(), name=S.players[p], sc=S.scores[p]||{}, t=totals(p);
   const left=ALL.filter(k=>sc[k]==null);
   const pl=left.length>1?"s":"";
@@ -1442,7 +1520,7 @@ function setupHTML(){
   return `<header><h1 class="brand"><img src="${LOGO}" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>${typeof acctBtnHTML==="function"?acctBtnHTML():""}</header>
   ${seasonBarHTML()}
   ${inviteHTML()}
-  <div class="setup"><button class="backlink" id="btnBack">← Retour</button>${DB&&S.live?`<div class="joinbox"><div class="jt"><small>Code de la partie</small><b>${esc(S.live)}</b></div><button class="jqr" id="btnJoinQR">${QR_ICON}<span>Faire rejoindre</span></button></div>`:DB?`<button class="who1" id="btnJoinQR">${QR_ICON}Faire rejoindre des joueurs</button>`:""}
+  ${(isDesk()?hubRow:x=>x)(`<div class="setup"><button class="backlink" id="btnBack">← Retour</button>${DB&&S.live?`<div class="joinbox"><div class="jt"><small>Code de la partie</small><b>${esc(S.live)}</b></div><button class="jqr" id="btnJoinQR">${QR_ICON}<span>Faire rejoindre</span></button></div>`:DB?`<button class="who1" id="btnJoinQR">${QR_ICON}Faire rejoindre des joueurs</button>`:""}
   <h2>Qui joue ?</h2><p>Ajoute les joueurs dans l'ordre du tour. Glisse ⠿ pour changer l'ordre. Les noms tapés à la main jouent en invité (#guest).</p>
   ${(()=>{const me=typeof meName==="function"?meName():null;const meIn=me&&S.players.some(n=>pkey(n)===pkey(me));
   return `<div id="plist" data-me="${esc(me||"")}">${S.players.map((n,i)=>{const k=kd[i],mine=k==="me",acct=k==="acct",pend=k==="pend",joined=!!joinOf(n),ro=mine||acct||pend||joined,
@@ -1452,7 +1530,7 @@ function setupHTML(){
   ${matesHTML()}
   <button class="add" id="addP">Ajouter un joueur</button>
   <button class="who1" id="btnWho">${DIE_ICON}Qui commence ?</button>
-  <button class="primary" id="go"${pendCount()?" disabled":""}>${pendCount()?"En attente des invités…":"Commencer la partie"}</button></div>`;
+  <button class="primary" id="go"${pendCount()?" disabled":""}>${pendCount()?"En attente des invités…":"Commencer la partie"}</button></div>`)}`;
 }
 function bindSetup(){
   document.querySelectorAll("#plist input").forEach(inp=>inp.oninput=()=>{if(inp.readOnly)return;
@@ -1521,7 +1599,7 @@ function bindDrag(){
 /* ---------- feuille du bas ---------- */
 /* arc : volet en habillage arcade (classements des boss et en ligne, calendrier de l'Avent) ; même volet, mêmes marges */
 function openSheet(html,bind,arc){
-  const sh=document.getElementById("sheet"),bd=document.getElementById("backdrop");sh.classList.toggle("arc",!!arc);
+  const sh=document.getElementById("sheet"),bd=document.getElementById("backdrop");sh.classList.toggle("arc",!!arc);sh.classList.remove("mid");bd.classList.remove("mid");
   const wasOpen=!sh.inert;
   if(!wasOpen){lastFocus=document.activeElement;lockPage()}
   if(ui.sheet==="hist"||ui.sheet==="histview")ui.sheet=null;sh.innerHTML=html;sh.inert=false;bd.classList.add("open");requestAnimationFrame(()=>sh.classList.add("open"));
@@ -1542,7 +1620,7 @@ function openCell(p,k){
     const d=ui.sheet.dice, full=d.length===5, r=full?compute(k,d):null;
     openSheet(`
       <h3 id="sheetTitle">${nm(S.players[p])} · ${LABEL[k]}</h3>
-      <div class="sub">${cur!=null?`Actuellement ${cur} point${cur>1?"s":""}. `:""}Touche les faces pour entrer tes 5 dés.</div>
+      <div class="sub">${cur!=null?`Actuellement ${cur} point${cur>1?"s":""}. `:""}${mouseWords("Touche les faces pour entrer tes 5 dés.")}</div>
       ${diceHTML(d)}
       <div class="result">${r?`<span class="pts">${r.pts} pt${r.pts>1?"s":""}</span><span class="why">${r.why}</span>`:`<span class="why" style="text-align:left">${5-d.length} dé${5-d.length>1?"s":""} à entrer</span>`}</div>
       <div class="actions">
@@ -1757,7 +1835,7 @@ function seasonBarHTML(){
 }
 function refreshBar(){const b=document.getElementById("seasonBar");if(b)b.outerHTML=seasonBarHTML()}
 /* nouvelles données de saison : bandeau et moustache du leader à jour */
-function seasonDataChanged(){if(VIEW){if(VS==="ok")render();return}if(S.started)render();else refreshBar()}
+function seasonDataChanged(){if(VIEW){if(VS==="ok")render();return}if(S.started)render();else{refreshBar();refreshRankPanel()}}
 /* changement de mois pendant que l'appli est ouverte */
 setInterval(()=>{
   const now=seasonOf();
@@ -1770,7 +1848,7 @@ let RECS=null,recSub=null;
 function watchRecord(){
   if(!DB||recSub)return;
   recSub=DB.collection("parties").orderBy("top","desc").limit(3).onSnapshot(
-    snap=>{RECS=snap.docs.map(cleanGame).filter(Boolean);refreshHist()},()=>{recSub=null});
+    snap=>{RECS=snap.docs.map(cleanGame).filter(Boolean);refreshHist();refreshRankPanel()},()=>{recSub=null});
 }
 function houseRecord(excl){const g=(RECS||[]).find(x=>x.id!==excl);if(!g)return null;
   return{t:g.top,n:niceName(g.winner),date:g.date}}
@@ -2378,7 +2456,12 @@ function openJoin(code){
     const bs=sh.querySelector("#fscan");
     if(bs)bs.onclick=()=>{if(scanStream){stopScan();return}startScan(sh,c=>{stopScan();ci.value=c;ni?ni.focus():go()})};
   });
+  sheetOnMid();
 }
+/* ordinateur, depuis le menu : le volet « Rejoindre » se pose sur le bloc du milieu au lieu de s'ouvrir à droite (les colonnes de côté restent visibles) */
+function sheetOnMid(){const col=isDesk()&&document.querySelector("#app.hub .hubcol.mid");if(!col)return;
+  const r=col.getBoundingClientRect(),sh=document.getElementById("sheet"),bd=document.getElementById("backdrop");
+  sh.style.setProperty("--ml",r.left+"px");sh.style.setProperty("--mt",r.top+"px");sh.style.setProperty("--mw",r.width+"px");sh.classList.add("mid");bd.classList.add("mid")}
 function openFollow(){
   openSheet(`${CLOSE}<h3 id="sheetTitle">Suivre une partie</h3><div class="sub">Scanne le QR code ou entre le code affiché sur le téléphone de celui qui tient la feuille.</div>
     <div class="follow"><div class="scan" id="scan" hidden><video id="scanVid" playsinline muted autoplay></video></div>
@@ -2401,18 +2484,41 @@ function choiceHTML(){
   ${inviteHTML()}
   ${returnHTML()}
   ${keepHomeHTML()}
-  ${window.Noel?Noel.html():""}
-  <div class="setup choice"><div class="clh"><h2>Classique</h2><span>En vrai, avec ton plateau et tes potes</span></div>
+  ${hubRow(`<div class="setup choice"><div class="clh"><h2>Classique</h2><span>En vrai, avec ton plateau et tes potes</span></div>
   <button class="primary big" id="cCreate">${DICE_ICON}Créer une partie</button>
   <button class="secondary big" id="cJoin">${QR_ICON}Rejoindre une partie</button>
   <button class="secondary big" id="cRank">${PODIUM_ICON}Classement</button>
-  <p class="hint">Rejoindre : scanne le QR code ou entre le code. Si la partie n'a pas commencé, tu joues ; sinon, tu la regardes en direct.</p></div>
-  ${typeof storyHTML==="function"?`<section class="arcband" aria-label="Arcade"><div class="arch"><b>Arcade</b><span>Boss et parties en ligne</span></div>${storyHTML()}</section>`:""}`;
+  <p class="hint">Rejoindre : scanne le QR code ou entre le code. Si la partie n'a pas commencé, tu joues ; sinon, tu la regardes en direct.</p></div>${isDesk()?rankPanelHTML():""}`)}`;
 }
+/* les trois blocs du menu : boss de saison, bloc du milieu (Classique, ou « Qui joue ? » sur ordinateur), arcade.
+   Sur téléphone ils se suivent ; sur ordinateur ce sont trois colonnes de même hauteur (.hubrow). */
+function hubRow(mid){
+  const noel=window.Noel?Noel.html():"",
+    arc=typeof storyHTML==="function"?`<section class="arcband" aria-label="Arcade"><div class="arch"><b>Arcade</b><span>Boss et parties en ligne</span></div>${storyHTML()}</section>`:"";
+  if(!isDesk())return noel+mid+arc;
+  return`<div class="hubrow">${noel?`<div class="hubcol">${noel}</div>`:""}<div class="hubcol mid">${mid}</div>${arc?`<div class="hubcol">${arc}</div>`:""}</div>`;
+}
+/* ordinateur : classement du mois ouvert sous la carte Classique (mêmes données que le volet Classement, déjà chargées : parties du mois) */
+function rankPanelHTML(){
+  const mo=esc(fmtMonth(SEASON.start.toISOString())),box=(more,body)=>`<div class="setup rkp" id="rkp"><div class="hsec"><span>Classement de ${mo}</span>${more?`<button class="replay" id="rkAll">Voir tout →</button>`:`<small>Meilleur score de chacun</small>`}</div>${body}</div>`;
+  if(!DB)return box(false,`<p class="hint">L'historique partagé n'est pas encore configuré (Firebase).</p>`);
+  if(HERR)return box(false,`<p class="hint">Impossible de charger le classement pour le moment.</p>`);
+  if(!HIST)return box(false,`<p class="hint">Chargement…</p>`);
+  if(!HIST.length)return box(false,`<p class="hint">Aucune partie ce mois-ci pour l'instant. Les parties s'enregistrent automatiquement à la fin.</p>`);
+  const r=seasonRank(HIST).slice(0,20),rec=houseRecord();
+  if(typeof avNeed==="function")avNeed(r.map(x=>x.n),refreshRankPanel);
+  return box(true,`${rec?`<div class="allrec"><div><span class="tag">Toutes saisons</span><span class="lb">Record absolu${rec.n?` · <strong>${nm(rec.n)}</strong>`:""}${rec.date?` · ${esc(fmtMonth(rec.date))}`:""}</span></div><b>${rec.t}</b></div>`:""}
+  <ol class="rank srank">${r.map((x,i)=>`<li><b>${i+1}</b>${typeof avHead==="function"?avHead(x.n):""}<span>${nm(x.n)}</span><em>${x.t}</em></li>`).join("")}</ol>`);
+}
+function bindRankPanel(){const b=document.getElementById("rkAll");if(b)b.onclick=()=>openRanking()}
+function refreshRankPanel(){const e=document.getElementById("rkp");if(!e||!isDesk())return;const y=e.scrollTop;e.outerHTML=rankPanelHTML();bindRankPanel();const n=document.getElementById("rkp");if(n)n.scrollTop=y}
+/* ordinateur, « Qui joue ? » dans le bloc du milieu : le boss de saison et l'arcade restent utilisables de chaque côté */
+function bindHubSides(){if(typeof bindStory==="function")bindStory();if(window.Noel)Noel.bind();if(typeof bindAcctBtn==="function")bindAcctBtn()}
 function bindChoice(){
   document.getElementById("cCreate").onclick=()=>{ui.created=true;render()};
   document.getElementById("cJoin").onclick=()=>openJoin();
   document.getElementById("cRank").onclick=()=>openRanking();
+  if(isDesk()){bindRankPanel();watchRecord()} /* record absolu affiché sur le menu : 3 documents lus à l'ouverture (requête limitée à 3) */
   if(typeof bindStory==="function")bindStory();
   if(window.Noel)Noel.bind();
   loadReturn();
@@ -2848,7 +2954,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
     const dx=s[0]-c[0],dy=s[1]-c[1];
     return{x:c[0],y:c[1],size:2*Math.hypot(dx,dy),ang:Math.atan2(dy,dx),flat:Math.abs(up[1]),lift:(o.y-floor)/h}};
   const isBroken=d=>{const g=geo(d);return g.flat<.978||g.lift>1}; /* penché de plus de 12° ou posé sur un autre dé */
-  const say=(t,flash)=>{hud.textContent=t;hud.classList.toggle("ko",!!pending);clearTimeout(hudT);
+  const say=(t,flash)=>{t=mouseWords(t);hud.textContent=t;hud.classList.toggle("ko",!!pending);clearTimeout(hudT);
     if(flash)hudT=setTimeout(draw,1600)};
   /* teinte du dé entier : corps coloré et points de la même couleur en plus foncé ; dé blanc = points rouges */
   /* ---- sons : vrais bruits de dés sur feutrine (dice/sounds, dice-box-threejs, licence MIT) + petits sons doux fabriqués
@@ -2992,6 +3098,11 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
     const free=allIds().filter(id=>!locked.has(id));
     if(!free.length)return endTurn(); /* tout est gardé : le tour s'arrête là */
     toss(free)};
+  if(MOUSE.matches&&felt)felt.innerHTML="Double-clique<br>ou Espace";
+  /* clavier : Espace lance les dés de l'accueil, comme le double tap */
+  document.addEventListener("keydown",e=>{if(e.key!==" "&&e.code!=="Space")return;const sh=document.getElementById("sheet"),st=document.getElementById("story");
+    if(e.repeat||!box||busy||!sp.isConnected||sp.classList.contains("hide")||(sh&&!sh.inert)||(st&&!st.hidden)||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||""))return;
+    e.preventDefault();lastTap=0;clearTimeout(tapT);launch()});
   const tap=e=>{if(!box||busy||!sp.isConnected)return;
     if(!pending&&!done&&allIds().length){const p=peek();if(p){const cr=p.canvas.getBoundingClientRect(),x=e.clientX-cr.left,y=e.clientY-cr.top;let hit=null,best=1e9;
       live().forEach(d=>{const g=geo(d),dist=Math.hypot(g.x-x,g.y-y);if(dist<g.size*.7&&dist<best){best=dist;hit=d.config.rollId}});

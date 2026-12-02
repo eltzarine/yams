@@ -25,3 +25,13 @@ Toute nouvelle collection qui grandit doit y être ajoutée (des documents en ba
 ## Commits
 
 Au nom d'eltzarine uniquement (`eltzarine <eltzarine@users.noreply.github.com>`), sans ligne « Co-Authored-By » ni mention de Claude ou de la session.
+
+## Version ordinateur
+
+À partir de 1024 px de large (et 600 px de haut), l'appli passe en version ordinateur. En dessous, rien ne change : le téléphone reste la référence.
+
+- **Styles** : un seul bloc `@media (min-width:1024px) and (min-height:600px)` à la fin des styles d'`index.html` (accueil, menu `.wrap.hub`, partie classique `.wrap.duo`, volets à droite) et un à la fin de `story/story.css` (tapis au centre, joueurs autour).
+- **Code** : `isDesk()` (`index.html`) et `DESK` (`story/story.js`) utilisent les mêmes seuils. Ils servent seulement là où la mise en page ne suffit pas : colonnes du menu (`hubRow`), classement du mois ouvert (`rankPanelHTML`), tour toujours affiché à côté du tableau (`turnShown`), « Rejoindre » posé sur le bloc du milieu (`sheetOnMid`), réactions ouvertes en permanence (`#sRPanel`), bulles de réaction sous les cartes.
+- **Souris et clavier** : `mouseWords()` remplace « tape / touche » par « clique » quand l'écran se pilote à la souris. Espace lance les dés, 1 à 5 garde un dé (de gauche à droite), Échap ferme un volet.
+- **Pas de nouveau composant** : les mêmes cartes, grilles, volets et classements que sur téléphone, seulement replacés. Tout changement de l'écran de jeu doit être vérifié dans les deux tailles.
+- **Tests** : `tests/ordinateur.py` (lancé par `npm test`) et, pour le jeu en ligne, `ECRAN=ordinateur python3 test/online_e2e.py` depuis `auth/`.
