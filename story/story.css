@@ -508,4 +508,6 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .smodal .box>:first-child{margin-top:auto}.story .smodal .box>:last-child{margin-bottom:auto}
 .story .smodal .box::before{display:none}
 @keyframes svoletd{from{transform:translateX(100%)}to{transform:none}}
+/* salle d'attente en ligne : logo calé comme dans l'en-tête du jeu */
+.nwait .nw-logo{left:max(24px,calc(50% - 640px));top:10px;height:56px;width:auto}
 }

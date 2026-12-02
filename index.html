@@ -1090,6 +1090,7 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
 .wrap.duo.mode-turn>.scroller,.wrap.duo.mode-turn>.hint{display:block}
 .wrap.duo>.scroller,.wrap.duo>.hint{width:calc(100% - 592px);margin-left:592px}
 .wrap.duo>.hint{margin-bottom:0}
+.wrap.duo:not(.mode-turn)>.scroller,.wrap.duo:not(.mode-turn)>.hint{width:auto;margin-left:0} /* partie finie : le tableau seul, sur toute la largeur */
 .wrap.duo td.cell,.wrap.duo td.cell button{height:calc((100dvh - 452px)/13);min-height:34px;font-size:20px}
 .wrap.duo td.cell button:hover{background:var(--bg)}
 .wrap.duo tr.grand th.cat,.wrap.duo tr.grand td{height:44px}
@@ -1259,7 +1260,7 @@ function render(){try{return renderMain()}finally{syncWake()}}
 function renderMain(){
   if(VIEW)return renderView();
   const app=document.getElementById("app");
-  const desk=isDesk();app.classList.toggle("hub",desk&&!S.started);app.classList.toggle("duo",desk&&S.started&&!finished());
+  const desk=isDesk();app.classList.toggle("hub",desk&&!S.started);app.classList.toggle("duo",desk&&S.started);
   if(!S.started&&!ui.created){document.getElementById("turn").innerHTML="";app.classList.remove("mode-turn");app.innerHTML=choiceHTML();bindChoice();return}
   if(typeof avNeed==="function")avNeed(S.players,render);
   if(!S.started){if(typeof ensureMe==="function")ensureMe();ensureLiveCode();document.getElementById("turn").innerHTML="";app.classList.remove("mode-turn");app.innerHTML=setupHTML();bindSetup();if(desk)bindHubSides();window.scrollTo(0,0);return}
