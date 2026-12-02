@@ -238,7 +238,8 @@ function skipVs(){if(G.phase!=="vs")return;clearTimeout(vsT);$("#sVs").classList
   vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko(CH===4?NP().length+" joueurs":B().court+" vs "+me(),"Fight !");sfx.bell1();
     vsT=setTimeout(()=>{if(G.phase==="ready")CH===4?netGo():startMyTurn()},1000)},1700)},100)}
 /* le texte est retiré dès la fin de son animation : sinon Safari (iPhone) le rejoue quand l'écran tremble */
-let koT=0;function ko(small,big){const k=$("#sKo");clearTimeout(koT);k.innerHTML=`<div><small>${small}</small><b class="sark">${big}</b></div>`;k.classList.remove("go");void k.offsetWidth;k.classList.add("go");
+let koT=0;function ko(small,big){const k=$("#sKo");if(big==="À toi !")voice("yt"); /* « your turn » : en ligne et en mode histoire, coupé avec les autres sons */
+clearTimeout(koT);k.innerHTML=`<div><small>${small}</small><b class="sark">${big}</b></div>`;k.classList.remove("go");void k.offsetWidth;k.classList.add("go");
   koT=setTimeout(()=>{k.classList.remove("go");k.innerHTML=""},1700)}
 
 /* ---------- textes ---------- */
@@ -383,7 +384,7 @@ const issue=(a,b)=>a>b?"gagne":a===b?"egalite":"perdu";
 
 /* ---------- sons : vrais bruits de dés (mêmes fichiers que l'accueil) + coups façon Street Fighter fabriqués avec Web Audio ----------
    Réglage partagé avec l'accueil (bouton haut-parleur, clé yamsSon). Respecte le mode silencieux de l'iPhone. */
-const SKEY="yamsSon";let actx=null,master=null,lastAny=0,noiseBuf=null;const BUF={felt:[],click:[],rf:[]};
+const SKEY="yamsSon";let actx=null,master=null,lastAny=0,noiseBuf=null;const BUF={felt:[],click:[],rf:[],yt:[]};
 const soundOn=()=>{try{return localStorage.getItem(SKEY)!=="0"}catch(e){return true}};
 const MKEY="yamsMusique";
 const musicOn=()=>{try{return localStorage.getItem(MKEY)!=="0"}catch(e){return true}};
@@ -397,14 +398,14 @@ function ctx(){
     const base=new URL(".",location.href).pathname;
     const get=(list,name,n)=>{for(let i=1;i<=n;i++)fetch(base+`dice/sounds/${name}${i}.mp3`).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>actx.decodeAudioData(b,ok,ko))).then(x=>list.push(x)).catch(()=>{})};
     if(!BUF.felt.length){get(BUF.felt,"surface_felt",7);get(BUF.click,"dicehit_plastic",5)}
-    ["rf"].forEach(n=>{if(!BUF[n].length)fetch(base+"story/voix/ready-fight.mp3").then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>actx.decodeAudioData(b,ok,ko))).then(x=>BUF[n].push(x)).catch(()=>{})});
+    [["rf","ready-fight"],["yt","your-turn"]].forEach(([n,f])=>{if(!BUF[n].length)fetch(base+`story/voix/${f}.mp3`).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>actx.decodeAudioData(b,ok,ko))).then(x=>BUF[n].push(x)).catch(()=>{})});
     mbus=actx.createGain();mbus.connect(actx.destination);
     noiseBuf=actx.createBuffer(1,actx.sampleRate*.6,actx.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   if(actx.state!=="running")actx.resume().catch(()=>{});return actx}
 /* Safari iPhone : après être sorti de l'appli, le contexte peut se dire « running » tout en restant muet.
    Au premier toucher après un retour, on le recrée donc systématiquement (les sons chargés sont réutilisés, la musique reprend où elle était). */
 let wasHidden=false;
-function hardReset(){const old=actx;try{old.close()}catch(e){}actx=null;mus.cur=null;roomIn=null;["felt","click","rf"].forEach(k=>BUF[k].length=0);ctx();mus.resume()}
+function hardReset(){const old=actx;try{old.close()}catch(e){}actx=null;mus.cur=null;roomIn=null;["felt","click","rf","yt"].forEach(k=>BUF[k].length=0);ctx();mus.resume()}
 function revive(){if(!actx)return;if(wasHidden){wasHidden=false;return hardReset()}if(actx.state==="running")return;const old=actx;old.resume().catch(()=>{});
   setTimeout(()=>{if(actx!==old||old.state==="running")return;try{old.close()}catch(e){}actx=null;mus.cur=null;ctx();mus.resume()},350)}
 document.addEventListener("visibilitychange",()=>{if(!actx)return;if(document.hidden){wasHidden=true;mus.pauseAt();actx.suspend().catch(()=>{})}else actx.resume().catch(()=>{})});
