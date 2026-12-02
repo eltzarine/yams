@@ -131,9 +131,26 @@ with sync_playwright() as p:
         pg.screenshot(path="/tmp/noel_classement_complet.png");pg.evaluate("closeSheet()");pg.wait_for_timeout(400)
         jb,jn=pg.evaluate("[document.querySelector('#seasonBar .j').textContent,Math.floor(Noel.hoursLeft()/24)]")
         ok(jn==0 or jb=="J-"+str(jn),"Noël : le bandeau compte jusqu'au 24 au soir ("+jb+", carte J-"+str(jn)+")")
+        sb=pg.locator("#seasonBar .nm").inner_text().replace("\u202f"," ").replace("\xa0"," ")
+        ok("Jojo" in sb and "1 100" in sb,"Noël : le bandeau affiche le 1er des dégâts ("+sb+")")
         pg.click("#seasonBar");pg.wait_for_timeout(900)
         ok(pg.locator("#sheet #noelRankAll").count()==1,"Noël : le bandeau de saison ouvre le classement des dégâts")
         pg.evaluate("closeSheet()");pg.wait_for_timeout(400)
+    # ---- bouton « Classement » (bloc Classique) : classement du mois, sans saison, sans heure ni jour ----
+    if pg.locator("#cRank").count():
+        pg.click("#cRank");pg.wait_for_timeout(900)
+        t=pg.locator("#sheet").inner_text()
+        ok(pg.locator("#sheet .srank li").count()>=1 or "Aucune partie ce mois-ci" in t,"Classement : volet du mois ouvert")
+        # avec des parties du mois (injectées) : podium, cases, liste, et toujours ni heure ni jour
+        pg.evaluate("""closeSheet();const d=new Date(SEASON.start.getTime()+86400e3*1.5).toISOString();
+          HIST=[{id:'t1',date:d,winner:'Vin\\'s',top:312,ranking:[{n:"Vin's",t:312},{n:'Dede',t:250}],sheet:null},
+                {id:'t2',date:d,winner:'Laly',top:280,ranking:[{n:'Laly',t:280},{n:'Jojo#guest',t:190}],sheet:null}];openRanking()""")
+        pg.wait_for_timeout(700);t=pg.locator("#sheet").inner_text()
+        ok(pg.locator("#sheet .srank li").count()==3 and "Vin's" in pg.locator("#sheet .srank li").first.inner_text(),"Classement : podium du mois, Vin's 1er")
+        ok("Parties jouées" in t and "Parties du mois" in t,"Classement : cases et liste des parties")
+        ok("Saison" not in t and "Fin dans" not in t and pg.locator("#sheet #seasonReplay").count()==0,"Classement : aucun élément de saison")
+        ok(not re.search(r"\d{1,2}[:h]\d{2}",t) and not re.search(r"\b(lun|mar|mer|jeu|ven|sam|dim)\.",t) and "Meilleur score le" not in t,"Classement : ni heure ni jour ("+t[:200].replace("\n"," | ")+")")
+        pg.screenshot(path="/tmp/classement_bouton.png");pg.evaluate("closeSheet()");pg.wait_for_timeout(400)
     ok(not pg.errs,"aucune erreur JS")
     # ---- téléphone en « version pour ordinateur » (page de 980 px sur un écran de 360) : le zoom de rattrapage ne doit pas
     # grossir la hauteur des volets, sinon le haut sort de l'écran et on ne peut plus faire défiler (saison, classements, compte…) ----

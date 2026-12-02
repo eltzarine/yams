@@ -174,7 +174,7 @@ async function loadRank(force){
     rkSave();
     RK=rkList();RK_AT=Date.now();
     if(typeof avNeed==="function")try{avNeed(RK.slice(0,100).filter(x=>x.m).map(x=>x.n),()=>{paint();const sh=document.getElementById("sheet");if(sh&&!sh.inert&&document.getElementById("noelRankAll"))openRank()})}catch(e){}
-    RK_ERR=false;paint();const sh=document.getElementById("sheet");if(sh&&!sh.inert&&document.getElementById("noelRankAll"))openRank()}
+    RK_ERR=false;paint();if(typeof refreshBar==="function")try{refreshBar()}catch(e){}const sh=document.getElementById("sheet");if(sh&&!sh.inert&&document.getElementById("noelRankAll"))openRank()}
   catch(e){if(!RK&&!RK_ERR){RK_ERR=true;paint()}}finally{RK_LOAD=false}}
 rkRestore(); /* classement de la dernière visite affiché tout de suite, complété par les nouveaux coups */
 const meN=()=>typeof meName==="function"?meName():null;
@@ -228,6 +228,7 @@ window.Noel={
   onlineHit(room,score,name){if(!active()||!/^[A-Z0-9]{6}$/.test(String(room||"")))return null;
     const uid=((typeof Acc!=="undefined"&&Acc.user&&Acc.user.uid)||"x").replace(/[^A-Za-z0-9]/g,"").slice(0,20)||"x",d=Math.max(0,Math.min(CAP_JOUEUR,score|0));if(!d)return null;
     return hit("o_"+room+"_"+uid,"enligne",{degats:d,base:d,mult:["Partie en ligne"],j:[{n:cleanN(name),d,m:true}]})},
+  top:()=>RK&&RK.length?{n:RK[0].n,d:RK[0].d,m:RK[0].m}:null,
   pvLeft:()=>pvLeft(),PV,hoursLeft:()=>hoursLeft(),
   html:()=>boxHTML(),bind:()=>bindBox(),load,share:(btn,ctx)=>shareApp(btn,ctx),shareLabel:()=>shareLabel(true),openRank:()=>{ga("noel_classement_ouvert");openRank();loadRank(true)}};
 
