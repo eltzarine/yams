@@ -126,6 +126,15 @@ function boostX(d){const c=rd(K_BOOST,{});return c.d===d&&c.x?c.x:({20:2,21:3,22
 const DOCS=`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/noel_coups`;
 const QRY=`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents:runQuery`;
 const K_RK="yams_noel_rk",RK_V=1;
+/* rattachements (administrateur) : les dégâts d'un invité ajoutés à un compte, au moment d'afficher le classement.
+   Les coups en base ne sont pas modifiés et le cache des téléphones reste valable (aucune lecture en plus).
+   Clé = nom de l'invité normalisé (pkey), valeur = pseudo exact du compte. */
+const RATTACHE={"james":"Jamesisgood"};
+function rkList(){const out=new Map();
+  for(const[k,e]of RKM){let key=k,x={...e};
+    if(!e.m){const a=RATTACHE[k.slice(2)];if(a){key="a:"+keyN(a);x={n:a,m:true,d:e.d,c:e.c}}}
+    const o=out.get(key);if(o){o.d+=x.d;o.c+=x.c}else out.set(key,x)}
+  return[...out.values()].sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n))}
 let RK=null,RK_AT=0,RK_LOAD=false,RK_ERR=false,RKM=null,RK_LAST=null,RK_EDGE=[];
 const keyN=n=>typeof pkey==="function"?pkey(n):String(n).trim().toLowerCase();
 const fv=x=>{if(!x)return null;if("integerValue"in x)return+x.integerValue;if("doubleValue"in x)return+x.doubleValue;if("booleanValue"in x)return x.booleanValue;if("stringValue"in x)return x.stringValue;
@@ -142,7 +151,7 @@ function addCoup(d){const id=String(d.name||"").split("/").pop(),f=d.fields||{},
   if(at){const t=tsMs(at);if(!RK_LAST||t>tsMs(RK_LAST)){RK_LAST=at;RK_EDGE=[id]}else if(t===tsMs(RK_LAST)&&!RK_EDGE.includes(id))RK_EDGE.push(id)}}
 function rkSave(){wr(K_RK,{v:RK_V,p:PROJ,at:RK_LAST,edge:RK_EDGE.slice(-50),m:[...RKM.entries()]})}
 function rkRestore(){const c=rd(K_RK,null);if(!c||c.v!==RK_V||c.p!==PROJ||!c.at||!Array.isArray(c.m))return false;
-  try{RKM=new Map(c.m);RK_LAST=c.at;RK_EDGE=Array.isArray(c.edge)?c.edge:[];RK=[...RKM.values()].sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n));return true}catch(e){RKM=null;RK_LAST=null;RK_EDGE=[];return false}}
+  try{RKM=new Map(c.m);RK_LAST=c.at;RK_EDGE=Array.isArray(c.edge)?c.edge:[];RK=rkList();return true}catch(e){RKM=null;RK_LAST=null;RK_EDGE=[];return false}}
 /* première fois sur ce téléphone : tous les coups (page par page) */
 async function readAll(){RKM=new Map();RK_LAST=null;RK_EDGE=[];let tok="",n=0;
   do{const r=await fetch(`${DOCS}?pageSize=300&mask.fieldPaths=degats&mask.fieldPaths=j&mask.fieldPaths=at${tok?"&pageToken="+encodeURIComponent(tok):""}`);
@@ -163,7 +172,7 @@ async function loadRank(force){
   try{if(!RKM&&!rkRestore())RKM=null;
     if(RKM&&RK_LAST)await readNew();else await readAll();
     rkSave();
-    RK=[...RKM.values()].sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n));RK_AT=Date.now();
+    RK=rkList();RK_AT=Date.now();
     if(typeof avNeed==="function")try{avNeed(RK.slice(0,100).filter(x=>x.m).map(x=>x.n),()=>{paint();const sh=document.getElementById("sheet");if(sh&&!sh.inert&&document.getElementById("noelRankAll"))openRank()})}catch(e){}
     RK_ERR=false;paint();const sh=document.getElementById("sheet");if(sh&&!sh.inert&&document.getElementById("noelRankAll"))openRank()}
   catch(e){if(!RK&&!RK_ERR){RK_ERR=true;paint()}}finally{RK_LOAD=false}}
