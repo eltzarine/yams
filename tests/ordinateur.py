@@ -36,10 +36,10 @@ with sync_playwright() as p:
     ok(pg.evaluate(SANS_DEFIL) and c[0][3]<=900,"le menu tient sur l'écran, sans défilement de page")
     ok(rect(pg,"#cRank")["d"]=="none" and pg.evaluate("!!document.querySelector('.hubcol.mid #rkp')&&!!document.querySelector('.hubcol:last-child .arcband')"),"classement du mois ouvert sous Classique (plus de bouton), arcade à droite")
     mid=rect(pg,".hubcol.mid")
-    pg.click("#cJoin");pg.wait_for_timeout(500);sh=rect(pg,"#sheet")
+    pg.click("#cJoin");attend(pg,"document.getElementById('sheet').classList.contains('open')",5000);pg.wait_for_timeout(400);sh=rect(pg,"#sheet")
     ok(pg.evaluate("document.getElementById('sheet').classList.contains('mid')") and abs(sh["l"]-mid["l"])<2 and abs(sh["w"]-mid["w"])<2 and abs(sh["t"]-mid["t"])<2,"« Rejoindre » s'ouvre sur le bloc du milieu")
     pg.keyboard.press("Escape");pg.wait_for_timeout(400)
-    pg.click("#cRank",force=True) if False else pg.evaluate("openRanking()");pg.wait_for_timeout(500);sh=rect(pg,"#sheet")
+    pg.click("#cRank",force=True) if False else pg.evaluate("openRanking()");attend(pg,"(()=>{const r=document.getElementById('sheet').getBoundingClientRect();return Math.abs(r.right-innerWidth)<2&&r.left<innerWidth-300})()",5000);sh=rect(pg,"#sheet")
     ok(not pg.evaluate("document.getElementById('sheet').classList.contains('mid')") and abs(sh["r"]-1440)<2 and abs(sh["h"]-900)<2,"les autres volets s'ouvrent à droite, sur toute la hauteur")
     pg.keyboard.press("Escape");pg.wait_for_timeout(400)
     # ---------- Qui joue ? dans le bloc du milieu ----------
@@ -76,19 +76,25 @@ with sync_playwright() as p:
     z=rect(pg,"#sZone");me=rect(pg,"#sPfMe");bo=rect(pg,"#sPfB");g=rect(pg,"#sGrid")
     ok(abs((z["l"]+z["r"])/2-720)<3 and z["h"]>600 and .6<z["w"]/z["h"]<.76,f"tapis au centre, aux proportions du téléphone ({z['w']:.0f}×{z['h']:.0f})")
     ok(me["r"]<=z["l"] and bo["l"]>=z["r"] and g["r"]<=z["l"] and g["b"]<=900,"moi à gauche, l'adversaire à droite, ma grille en bas à gauche")
-    pg.keyboard.press("Space");d=[]
-    for _ in range(40):
-        pg.wait_for_timeout(500);d=des(pg)
-        if len(d)==5 and pg.evaluate("/garder|relancer|Clique|Touche/i.test(document.getElementById('sSay').textContent+document.getElementById('sHint').textContent)"):break
-    ok(len(d)==5,"Espace lance les dés du combat")
-    if pg.evaluate("/cassé/i.test(document.getElementById('sHint').textContent+document.getElementById('sSay').textContent)"):
-        pg.keyboard.press("Space");pg.wait_for_timeout(6000);d=des(pg)
-    pg.wait_for_timeout(600);pg.keyboard.press("1");pg.wait_for_timeout(500);d=des(pg)
-    on=[x for x in d if x["k"]=="on"]
+    # Espace lance ; on attend la fin du lancer (« … pour relancer » ou la grille prête) ; un dé cassé se relance avec Espace
+    PRET="!document.querySelector('#sGrid .sc.wait')||/relancer/.test(document.getElementById('sHint').textContent)"
+    lance=False
+    for _ in range(4):
+        pg.keyboard.press("Space");fini=attend(pg,PRET,30000);pg.wait_for_timeout(800)
+        if fini and not pg.evaluate("/cassé/i.test(document.getElementById('sHint').textContent+document.getElementById('sSay').textContent)") and len(des(pg))==5:lance=True;break
+    ok(lance,"Espace lance les dés du combat")
+    def gardes():return [x for x in des(pg) if x["k"]=="on"]
+    def attend_gardes(n):
+        for _ in range(20):
+            g=gardes()
+            if len(g)==n:return g
+            pg.wait_for_timeout(250)
+        return gardes()
+    pg.keyboard.press("1");on=attend_gardes(1);d=des(pg)
     ok(len(on)==1 and on[0]["x"]==min(x["x"] for x in d),"touche 1 : le dé le plus à gauche est gardé")
-    pg.keyboard.press("1");pg.wait_for_timeout(400)
-    ok(not [x for x in des(pg) if x["k"]=="on"],"touche 1 encore : il est relâché")
-    pg.click("#sGear");pg.wait_for_timeout(500);b=rect(pg,"#sBox")
+    pg.keyboard.press("1")
+    ok(not attend_gardes(0),"touche 1 encore : il est relâché")
+    pg.click("#sGear");attend(pg,"(()=>{const r=document.getElementById('sBox').getBoundingClientRect();return Math.abs(r.right-innerWidth)<2})()",5000);b=rect(pg,"#sBox") # le volet glisse depuis la droite (lent sur GitHub)
     ok(not pg.evaluate("document.getElementById('sModal').hidden") and abs(b["r"]-1440)<2 and abs(b["h"]-900)<2,"volet du combat à droite, sur toute la hauteur")
     pg.keyboard.press("Escape");pg.wait_for_timeout(300)
     ok(pg.evaluate("document.getElementById('sModal').hidden"),"Échap ferme le volet")
