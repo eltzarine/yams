@@ -425,10 +425,13 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .pk.rkey{position:absolute;left:50%;bottom:10px;margin-left:-16px;z-index:4;--c:#fff08a;--d:#f2b81c;color:#4A1404;cursor:pointer}
 .story .pk.rkey[hidden]{display:none}
 /* en ligne, la touche prend la place du compteur de lancers sur le cuir du bas : il passe tout en bas de l'écran, sous les cases,
-   dans la marge du bas (10 px + la zone de la barre d'accueil de l'iPhone). Le tapis garde sa taille : on ne réserve de la place
-   sous la grille que sur les téléphones où cette marge ne suffit pas. */
-.story.net .sgrid{margin-bottom:max(0px,calc(22px - env(safe-area-inset-bottom,0px)))}
-.story.net .shudl{padding:4px 12px;bottom:max(6px,calc(env(safe-area-inset-bottom,0px) - 16px))}
+   dans la marge du bas (10 px + la zone de la barre d'accueil quand la page descend dessous). Pour que le tapis garde la taille de
+   celui de l'accueil, les marges autour de la grille sont resserrées et le tapis gagne 2 px de chaque côté. */
+.story.net .stop{margin-bottom:6px}
+.story.net .szone{margin:8px -2px 2px}
+.story.net .sinfo{margin-bottom:4px;padding:3px 8px}
+.story.net .sgrid{gap:4px;margin-bottom:max(0px,calc(17px - env(safe-area-inset-bottom,0px)))}
+.story.net .shudl{padding:4px 12px;bottom:max(3px,calc(env(safe-area-inset-bottom,0px) - 16px))}
 /* bulle d'une réaction : même bulle que celle du boss, large comme son texte, pointe sous la tête du joueur (--ax posé par reactShow) */
 .story .ssay.rsay{right:auto;max-width:calc(100% - 24px)}
 .story .ssay.rsay p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

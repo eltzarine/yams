@@ -1107,9 +1107,9 @@ function netTick(){const s=NET.s,off=$("#sNetOff");if(off)off.hidden=!netLag();
   cur.classList.add("cur");cur.classList.toggle("hot",left<10000);cur.style.setProperty("--t",(left/tot*360)+"deg")}
 /* il a joué pendant ses 30 s : + 20 s (une fois par tour), petit « +20 s » en haut du tapis */
 let bonusT=0;function bonusFx(){const e=$("#sNetB");clearTimeout(bonusT);e.hidden=true;void e.offsetWidth;e.hidden=false;bonusT=setTimeout(()=>{e.hidden=true},1600)}
-/* à 3 ou 4 joueurs : le même en-tête qu'à 2 (tête, jauge, pseudo), en plus serré. Moi à gauche, « Tour » au centre. */
+/* à 3 ou 4 joueurs : le même en-tête qu'à 2 (tête, jauge, pseudo), en plus serré. Moi à gauche, puis les autres dans l'ordre des tours, « Tour » au centre. */
 function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;oppAb();reactKey();if(!s||s.p.length<3){el.hidden=true;return}el.hidden=false;
-  const ord=[NET.me,...s.p.map((_,i)=>i).filter(i=>i!==NET.me)],nl=s.p.length>3?2:1;
+  const n=s.p.length,ord=s.p.map((_,k)=>(NET.me+k)%n),nl=n>3?2:1; /* de gauche à droite dans l'ordre des tours, en partant de moi */
   const unit=(i,r)=>{const p=s.p[i],m=moodOf(i),gone=!p.bot&&(p.ab||!p.on),
       side=`<div class="sside${r?" r":""}"><div class="shp"><i style="${gaugeCss(p.tot)}"></i><b>${p.tot}</b></div><div class="snm sark">${E(p.ps)}</div></div>`,
       pf=`<div class="spf${i===s.cur&&s.ph==="play"?" on":""}${gone?" ab":""}${m?" rx":""}${m==="cache"?" dip":""}" data-i="${i}">${avSvg(p.av,34,p.ps,m)}${gone?`<small>${p.ab?"robot":"hors ligne"}</small>`:""}</div>`;
