@@ -7,7 +7,7 @@ html.story-on,html.story-on body{overflow:hidden;overscroll-behavior:none}
 .story .sark{font-family:"Bungee","Barlow Condensed",sans-serif;font-weight:400;color:var(--gold);-webkit-text-stroke:1px #4A1404;text-shadow:0 2px 0 #C4320A,0 3px 0 #4A1404;image-rendering:auto}
 
 /* en-tête : logo, compte, réglages, quitter */
-.story .stop{display:flex;align-items:center;gap:8px;margin:0 -10px 10px;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 8px;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.25));border-bottom:1px solid rgba(255,255,255,.08);image-rendering:auto}
+.story .stop{display:flex;align-items:center;gap:8px;margin:0 -10px 6px;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 8px;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.25));border-bottom:1px solid rgba(255,255,255,.08);image-rendering:auto}
 .story .stop .brand{flex:1;min-width:0;margin:0;line-height:0}.story .stop .brand img{height:clamp(46px,14vw,56px);width:auto;max-width:100%;object-fit:contain;object-position:left center;filter:drop-shadow(0 0 4px rgba(255,46,170,.55))} /* logo à la taille de l'en-tête classique */
 .story .sib{height:40px;min-width:40px;border-radius:var(--r-s);border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.12);color:#fff;display:inline-grid;place-items:center;padding:0}
 .story .sib svg{width:20px;height:20px}
@@ -40,7 +40,7 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .stimer b{display:block;font-size:22px;line-height:1}
 
 /* piste en cuir (même recette que l'accueil) */
-.story .szone{position:relative;flex:1;margin:14px 0 8px;min-height:240px;image-rendering:auto}
+.story .szone{position:relative;flex:1;margin:8px -2px 2px;min-height:240px;image-rendering:auto}
 .story .sfelt{position:absolute;inset:14px;border-radius:30px;background:radial-gradient(ellipse 75% 55% at 50% 38%,rgba(255,255,240,.10),transparent 70%),radial-gradient(ellipse 120% 90% at 50% 45%,transparent 55%,rgba(0,0,0,.45) 100%),var(--felt-tex),#0E5A36}
 .story .swm{position:absolute;left:50%;top:50%;width:72%;transform:translate(-50%,-50%) rotate(-8deg);opacity:.2;filter:grayscale(1) brightness(2.2);mix-blend-mode:soft-light;pointer-events:none}
 .story .spiste{position:absolute;inset:0;border-style:solid;border-width:44px;border-image:url(../piste.webp) 130 / 44px round;filter:drop-shadow(0 8px 16px rgba(0,0,0,.45));pointer-events:none}
@@ -55,14 +55,14 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .sscore{position:absolute;left:50%;top:44%;z-index:5;transform:translateX(-50%) skewX(-10deg);font-size:28px;white-space:nowrap;opacity:0;pointer-events:none;text-shadow:0 2px 0 #C4320A,0 3px 0 #4A1404,0 0 10px rgba(255,140,0,.6)}
 .story .sscore.on{animation:spop 1.6s cubic-bezier(.2,1.4,.4,1) both}
 .story .shint{position:absolute;left:44px;right:44px;bottom:58px;z-index:2;text-align:center;pointer-events:none;font:700 16px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(244,239,227,.5)}
-.story .shudl{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:7px;white-space:nowrap;pointer-events:none;
-  font:600 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.3px;color:#F4EFE3;background:rgba(20,14,8,.7);padding:6px 12px;border-radius:var(--r-pill)}
-.story .shudl i{width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 0 6px rgba(255,200,40,.8)}
+/* lancers du tour : des points (pleins = lancers faits), sous « Tour », juste au-dessus du tapis ; rouges quand un dé est cassé */
+.story .shudl{position:absolute;left:50%;top:-7px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;pointer-events:none}
+.story .shudl i{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 6px rgba(255,200,40,.8)}
 .story .shudl i.off{background:transparent;border:1.5px solid var(--gold);box-shadow:none}
 .story .snod3{position:absolute;inset:60px 40px;z-index:3;display:grid;place-items:center;text-align:center;font:600 18px/1.3 "Barlow Condensed",sans-serif;color:#F4EFE3}
 
 /* cases : 3 lignes, chance comprise, touches d'arcade */
-.story .sgrid{display:grid;gap:5px;padding:0 4px;image-rendering:auto}
+.story .sgrid{display:grid;gap:4px;padding:0 4px;image-rendering:auto}
 .story .srow{display:grid;gap:5px}
 .story .sc{position:relative;height:32px;border:2px solid #0a0604;border-radius:4px;padding:0 6px;transform:skewX(-10deg);background:linear-gradient(#3a2a20,#1c120c);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 3px 0 #0a0604;color:#d9c7a8;
   display:flex;align-items:center;justify-content:space-between;gap:4px;font:600 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;min-width:0}
@@ -171,7 +171,7 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .sgrid.bot .sc.hot::after{box-shadow:0 0 14px rgba(255,110,40,.8)}
 .story .sgrid.bot .sc.done{background:rgba(0,0,0,.35)}
 .story .sgrid.bot .sc.hot b{color:#3a0e00}
-.story .shudl.ko{background:rgba(160,18,44,.88)}
+.story .shudl.ko i{background:#ff5a4a;border-color:#ff5a4a;box-shadow:0 0 6px rgba(255,90,74,.8)}
 .story .snico{display:flex;align-items:center;gap:10px;text-align:left;background:#F4EFE3;color:#3a2a1a;border-radius:var(--r-s);padding:8px 10px;margin:0 0 6px}
 .story .snico img{width:40px;height:40px;image-rendering:pixelated;border-radius:var(--r-s);flex:none;background:#3b2216}
 .story .snico p{margin:0;color:#3a2a1a;font:600 16px/1.2 "Barlow Condensed",sans-serif}
@@ -418,22 +418,12 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .nwait .nw-logo{position:absolute;left:12px;top:calc(10px + env(safe-area-inset-top,0px));height:44px;width:auto;image-rendering:auto}
 
 /* ligne au-dessus de la grille : bandeau sombre pour rester lisible sur tous les décors (neige de Noël comprise) */
-.story .sinfo{margin:0 0 6px;padding:5px 8px;border-radius:var(--r-s);background:rgba(10,6,4,.78)}
+.story .sinfo{margin:0 0 4px;padding:3px 8px;border-radius:var(--r-s);background:rgba(10,6,4,.78)}
 
 /* ===== réactions en ligne : touche dans le rebord du bas, volet, bulle sous la tête, expressions ===== */
 /* même touche que les pouvoirs du chapitre 2, en or, à cheval sur le cuir du bas */
 .story .pk.rkey{position:absolute;left:50%;bottom:10px;margin-left:-16px;z-index:4;--c:#fff08a;--d:#f2b81c;color:#4A1404;cursor:pointer}
 .story .pk.rkey[hidden]{display:none}
-/* en ligne, la touche prend la place du compteur de lancers sur le cuir du bas : il n'en reste que les 3 points, sous « Tour »,
-   juste au-dessus du tapis (rouges quand un dé est cassé). Les marges autour de la grille sont resserrées et le tapis gagne
-   2 px de chaque côté : il prend toute la place libre. */
-.story.net .stop{margin-bottom:6px}
-.story.net .szone{margin:8px -2px 2px}
-.story.net .sinfo{margin-bottom:4px;padding:3px 8px}
-.story.net .sgrid{gap:4px}
-.story.net .shudl{top:-7px;bottom:auto;padding:0;gap:6px;background:none;font-size:0}
-.story.net .shudl i{width:8px;height:8px}
-.story.net .shudl.ko i{background:#ff5a4a;border-color:#ff5a4a;box-shadow:0 0 6px rgba(255,90,74,.8)}
 /* bulle d'une réaction : même bulle que celle du boss, large comme son texte, pointe sous la tête du joueur (--ax posé par reactShow) */
 .story .ssay.rsay{right:auto;max-width:calc(100% - 24px)}
 .story .ssay.rsay p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

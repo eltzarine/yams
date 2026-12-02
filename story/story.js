@@ -167,7 +167,7 @@ function build(){
     <div class="ssay off" id="sSay"><p></p></div><div class="ssay rsay off" id="sRSay"><p></p></div>
     <div class="sscore sark" id="sScore"></div>
     <div class="shint" id="sHint"></div>
-    <div class="shudl" id="sHud" hidden></div>
+    <div class="shudl" id="sHud" role="img" hidden></div>
     <div class="sfx" id="sFx" aria-hidden="true"></div><div class="sfz" id="sFz" aria-hidden="true"></div>
     <div class="spow l" id="sPowMe" hidden></div><div class="spow r" id="sPowB" hidden></div>
     <button class="pk rkey" id="sRKey" type="button" hidden aria-label="Réagir">${RICON}</button>
@@ -241,8 +241,10 @@ let sayT=0;
 function say(html,ms,force){const s=$("#sSay");clearTimeout(sayT);if(!html||(!tipsOn()&&!ms&&!force)||(CH===4&&!force)){s.classList.add("off");return}
   s.querySelector("p").innerHTML=html;s.classList.remove("off");if(ms)sayT=setTimeout(()=>s.classList.add("off"),ms)}
 function hint(t){$("#sHint").textContent=t||""}
+/* lancers du tour : un point par lancer (4 avec le pouvoir « 4e lancer »), plein quand il est fait ; le détail est lu par les lecteurs d'écran */
 function hud(){paintPow();const h=$("#sHud");if(G.phase!=="me"&&G.phase!=="bot"||!G.throws&&G.phase!=="me"){h.hidden=true;return}h.hidden=false;
-  h.innerHTML=[0,1,2].map(i=>`<i class="${i<G.throws?"":"off"}"></i>`).join("")+(G.pending?"Dé cassé · relance":`${G.phase==="bot"?B().court+" · ":""}${G.extra?"4e lancer":"Lancer "+G.throws+"/3"}`);h.classList.toggle("ko",!!G.pending||G.broken.size>0)}
+  const n=G.extra?4:3;h.innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<G.throws?"":"off"}"></i>`).join("");
+  h.setAttribute("aria-label",G.pending?"Dé cassé : relance":`${G.phase==="bot"?B().court+" : ":""}lancer ${G.throws} sur ${n}`);h.classList.toggle("ko",!!G.pending||G.broken.size>0)}
 let popT=0;function pop(t){const s=$("#sScore");clearTimeout(popT);s.textContent=t;s.classList.remove("on");void s.offsetWidth;s.classList.add("on");popT=setTimeout(()=>{s.classList.remove("on");s.textContent=""},1700)}
 
 /* ---------- scores ---------- */
