@@ -20,7 +20,7 @@ export const VS_MS = 13500;     // écran VS + tirage « Qui commence ? » + « 
 export const NEXT_MS = 1800;    // pause après une case inscrite (le coup s'affiche chez tout le monde)
 export const BOT_MS = 3200;     // entre deux lancers du robot (le temps de voir ses dés rouler chez tout le monde)
 export const REACT_MS = 5000;   // une réaction toutes les 5 s par joueur
-export const REACT_N = 12, REACT_LEN = 40; // phrases toutes faites (numéro), ou mot libre de 40 caractères au plus
+export const REACT_N = 15, REACT_LEN = 40; // phrases toutes faites (12 en jeu + 3 en salle d'attente : numéro), ou mot libre de 40 caractères au plus
 export const MAX_P = 4, ROUNDS = 13;
 const STAGES = ["parvis", "eglise", "noel"];
 const KEEP_END = 3600000;       // une partie finie est effacée au bout d'une heure
@@ -315,9 +315,9 @@ export class Room extends DurableObject {
         this.pick(m.k); return this.commit();
       }
       case "react": {
-        /* relayée telle quelle à toute la salle : rien n'est écrit, la partie ne change pas (pas de nouvel état) */
+        /* relayée telle quelle à toute la salle, en salle d'attente comme en partie : rien n'est écrit, pas de nouvel état */
         const k = Number.isInteger(m.k) && m.k >= 0 && m.k < REACT_N ? m.k : null, x = k == null ? okTxt(m.x) : "", t = Date.now();
-        if (s.ph !== "play" && s.ph !== "end" || pl.left || k == null && !x || a.rt && t - a.rt < ms(REACT_MS)) return;
+        if (s.ph === "new" || pl.left || k == null && !x || a.rt && t - a.rt < ms(REACT_MS)) return;
         a.rt = t; ws.serializeAttachment(a);
         for (const w of this.ctx.getWebSockets()) if (w.readyState === 1) send(w, { t: "r", p: i, ...(k == null ? { x } : { k }) });
         return;

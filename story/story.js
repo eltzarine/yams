@@ -371,7 +371,7 @@ async function toss(ids){if(G.busy)return null;G.busy=true;const gen=G.gen,prev=
     if(gen!==G.gen)return null; /* combat quitté pendant le lancer */
     if(live().length!==5||rolls().length!==5){try{b.clear()}catch(e){}G.locked.clear();await b.roll("5dpip")} /* jamais plus de 5 dés */
     live().forEach(d=>{if(ids.includes(d.config.rollId)&&isBroken(d))G.broken.add(d.config.rollId)});
-    G.vals=rolls().map(r=>r.value);if(CH===4)G.lastTr=recStop();G.rollMs&&G.rollMs.push(Math.round(performance.now()-tR));if(G.broken.size){G.nBroken++;sfx.broken();if(navigator.vibrate)navigator.vibrate(60)}
+    G.vals=rolls().map(r=>r.value);if(CH===4)G.lastTr=recStop();G.rollMs&&G.rollMs.push(Math.round(performance.now()-tR));if(G.broken.size){G.nBroken++;sfx.broken();buzz(60)}
     return{v:G.vals,broken:G.broken.size>0}}catch(e){try{b.clear()}catch(_){}return null}finally{if(gen===G.gen)G.busy=false;fin()}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 /* Nico ne reste jamais bloqué : si un lancer échoue, il réessaie */
@@ -475,7 +475,7 @@ function hit(k,p,mine){if(!p){if(mine)sfx.miss();return}let lvl="tap";
   if(k==="yams")lvl="super";else if(k==="grande"||k==="carre"||k==="full")lvl="heavy";else if(k==="petite"||p>=25)lvl="medium";else if(p>=18)lvl="light";
   sfx[lvl]();if(lvl==="tap")return;
   if(lvl!=="light"){const sc=root.querySelector(".scr");sc.classList.remove("shake","shake2");void sc.offsetWidth;sc.classList.add(lvl==="super"?"shake2":"shake")}
-  if(navigator.vibrate)navigator.vibrate(lvl==="super"?[30,40,30,40,80]:lvl==="heavy"?[30,40,60]:30);
+  buzz(lvl==="super"?[30,40,30,40,80]:lvl==="heavy"?[30,40,60]:30);
   if(lvl==="super")setTimeout(()=>ko(mine?"Super combo":B().court,"Yam's !"),300);
   else if(lvl==="heavy"&&mine)setTimeout(()=>ko(SAY[k],"Combo !"),250)}
 
@@ -803,7 +803,7 @@ const netOn=()=>{try{return localStorage.getItem(NKEY_ON)!=="0"}catch(e){return 
 const WSB=()=>(typeof AUTH_API==="string"?AUTH_API:"https://yams-auth.cesar-poirrier.workers.dev").replace(/^http/,"ws");
 const STAGE={parvis:"story/parvis.png",eglise:"story/eglise.webp",noel:"story/noel_stage.png"};
 let iEl=null;
-const NET={out:[],outKey:"",wantBack:false,rx:0,ping:0,lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0,rollGen:0,nAnim:0,mood:{},reactAt:0,rsayT:0};
+const NET={out:[],outKey:"",wantBack:false,rx:0,ping:0,lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0,rollGen:0,nAnim:0,mood:{},reactAt:0,rsayT:0,log:[]};
 const myUid=()=>{try{return Acc.user&&meName()?Acc.user.uid:null}catch(e){return null}};
 const myAvCode=()=>{try{return Acc.avatar||""}catch(e){return""}};
 const avSvg=(code,size,name,mood)=>{const sv=code&&window.YamsAvatar?YamsAvatar.svg(code,size,mood):"";
@@ -850,7 +850,7 @@ function quick(){ga("enligne_partie_rapide");if(!myUid())return askLogin(quick);
   if(NET.room)return waitUI();
   if(!NET.lob||NET.lob.readyState!==1||NET.lob.uid!==myUid()){NET.want="quick";if(!NET.lob||NET.lob.readyState>1||NET.lob.uid!==myUid())lobbyReset();waitUI(true);return}
   waitUI(true);lsend({t:"quick"})}
-function joinRoom(id,deja){if(!/^[A-Z0-9]{6}$/.test(id||""))return;if(NET.room&&NET.room!==id)leaveRoom(true);
+function joinRoom(id,deja){if(!/^[A-Z0-9]{6}$/.test(id||""))return;if(NET.room&&NET.room!==id)leaveRoom(true);if(NET.room!==id)logReset();
   NET.room=id;NET.want=null;saveRoom(id);hideInv();busy();if(deja)ga("enligne_salle_rejointe");roomWs();waitUI(true)}
 async function roomWs(){if(!NET.room)return;
   /* l'ancienne connexion est lâchée tout de suite, avant d'attendre le jeton : plus aucun message en retard n'arrive au plateau */
@@ -871,7 +871,7 @@ function pingOn(){clearInterval(NET.ping);NET.ping=setInterval(()=>{if(!NET.room
 /* la connexion ne répond plus (ou se rouvre) : on le dit au joueur au lieu de le laisser jouer dans le vide */
 const netLag=()=>!!(NET.open&&NET.room&&NET.s&&NET.s.ph==="play"&&(!NET.ws||NET.ws.readyState!==1||Date.now()-NET.rx>WS_LAG_MS));
 const rsend=o=>{if(NET.ws&&NET.ws.readyState===1){NET.ws.send(JSON.stringify(o));return true}return false};
-function leaveRoom(silent){if(!NET.room)return;rsend({t:"leave"});clearInterval(NET.ping);const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);setTimeout(()=>{try{w&&w.close()}catch(e){}},300);
+function leaveRoom(silent){if(!NET.room)return;rsend({t:"leave"});logReset();clearInterval(NET.ping);const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);setTimeout(()=>{try{w&&w.close()}catch(e){}},300);
   clearInterval(NET.timer);waitOff();busy();if(!silent)paintBox()}
 function roomErr(e){const id=NET.room;NET.room=null;clearInterval(NET.ping);NET.s=null;saveRoom(null);try{NET.ws&&NET.ws.close()}catch(_){}NET.ws=null;waitOff();busy();
   ga("enligne_salle_refusee",{raison:e});
@@ -880,7 +880,10 @@ function roomErr(e){const id=NET.room;NET.room=null;clearInterval(NET.ping);NET.
 /* ---------- état reçu du serveur ---------- */
 function onState(m,first){const prev=NET.s,s=m.s;NET.s=s;NET.me=m.me;NET.off=m.now-Date.now();
   if(m.me<0){roomErr("lancee");return}
-  if(s.ph==="wait"||s.ph==="seul")return waitUI();
+  if(s.ph==="wait"||s.ph==="seul"){
+    /* « … a rejoint la salle » dans la conversation (pas au premier état reçu : on découvre la salle) */
+    if(prev&&!first&&(prev.ph==="wait"||prev.ph==="seul"))s.p.forEach((p,i)=>{if(i!==NET.me&&!prev.p.some(q=>q.ps===p.ps))logSys(p.ps+" a rejoint la salle")});
+    return waitUI()}
   waitOff();
   if(s.ph==="end"&&!NET.open){saveRoom(null);NET.room=null;clearInterval(NET.ping);try{NET.ws.close()}catch(e){}NET.ws=null;busy();
     if(s.ev&&s.ev.expire&&typeof toast==="function")toast("Salle fermée : la partie n'a pas commencé en 15 min.");return}
@@ -914,24 +917,49 @@ function netResync(prev,s,nack){G.netPicked=false;NET.rollGen++;
 /* « Reprendre la partie » : redemandé à chaque nouvel état tant que le serveur ne m'a pas rendu la main */
 function backTry(){if(!NET.wantBack)return;const s=NET.s,pl=s&&s.p[NET.me];if(!pl||!pl.ab||pl.left||s.ph!=="play"){NET.wantBack=false;return}rsend({t:"back"})}
 
-/* ---------- salle d'attente : pas de chrono, chacun touche « Prêt » (dès 2 joueurs), inviter par message ---------- */
+/* ---------- salle d'attente : pas de chrono, chacun touche « Prêt » (dès 2 joueurs), inviter par message ----------
+   La conversation s'affiche directement (fil, touche Réagir, 3 phrases de l'attente) ; la touche ouvre le champ au-dessus du
+   clavier. Le squelette n'est construit qu'une fois : un nouvel état ne redessine que le message, les sièges et les boutons,
+   pour ne jamais effacer un message en cours d'écriture. */
 let wEl=null;
-function waitUI(searching){if(!wEl){wEl=document.createElement("div");wEl.className="nwait";wEl.setAttribute("role","dialog");wEl.setAttribute("aria-label","Salle d'attente");document.body.appendChild(wEl);
-    wEl.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
-      if(a==="inv")invite(b);else if(a==="rdy"){const me=NET.s&&NET.s.p[NET.me];const v=!(me&&me.rdy);ga(v?"enligne_pret":"enligne_pas_pret");rsend({t:"ready",b:v})}
-      else if(a==="bot"){ga("enligne_robot");rsend({t:"bot"})}else if(a==="x"){ga("enligne_annule");leaveRoom()}})}
+const WAIT_K=12; /* les 3 phrases de l'attente : numéros 12 à 14 de REACTS */
+function waitBuild(){wEl=document.createElement("div");wEl.className="nwait";wEl.setAttribute("role","dialog");wEl.setAttribute("aria-label","Salle d'attente");
+  const say=`<div class="nw-say">${RFLAT.slice(WAIT_K).map((r,j)=>`<button class="rb" type="button" data-k="${WAIT_K+j}">${r[0]}</button>`).join("")}</div>`;
+  wEl.innerHTML=`<img class="nw-logo" src="${typeof LOGO==="string"?LOGO:"logo-yams-club.webp"}" alt="Yam’s Club" width="1086" height="362"><div class="nw-box"><small>Jouer en ligne</small><h2 class="sark">Partie rapide</h2><p class="nw-msg"></p>
+    <div class="nw-seats"></div><div class="ssay rsay off nw-rsay"><p></p></div>
+    <div class="nw-talk" hidden><div class="rlog nw-log" aria-live="polite"></div><div class="nw-row"><button class="pk rkey" data-a="say" type="button" aria-label="Écrire un message">${RICON}</button>${say}</div></div>
+    <div class="nw-btns"></div></div>
+    <div class="nw-write" hidden><div class="rlog" aria-live="polite"></div>${say}
+      <form class="rwrite"><label><input class="rtxt" type="text" maxlength="${REACT_LEN}" autocomplete="off" enterkeyhint="send" placeholder="Écris ton message…" aria-label="Ton message"><span class="rcnt">0/${REACT_LEN}</span></label>
+      <button class="sbtn gold" type="submit" aria-label="Envoyer">${RSEND}</button></form></div>`;
+  document.body.appendChild(wEl);if(window.visualViewport)visualViewport.addEventListener("resize",kbLift);
+  const wr=wEl.querySelector(".nw-write"),inp=wr.querySelector(".rtxt"),cnt=wr.querySelector(".rcnt");
+  wEl.addEventListener("click",e=>{const b=e.target.closest("[data-a],[data-k]");
+    if(!b){if(!wr.hidden&&!e.target.closest(".nw-write"))waitWrite(false);return}
+    if(b.dataset.k!=null){if(reactWait())return;reactSend({k:+b.dataset.k});waitWrite(false);return}
+    const a=b.dataset.a;
+    if(a==="say")waitWrite(true);
+    else if(a==="inv")invite(b);else if(a==="rdy"){const me=NET.s&&NET.s.p[NET.me];const v=!(me&&me.rdy);ga(v?"enligne_pret":"enligne_pas_pret");rsend({t:"ready",b:v})}
+    else if(a==="bot"){ga("enligne_robot");rsend({t:"bot"})}else if(a==="x"){ga("enligne_annule");leaveRoom()}});
+  inp.oninput=()=>{cnt.textContent=inp.value.length+"/"+REACT_LEN};
+  wr.querySelector("form").onsubmit=e=>{e.preventDefault();const x=inp.value.trim();if(!x||reactWait())return;reactSend({x});inp.value="";cnt.textContent="0/"+REACT_LEN;waitWrite(false)}}
+/* champ au-dessus du clavier (sur iPhone, le clavier recouvre le bas de la page sans la redimensionner) */
+function waitWrite(on){const wr=wEl.querySelector(".nw-write");wr.hidden=!on;wEl.classList.toggle("writing",on);
+  if(on){logPaint();wr.querySelector(".rtxt").focus({preventScroll:true})}else{wr.querySelector(".rtxt").blur();wr.style.bottom=""}kbLift()}
+function waitUI(searching){if(!wEl)waitBuild();
   const s=NET.s&&(NET.s.ph==="wait"||NET.s.ph==="seul")?NET.s:null,ps=s?s.p:[],me=s&&ps[NET.me],here=ps.filter(p=>p.on),seul=!!s&&here.length<2,nR=here.filter(p=>p.rdy).length;
   wEl.classList.toggle("seul",seul);
-  const msg=!s?"Recherche d'une partie…":seul?"En attente d'adversaires. Invite tes potes, ou joue contre le robot en attendant."
+  wEl.querySelector(".nw-msg").textContent=!s?"Recherche d'une partie…":seul?"En attente d'adversaires. Invite tes potes, ou joue contre le robot en attendant."
     :me&&me.rdy?`Tu es prêt. On lance dès que tout le monde l'est (${nR}/${here.length}).`:mw(`Touche « Prêt » quand tu veux lancer la partie (${nR}/${here.length} prêts).`);
-  wEl.innerHTML=`<img class="nw-logo" src="${typeof LOGO==="string"?LOGO:"logo-yams-club.webp"}" alt="Yam’s Club" width="1086" height="362"><div class="nw-box"><small>Jouer en ligne</small><h2 class="sark">Partie rapide</h2><p>${msg}</p>
-    <div class="nw-seats">${[0,1,2,3].map(i=>{const p=ps[i];return p?`<div class="nw-seat on${i===NET.me?" me":""}${p.rdy&&p.on?" rdy":""}${p.on?"":" off"}">${avSvg(p.av,56,p.ps)}<b>${E(i===NET.me?"Toi":p.ps)}</b><em>${!p.on?"hors ligne":p.rdy?"✓ prêt":"…"}</em></div>`:`<div class="nw-seat"><span class="nav q">?</span><b>…</b></div>`}).join("")}</div>
-    ${s&&!seul?`<button class="sbtn${me&&me.rdy?"":" gold"} nw-rdy" data-a="rdy" type="button">${me&&me.rdy?"Je ne suis plus prêt":"Prêt !"}</button>`:""}
+  wEl.querySelector(".nw-seats").innerHTML=[0,1,2,3].map(i=>{const p=ps[i];return p?`<div class="nw-seat on${i===NET.me?" me":""}${p.rdy&&p.on?" rdy":""}${p.on?"":" off"}" data-i="${i}">${avSvg(p.av,56,p.ps,moodOf(i))}<b>${E(i===NET.me?"Toi":p.ps)}</b><em>${!p.on?"hors ligne":p.rdy?"✓ prêt":"…"}</em></div>`:`<div class="nw-seat"><span class="nav q">?</span><b>…</b></div>`}).join("");
+  /* la conversation dès qu'un autre joueur est là */
+  const talk=wEl.querySelector(".nw-talk");talk.hidden=ps.length<2;if(talk.hidden&&wEl.classList.contains("writing"))waitWrite(false);
+  wEl.querySelector(".nw-btns").innerHTML=`${s&&!seul?`<button class="sbtn${me&&me.rdy?"":" gold"} nw-rdy" data-a="rdy" type="button">${me&&me.rdy?"Je ne suis plus prêt":"Prêt !"}</button>`:""}
     ${s&&seul&&ps.length===1?`<button class="sbtn gold" data-a="bot" type="button">Jouer contre le robot</button>`:""}
     <button class="sbtn" data-a="inv" type="button">Inviter par message</button>
-    <button class="sbtn ghost" data-a="x" type="button">Annuler</button></div>`;
+    <button class="sbtn ghost" data-a="x" type="button">Annuler</button>`;
   wEl.hidden=false;document.documentElement.classList.add("story-on")}
-function waitOff(){if(wEl){wEl.hidden=true;if(!root||root.hidden)document.documentElement.classList.remove("story-on")}}
+function waitOff(){if(wEl){if(wEl.classList.contains("writing"))waitWrite(false);wEl.hidden=true;if(!root||root.hidden)document.documentElement.classList.remove("story-on")}}
 async function invite(btn){const id=NET.room;if(!id)return;const url=location.origin+location.pathname.replace(/[^/]*$/,"")+"?salle="+id;
   const text=`${me()} t'invite à une partie de Yam's en ligne (2 à 4 joueurs). Viens, on t'attend 🎲`;
   try{if(navigator.share){await navigator.share({title:"Yam's Club",text,url});ga("enligne_invitation",{methode:"partage"});return}}catch(e){if(e&&e.name==="AbortError")return}
@@ -977,6 +1005,7 @@ function openNet(s){if(!root)build();loadSeed();CH=4;NET.open=true;NET.turnKey="
   clearInterval(NET.timer);NET.timer=setInterval(netTick,250);
   /* partie qui vient de démarrer : écran VS ; reprise en cours de partie : directement sur le plateau */
   const fresh=s.rd===1&&s.cur===0&&s.th===0&&Object.keys(s.p[0].sc).length===0&&s.dl-sNow()>TURN-1500;
+  if(fresh&&NET.log.length)logSys("La partie commence");
   ga("enligne_partie_debut",{joueurs:s.p.length,reprise:fresh?"non":"oui"});
   if(fresh){netDraw(s,()=>{mus.play("entree");netVs(NET.s||s)})}else{mus.play("match",.8);$("#sVs").classList.add("off");netGo()}}
 const TURN=30000,BONUS=20000;
@@ -1200,58 +1229,86 @@ async function resultImage(s,rank){
   x.textAlign="center";x.font='600 34px "Barlow Condensed",sans-serif';x.fillStyle="#eadfc8";x.fillText("PARTIE EN LIGNE · REJOINS LE CLUB ET VIENS JOUER",W/2,H-86);
   x.font='700 32px "Barlow Condensed",sans-serif';x.fillStyle="#ffd64a";x.fillText(location.host+location.pathname.replace(/[^/]*$/,""),W/2,H-34);
   return await new Promise(r=>c.toBlob(r,"image/png"))}
-function netClose(){clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;NET.out=[];NET.outKey="";NET.wantBack=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
+function netClose(){logReset();clearInterval(NET.timer);clearTimeout(NET.nxT);NET.open=false;NET.out=[];NET.outKey="";NET.wantBack=false;const w=NET.ws;NET.ws=null;NET.room=null;NET.s=null;saveRoom(null);try{w&&w.close()}catch(e){}
   clearInterval(NET.ping);const pf=$("#sPfB");if(pf){pf.classList.remove("ab");const t=pf.querySelector("small");if(t)t.remove()}
   if(root){root.classList.remove("net","multi");ringOff();reactOff();$("#sdice").style.visibility="";$("#sChips").hidden=true;$("#sNetB").hidden=true;$("#sNetOff").hidden=true;$("#sBackNet").hidden=true;$("#sVs").className="svs off"}busy()}
 /* ---------- réactions : chambrer, bravo, se vanter, ou un mot libre ----------
-   Touche dans le rebord du bas du tapis → volet avec les 12 phrases et un champ libre (40 caractères). Le serveur relaie à la
-   salle (une réaction toutes les 5 s par joueur), rien n'est gardé. Chez tout le monde : bulle sous la tête du joueur, qui
-   change d'expression. « Couper les réactions » (clé yamsReactions) masque celles des autres sur ce téléphone. */
-const REACT_KEY="yamsReactions",REACT_MS=5000,REACT_LEN=40,REACT_SHOW=2600;
-/* [texte, humeur de la tête] × 4 par colonne : l'ordre donne le numéro envoyé au serveur (ne pas le changer sans le serveur) */
+   Touche dans le rebord du bas du tapis → volet léger (on voit le plateau dessous) : la conversation en haut, les 12 phrases,
+   un champ libre (40 caractères). En salle d'attente : la conversation à l'écran, 3 phrases de l'attente. Le serveur relaie
+   à la salle (une réaction toutes les 5 s par joueur), rien n'est gardé côté serveur. Chez tout le monde : bulle sous la tête
+   du joueur, qui change d'expression. « Couper les réactions » (clé yamsReactions) masque celles des autres sur ce téléphone.
+   La conversation (NET.log) reste sur le téléphone, de la salle d'attente à la fin de la partie : 50 lignes au plus. */
+const REACT_KEY="yamsReactions",REACT_MS=5000,REACT_LEN=40,REACT_SHOW=2600,LOG_MAX=50;
+/* [texte, humeur de la tête] : l'ordre donne le numéro envoyé au serveur (ne pas le changer sans REACT_N dans auth/src/online.js).
+   Les 3 premières colonnes (12 phrases) en partie, la 4e (3 phrases, numéros 12 à 14) en salle d'attente. */
 const REACTS=[["Chambrer",[["Dés pourris ?","clin"],["Mdr","rire"],["Un mouchoir ?","pleure"],["Réveille-toi…","baille"]]],
   ["Bravo",[["Bravo !","sourire"],["Joli coup","clin"],["Chapeau bas","cache"],["Santé !","sourire"]]],
-  ["Se vanter",[["Trop facile","lunettes"],["Prends des notes","clin"],["Le talent","lunettes"],["Le roi, c'est moi","couronne"]]]];
-const RFLAT=REACTS.flatMap(c=>c[1]);
+  ["Se vanter",[["Trop facile","lunettes"],["Prends des notes","clin"],["Le talent","lunettes"],["Le roi, c'est moi","couronne"]]],
+  ["Attendre",[["On attend un pote","clin"],["On lance ?","sourire"],["J'arrive !","parle"]]]];
+const RFLAT=REACTS.flatMap(c=>c[1]),RGAME=REACTS.slice(0,3),rcat=k=>REACTS.findIndex((c,i)=>k<REACTS.slice(0,i+1).reduce((n,x)=>n+x[1].length,0));
+const RSEND=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 const reactOn=()=>{try{return localStorage.getItem(REACT_KEY)!=="0"}catch(e){return true}};
 const moodOf=i=>{const m=NET.mood[i];return m&&m.until>Date.now()?m.m:null};
+const reactWait=()=>{if(Date.now()-NET.reactAt<REACT_MS){sfx.miss();return true}return false};
+/* ---- la conversation : une ligne par réaction (tous du même côté, du plus ancien au plus récent), plus « … a rejoint la salle » ---- */
+function logPush(e){NET.log.push(e);if(NET.log.length>LOG_MAX)NET.log.splice(0,NET.log.length-LOG_MAX);logPaint()}
+const logSys=t=>logPush({sys:t});
+function logPaint(){const h=NET.log.map(e=>e.sys?`<div class="rl sys">${E(e.sys)}</div>`
+    :`<div class="rl${e.me?" me":""}">${avSvg(e.av,18,e.ps)}<span><b>${E(e.me?"Toi":e.ps)}</b>${e.c>=0?`<i class="c${e.c}">${REACTS[e.c][0]}</i>`:""}<br>${E(e.t)}</span></div>`).join("");
+  document.querySelectorAll(".rlog").forEach(l=>{if(l.offsetParent===null){l.innerHTML=h;delete l.dataset.seen;return}
+    const end=l.scrollHeight-l.scrollTop-l.clientHeight<40;l.innerHTML=h;if(end||!l.dataset.seen){l.scrollTop=l.scrollHeight;l.dataset.seen=1}})}
+function logReset(){NET.log=[];document.querySelectorAll(".rlog").forEach(l=>{l.innerHTML="";delete l.dataset.seen})}
 /* la touche n'apparaît que face à au moins un autre vrai joueur encore dans la partie */
 function reactKey(on){const s=NET.s,show=!!(on!==false&&NET.open&&s&&s.p.some((p,i)=>i!==NET.me&&!p.bot&&!p.left)),pn=$("#sRPanel");$("#sRKey").hidden=!show;
   /* ordinateur : le même contenu, ouvert en permanence en bas à droite (affiché par story.css au-delà de 1024 px) */
-  if(show&&!pn.firstChild){pn.innerHTML=reactHTML(false);reactBind(pn,()=>{})}pn.hidden=!show}
+  if(show&&!pn.firstChild){pn.innerHTML=reactHTML(false);reactBind(pn,()=>{});logPaint()}pn.hidden=!show}
 function reactOff(){clearTimeout(NET.rsayT);NET.mood={};reactKey(false);root.querySelectorAll(".spf.rx,.spf.dip").forEach(e=>e.classList.remove("rx","dip"));$("#sRKey").classList.remove("idle");$("#sRPanel").classList.remove("idle");$("#sRSay").classList.add("off");kbLift()}
-/* clavier du téléphone : le volet remonte au-dessus (sur iPhone, le clavier recouvre le bas de la page sans la redimensionner) */
-function kbLift(){const v=window.visualViewport,m=$("#sModal");m.style.paddingBottom=v&&!m.hidden?Math.max(0,innerHeight-v.height-v.offsetTop)+"px":""}
-/* les 12 phrases, le champ libre et « Couper les réactions » : dans le volet (téléphone) ou dans le bloc ouvert en permanence (ordinateur) */
-function reactHTML(close){let n=0;return`<div class="rcols">${REACTS.map(([t,l],c)=>`<div class="rcol c${c}"><em>${t}</em>${l.map(r=>`<button class="sbtn" type="button" data-k="${n++}">${r[0]}</button>`).join("")}</div>`).join("")}</div>
-  <form class="rwrite"><label><input ${close?'id="rTxt" ':""}class="rtxt" type="text" maxlength="${REACT_LEN}" autocomplete="off" enterkeyhint="send" placeholder="Écris ton message…" aria-label="Ton message"><span ${close?'id="rCnt" ':""}class="rcnt">0/${REACT_LEN}</span></label>
-    <button class="sbtn gold" type="submit" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
-  <button class="rmute" ${close?'id="rMute" ':""}type="button"></button>${close?`<button class="sbtn ghost" id="sStay" type="button">Fermer</button>`:""}`}
+/* clavier du téléphone : le volet (ou le champ de la salle d'attente) remonte au-dessus */
+function kbLift(){const v=window.visualViewport,m=document.getElementById("sModal"),kb=v?Math.max(0,innerHeight-v.height-v.offsetTop):0;if(m)m.style.paddingBottom=!m.hidden&&kb?kb+"px":"";
+  const w=wEl&&wEl.querySelector(".nw-write");if(w)w.style.bottom=!w.hidden&&kb?kb+"px":""}
+/* la conversation, les 12 phrases (repliées en une ligne qui défile pendant qu'on écrit), le champ libre et « Couper les réactions » :
+   dans le volet (téléphone) ou dans le bloc ouvert en permanence (ordinateur) */
+function reactHTML(close){let n=0;return`<div class="rlog" aria-live="polite"></div><div class="rcols">${RGAME.map(([t,l],c)=>`<div class="rcol c${c}"><em>${t}</em>${l.map(r=>`<button class="rb" type="button" data-k="${n++}">${r[0]}</button>`).join("")}</div>`).join("")}</div>
+  ${close?`<div class="rchips">${RGAME.flatMap((c,ci)=>c[1].map(r=>[r[0],ci])).map(([t,ci],k)=>`<button class="rb c${ci}" type="button" data-k="${k}">${t}</button>`).join("")}</div>`:""}
+  <form class="rwrite"><label><input ${close?'id="rTxt" ':""}class="rtxt" type="text" maxlength="${REACT_LEN}" autocomplete="off" enterkeyhint="send" placeholder="Écris ton message…" aria-label="Ton message"><span class="rcnt">0/${REACT_LEN}</span></label>
+    <button class="sbtn gold" type="submit" aria-label="Envoyer">${RSEND}</button></form>
+  <div class="rfoot"><button ${close?'id="rMute" ':""}class="rmute" type="button"></button>${close?`<button class="rmute rclose" id="sStay" type="button">Fermer</button>`:""}</div>`}
 function reactBind(m,shut){const inp=m.querySelector(".rtxt"),cnt=m.querySelector(".rcnt"),mute=m.querySelector(".rmute"),label=()=>{mute.textContent=reactOn()?"Couper les réactions":"Réactiver les réactions"};label();
-  const wait=()=>{if(Date.now()-NET.reactAt<REACT_MS){sfx.miss();return true}return false};
-  m.querySelector(".rcols").onclick=e=>{const b=e.target.closest("[data-k]");if(b&&!wait()){reactSend({k:+b.dataset.k});shut()}};
-  m.querySelector(".rwrite").onsubmit=e=>{e.preventDefault();const x=inp.value.trim();if(x&&!wait()){reactSend({x});inp.value="";cnt.textContent="0/"+REACT_LEN;shut()}};
+  m.querySelectorAll(".rcols,.rchips").forEach(x=>x.onclick=e=>{const b=e.target.closest("[data-k]");if(b&&!reactWait()){reactSend({k:+b.dataset.k});shut()}});
+  m.querySelector(".rwrite").onsubmit=e=>{e.preventDefault();const x=inp.value.trim();if(x&&!reactWait()){reactSend({x});inp.value="";cnt.textContent="0/"+REACT_LEN;shut()}};
   inp.oninput=()=>{cnt.textContent=inp.value.length+"/"+REACT_LEN};
-  mute.onclick=()=>{const on=!reactOn();try{localStorage.setItem(REACT_KEY,on?"1":"0")}catch(e){}ga(on?"enligne_reactions_reactivees":"enligne_reactions_coupees");root.querySelectorAll(".rmute").forEach(x=>{x.textContent=on?"Couper les réactions":"Réactiver les réactions"})};
+  /* téléphone : pendant qu'on écrit, les phrases se replient et la conversation prend la place */
+  if(!DESK.matches){inp.onfocus=()=>{m.classList.add("typing");logPaint()};inp.onblur=()=>setTimeout(()=>{if(document.activeElement!==inp)m.classList.remove("typing")},150)}
+  mute.onclick=()=>{const on=!reactOn();try{localStorage.setItem(REACT_KEY,on?"1":"0")}catch(e){}ga(on?"enligne_reactions_reactivees":"enligne_reactions_coupees");document.querySelectorAll(".rmute:not(.rclose)").forEach(x=>{x.textContent=on?"Couper les réactions":"Réactiver les réactions"})};
   const st=m.querySelector("#sStay");if(st)st.onclick=shut}
-function reactOpen(){if(Date.now()-NET.reactAt<REACT_MS){sfx.miss();return}
-  modal(reactHTML(true),m=>reactBind(m,()=>{$("#sModal").hidden=true;kbLift()}))}
-function reactSend(o){if(!rsend({t:"react",...o}))return;NET.reactAt=Date.now();const k=$("#sRKey"),pn=$("#sRPanel");k.classList.add("idle");pn.classList.add("idle");setTimeout(()=>{k.classList.remove("idle");pn.classList.remove("idle")},REACT_MS);
-  ga("enligne_reaction",o.k!=null?{type:REACTS[o.k>>2][0],phrase:RFLAT[o.k][0]}:{type:"Mot libre"})}
+function reactOpen(){if(reactWait())return;
+  modal(reactHTML(true),m=>reactBind(m,()=>{$("#sModal").hidden=true;$("#sModal").classList.remove("rx");kbLift()}));$("#sModal").classList.add("rx");logPaint()}
+function reactSend(o){if(!rsend({t:"react",...o}))return;NET.reactAt=Date.now();
+  const idle=document.querySelectorAll("#sRKey,#sRPanel,.nwait .nw-talk,.nwait .nw-write");idle.forEach(x=>x.classList.add("idle"));setTimeout(()=>idle.forEach(x=>x.classList.remove("idle")),REACT_MS);
+  ga("enligne_reaction",o.k!=null?{type:REACTS[rcat(o.k)][0],phrase:RFLAT[o.k][0]}:{type:"Mot libre"})}
 /* tête d'un joueur redessinée avec son humeur du moment (ou revenue à la normale) ; « cache » : elle plonge dans son cadre */
-function faceOf(i){const pf=pfOf(i),p=NP()[i],m=moodOf(i);if(!pf||!p)return;const h=pf.querySelector(".nav:not(.ini),.av");
+function faceOf(i){const p=NP()[i],m=moodOf(i);if(!p)return;
+  if(!NET.open){const st=wEl&&wEl.querySelector(`.nw-seat[data-i="${i}"]`);if(st){st.querySelector(".nav").outerHTML=avSvg(p.av,56,p.ps,m);st.classList.toggle("rx",!!m)}return}
+  const pf=pfOf(i);if(!pf)return;const h=pf.querySelector(".nav:not(.ini),.av");
   if(h&&p.av&&window.YamsAvatar)h.innerHTML=YamsAvatar.svg(p.av,34,m);pf.classList.toggle("rx",!!m);pf.classList.toggle("dip",m==="cache")}
-/* réaction reçue (la mienne aussi, renvoyée par le serveur) : bulle sous la tête du joueur et expression, 2,6 s */
-function reactShow(m){const p=NP()[m.p];if(!NET.open||!p||m.p!==NET.me&&!reactOn())return;
+/* réaction reçue (la mienne aussi, renvoyée par le serveur) : une ligne dans la conversation, bulle sous la tête du joueur et expression, 2,6 s */
+function reactShow(m){const p=NP()[m.p],waiting=!NET.open&&NET.s&&NET.s.ph==="wait";if(!p||!NET.open&&!waiting||m.p!==NET.me&&!reactOn())return;
   const r=m.k!=null?RFLAT[m.k]:[String(m.x||"").slice(0,REACT_LEN),"parle"];if(!r||!r[0])return;
-  NET.mood[m.p]={m:r[1],until:Date.now()+REACT_SHOW};faceOf(m.p);setTimeout(()=>{if(NET.open)faceOf(m.p)},REACT_SHOW+50);
+  logPush({ps:p.ps,av:p.av,me:m.p===NET.me,t:r[0],c:m.k!=null?rcat(m.k):-1});
+  NET.mood[m.p]={m:r[1],until:Date.now()+REACT_SHOW};faceOf(m.p);setTimeout(()=>{if(NET.open||NET.s&&NET.s.ph==="wait")faceOf(m.p)},REACT_SHOW+50);
+  if(m.p!==NET.me)sfx.light();
+  if(waiting){const b=wEl.querySelector(".nw-rsay"),st=wEl.querySelector(`.nw-seat[data-i="${m.p}"]`),box=wEl.querySelector(".nw-box");if(!st)return;
+    b.querySelector("p").innerHTML=`${E(m.p===NET.me?"Toi":p.ps)} : <b>${E(r[0])}</b>`;b.classList.remove("off");
+    const z=box.getBoundingClientRect(),h=st.querySelector(".nav").getBoundingClientRect(),x=h.left+h.width/2-z.left,w=b.offsetWidth,l=Math.max(0,Math.min(x-24,z.width-w));
+    b.style.top=(h.bottom-z.top+10)+"px";b.style.left=l+"px";b.style.setProperty("--ax",Math.max(6,Math.min(x-l-9,w-24))+"px");
+    clearTimeout(NET.rsayT);NET.rsayT=setTimeout(()=>b.classList.add("off"),REACT_SHOW);return}
   const b=$("#sRSay"),pf=pfOf(m.p);b.querySelector("p").innerHTML=`${E(p.ps)} : <b>${E(r[0])}</b>`;b.classList.remove("off");
   /* la bulle se cale sous la tête : sa pointe vise le milieu de l'avatar, sans sortir du tapis */
   if(pf){const z=$("#sZone").getBoundingClientRect(),h=pf.getBoundingClientRect(),x=h.left+h.width/2-z.left,w=b.offsetWidth;
     /* ordinateur : les cartes joueur sont de chaque côté du tapis, la bulle sort juste sous la carte de celui qui parle */
     const desk=DESK.matches,l=desk?(h.left<z.left?h.left-z.left:h.right-z.left-w):Math.max(12,Math.min(x-24,z.width-12-w));
     b.style.top=desk?(h.bottom-z.top+12)+"px":"";b.style.left=l+"px";b.style.setProperty("--ax",Math.max(6,Math.min(x-l-9,w-24))+"px")}
-  clearTimeout(NET.rsayT);NET.rsayT=setTimeout(()=>b.classList.add("off"),REACT_SHOW);if(m.p!==NET.me)sfx.light()}
+  clearTimeout(NET.rsayT);NET.rsayT=setTimeout(()=>b.classList.add("off"),REACT_SHOW)}
 
 /* pour les tests automatiques : image de partage d'un résultat en ligne */
 try{window.__yamsResultImg=resultImage}catch(e){}

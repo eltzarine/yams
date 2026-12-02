@@ -68,6 +68,16 @@ lb.send({ t: "quick" });
 ok(await until(() => lb.msgs.some(m => m.t === "go" && m.room === room && m.deja)), "partie rapide : on rejoint la salle déjà ouverte");
 const rb = await client("/ws/room?id=" + room, b.token);
 ok(await until(() => ra.s.p.length === 2 && rb.me === 1), "deuxième joueur ajouté (vu par l'hôte)");
+/* réactions dès la salle d'attente : les 3 phrases de l'attente (12 à 14) et le mot libre */
+{
+  const rs = c => c.msgs.filter(m => m.t === "r");
+  await until(() => rb.s && rb.s.ph === "wait");
+  rb.send({ t: "react", k: 12 });
+  ok(await until(() => rs(ra).length === 1) && rs(ra)[0].p === 1 && rs(ra)[0].k === 12 && ra.s.ph === "wait", "salle d'attente : réaction relayée (phrase de l'attente)");
+  ra.send({ t: "react", k: 15 });
+  await wait(150); ok(!rs(rb).some(m => m.k === 15), "salle d'attente : numéro au-delà des 15 phrases ignoré");
+  ra.msgs = ra.msgs.filter(m => m.t !== "r"); rb.msgs = rb.msgs.filter(m => m.t !== "r");
+}
 await wait(3500);
 ok(ra.s.ph === "wait", "pas de chrono : la salle attend toujours au bout de 30 s (3 s ici)");
 ra.send({ t: "ready", b: true });

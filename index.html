@@ -1434,6 +1434,8 @@ function quip(k,v,gotPrime){
   return rnd(J[k]);
 }
 let toastT=0;
+/* vibration : jamais tant qu'un volet est ouvert (volets de l'accueil, volets du combat et du jeu en ligne, champ de la salle d'attente) */
+function buzz(p){if(document.querySelector(".sheet.open,#sModal:not([hidden]),.nwait .nw-write:not([hidden])"))return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 function toast(msg){
   let t=document.getElementById("toast");
   if(!t){t=document.createElement("div");t.id="toast";t.className="toast";t.setAttribute("role","status");document.body.appendChild(t)}
@@ -1757,7 +1759,7 @@ function openArcadeDraw(names,opt){opt=opt||{};
         ${n>2?`<div class="ord">${order.map((y,i)=>`<span><b>${i+1}</b>${nm(y)}</span>`).join("")}</div>`:""}
         ${opt.manual?`<div class="abtns"><button class="go" id="rlGo">C’est parti</button><button class="again" id="rlAgain">Relancer</button></div>`
           :`<div class="abar" style="--t:${HOLD}ms"><i></i></div>`}`;
-      fanfare();try{navigator.vibrate&&navigator.vibrate([60,40,120])}catch(e){}
+      fanfare();buzz([60,40,120]);
       if(opt.manual){res.querySelector("#rlGo").onclick=close;res.querySelector("#rlAgain").onclick=spin;res.querySelector("#rlGo").focus({preventScroll:true})}
       else at(close,HOLD);
     },t);
@@ -2669,7 +2671,7 @@ async function startScan(sh,done){
         else{const w=vid.videoWidth,h=vid.videoHeight,k=Math.min(1,640/Math.max(w,h));cv.width=w*k|0;cv.height=h*k|0;cx.drawImage(vid,0,0,cv.width,cv.height);
           const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:"dontInvert"});txt=r&&r.data}}catch(e){}
       busy=false;
-      if(txt){const c=codeFromQR(txt);if(c){if(navigator.vibrate)navigator.vibrate(60);done(c)}else toast("Ce QR code n’est pas une partie de Yam’s")}};
+      if(txt){const c=codeFromQR(txt);if(c){buzz(60);done(c)}else toast("Ce QR code n’est pas une partie de Yam’s")}};
     tick();
   }catch(e){stopScan();toast(e&&e.name==="NotAllowedError"?"Accès à la caméra refusé : entre le code":"Caméra indisponible : entre le code")}
 }
@@ -3020,7 +3022,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
     if(k==="yams")lvl="super";else if(k==="grande"||k==="carre"||k==="full")lvl="heavy";else if(k==="petite"||p>=25)lvl="medium";else if(p>=18)lvl="light";
     ring[lvl]();if(lvl==="tap")return;
     if(lvl!=="light"&&splashEl){splashEl.classList.remove("shake","shake2");void splashEl.offsetWidth;splashEl.classList.add(lvl==="super"?"shake2":"shake")}
-    if(navigator.vibrate)try{navigator.vibrate(lvl==="super"?[30,40,30,40,80]:lvl==="heavy"?[30,40,60]:30)}catch(e){}
+    buzz(lvl==="super"?[30,40,30,40,80]:lvl==="heavy"?[30,40,60]:30);
     if(lvl==="super")setTimeout(()=>bandeau("Super combo","Yam's !"),300);else if(lvl==="heavy")setTimeout(()=>bandeau(LABEL[k]||"","Combo !"),250)};
   /* chocs repérés en suivant chaque dé : grosse perte de vitesse d'une mise à jour à l'autre = il a tapé quelque chose */
   const track={};let hooked=false;
@@ -3063,7 +3065,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
   const newTurn=()=>{prevFull=turnFull;streakDone=turnBest>=25?streakDone+1:0;kept=false;turnBest=0;turnFull=false};
   /* défi réussi : post-it vert, jingle, puis le défi suivant arrive sur un nouveau post-it */
   const validate=()=>{const n=prog.n;prog.n=Math.min(20,n+1);store();
-    if(prog.n===1)unlock(true);if(navigator.vibrate)navigator.vibrate([40,60,90]);
+    if(prog.n===1)unlock(true);buzz([40,60,90]);
     if(post){post.classList.remove("new");post.classList.add("ok");post.innerHTML=`<small>Défi ${n+1}/20</small><b>Réussi ✓</b> ${DEFIS[n][0]}`}
     clearTimeout(postT);postT=setTimeout(()=>paintPost(true),2600);
     setTimeout(()=>say(n===0?"Défi réussi ! Entre au Yam’s Club":`Défi ${n+1} réussi !`,true),0);
@@ -3085,7 +3087,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
     const rs=box.getRollResults()[0];
     const p=rs?box.reroll(rs.rolls.filter(r=>ids.includes(r.rollId)),{remove:true}):box.roll("5dpip");
     p.then(()=>{live().forEach(d=>{if(ids.includes(d.config.rollId)&&isBroken(d))broken.add(d.config.rollId)});
-      if(broken.size){pending=ids;sfx.broken();if(navigator.vibrate)navigator.vibrate(60);ga("lancer_casse",{lancer:throws+1,des:ids.length,casses:broken.size})}
+      if(broken.size){pending=ids;sfx.broken();buzz(60);ga("lancer_casse",{lancer:throws+1,des:ids.length,casses:broken.size})}
       else{pending=null;throws++;visitThrows++;ga("lancer_accueil",{lancer:throws,des:ids.length,total:bumpTotal(),defi:Math.min(20,prog.n+1)});if(throws>=3)return endTurn();showBest()}})
      .catch(()=>{}).finally(()=>{busy=false;draw()})};
   /* bouton haut-parleur : couper / remettre le son */
