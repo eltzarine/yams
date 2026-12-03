@@ -259,6 +259,14 @@ for (let n = 0; n < 13; n++) {
 }
 ok(await until(() => solo.s.ph === "end", 10000), "fin de partie après 13 tours chacun");
 ok(Object.keys(solo.s.p[0].sc).length === 13 && Object.keys(solo.s.p[1].sc).length === 13, "13 cases remplies pour chacun");
+/* le robot montre ses dés gardés (hold) avant chaque relance, et ce sont bien eux qui restent */
+{ const st = solo.msgs.filter(m => m.t === "s").map(m => m.s); let n = 0, bad = 0;
+  st.forEach((x, i) => { if (!x.ev || x.ev.k !== "roll" || x.ev.p !== 1 || x.th < 2) return; n++;
+    const hd = st.slice(0, i).reverse().find(y => y.ev), cnt = a => a.reduce((c, v) => (c[v] = (c[v] || 0) + 1, c), {});
+    const kept = cnt(x.h), had = cnt(hd ? hd.v : []), now = cnt(x.v);
+    if (!hd || hd.ev.k !== "hold" || hd.ev.p !== 1 || JSON.stringify(hd.h) !== JSON.stringify(x.h) || hd.th !== x.th - 1
+      || Object.keys(kept).some(v => kept[v] > (had[v] || 0) || kept[v] > (now[v] || 0))) bad++; });
+  ok(n > 0 && bad === 0, `robot : dés gardés montrés avant chaque relance (${n} relances, ${bad} sans)`); }
 ok(solo.s.ev.k === "end" && solo.s.ev.rank.length === 2, "classement de fin envoyé");
 await wait(500);
 ok(!(await fw()).some(w => w.body.writes.some(x => /classement_enligne/.test(x.update.name) && x.update.fields.pseudo.stringValue === c.ps)), "partie contre le robot : ne compte pas au classement");

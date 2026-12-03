@@ -21,6 +21,7 @@ export const BEAT_MS = 5000;    // en salle d'attente, on revérifie qui est enc
 export const VS_MS = 13500;     // écran VS + tirage « Qui commence ? » + « Ready ? Fight ! » avant le premier tour
 export const NEXT_MS = 1800;    // pause après une case inscrite (le coup s'affiche chez tout le monde)
 export const BOT_MS = 3200;     // entre deux lancers du robot (le temps de voir ses dés rouler chez tout le monde)
+export const BOT_HOLD_MS = 1000; // le robot montre les dés qu'il garde (en bleu chez tout le monde), puis relance les autres
 export const REACT_MS = 5000;   // une réaction toutes les 5 s par joueur
 export const REACT_N = 15, REACT_LEN = 40; // phrases toutes faites (12 en jeu + 3 en salle d'attente : numéro), ou mot libre de 40 caractères au plus
 export const MAX_P = 4, ROUNDS = 13;
@@ -251,7 +252,7 @@ export class Room extends DurableObject {
   }
   turn(extra) {
     const s = this.s, t = Date.now();
-    s.th = 0; s.v = []; s.h = []; s.ext = false;
+    s.th = 0; s.v = []; s.h = []; s.ext = false; s.bk = null;
     s.dl = t + extra + ms(TURN_MS);
     s.bot = s.p[s.cur].ab ? t + extra + ms(1200) : 0;
   }
@@ -303,9 +304,13 @@ export class Room extends DurableObject {
     const s = this.s, pl = s.p[s.cur];
     if (s.ms) { if (s.th === 0) this.msRoll(dice(5)); else s.bot = 0; return; }
     if (s.th === 0) { this.roll(dice(5), []); s.bot = Date.now() + ms(BOT_MS); return; }
+    /* relance des dés qu'il vient de garder (montrés au coup d'avant) */
+    if (s.bk) { const keep = s.bk; s.bk = null; this.roll([...keep, ...dice(5 - keep.length)], keep); s.bot = Date.now() + ms(BOT_MS); return; }
     const keep = s.th >= 3 ? null : botKeep(s.v, pl.sc);
     if (keep === null || keep.length === 5) { s.bot = 0; return this.pick(botPick(pl.sc, s.v)); }
-    this.roll([...keep, ...dice(5 - keep.length)], keep); s.bot = Date.now() + ms(BOT_MS);
+    /* comme un joueur : d'abord les dés gardés (en bleu chez tout le monde), puis le lancer des autres. Sans ça, les dés
+       en bleu étaient ceux gardés au lancer d'avant : le robot semblait relancer ses dés bloqués et garder les autres. */
+    s.h = keep; s.bk = keep; s.ev = { k: "hold", p: s.cur }; s.bot = Date.now() + ms(BOT_HOLD_MS);
   }
   async alarm() {
     const s = this.s; if (!s) return;
