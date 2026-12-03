@@ -14,7 +14,8 @@ window.YAMS_NOEL=(function(){var s="";try{s=new Intl.DateTimeFormat("en-CA",{tim
    post-it de l'entrée (yams_wanted_apercu). Pendant l'aperçu, la déco de Noël s'efface (le boss de Noël reste jouable). */
 window.YAMS_WANTED=(function(){var s="";try{s=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}catch(e){}
   if(s.slice(0,7)==="2027-01")return true;
-  try{if(localStorage.getItem("yams_wanted_apercu")==="1"&&s<"2027-01-01")return true}catch(e){}
+  /* aperçu (5 taps sur le post-it) désactivé pour tout le monde le 4 déc. 2026 : la clé est effacée des téléphones */
+  try{localStorage.removeItem("yams_wanted_apercu");localStorage.removeItem("yams_wanted_intro")}catch(e){}
   return false})();
 /* déco de Noël (logo avec le sapin, fond de l'accueil en laine rouge) : dès le 29 novembre, jusqu'au 31 décembre */
 window.YAMS_DECO=!window.YAMS_WANTED&&window.YAMS_NOEL||!window.YAMS_WANTED&&(function(){try{var s=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());return s>="2026-11-29"&&s<="2026-12-31"}catch(e){return false}})();
@@ -1256,7 +1257,7 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
   <div class="postit" id="postit" aria-live="polite"><small>Défi de la semaine</small>Fais <b>20 pts</b> en 3 lancers pour entrer</div>
   <script>/* secret : 5 taps sur le post-it (en moins de 3 s) ouvrent l'aperçu de la saison Wanted (janvier) avant l'heure ; 5 taps de plus le referment */
   (function(){var p=document.getElementById("postit"),n=0,t0=0,d="";try{d=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}catch(_){}
-    if(!p||d>="2027-01-01")return;p.classList.add("tap");
+    if(!p||d>="2027-01-01"||!window.YAMS_WANTED_APERCU)return;p.classList.add("tap"); /* aperçu désactivé (YAMS_WANTED_APERCU non défini) */
     p.addEventListener("click",function(e){e.stopPropagation();var now=Date.now();if(now-t0>3000)n=0;t0=now;if(++n<5)return;n=0;
       var on=false;try{on=localStorage.getItem("yams_wanted_apercu")==="1";on?localStorage.removeItem("yams_wanted_apercu"):localStorage.setItem("yams_wanted_apercu","1");localStorage.removeItem("yams_wanted_intro")}catch(_){return}
       try{if(window.gtag)gtag("event","wanted_apercu",{ouvert:on?"non":"oui"})}catch(_){}

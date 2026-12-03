@@ -54,7 +54,7 @@ const who = req => ({ uid: req.headers.get("x-uid") || null, ps: dec(req.headers
    Clé de saison des primes : « apercu » en décembre 2026 (essais avec l'aperçu débloqué), « 2027-01 » en janvier 2027,
    rien ensuite (plus de primes). Une fiche d'une autre clé repart à 5 : tout le monde repart à 5 le 1er janvier. */
 export const parisDay = (t = Date.now()) => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t)); } catch (e) { return new Date(t).toISOString().slice(0, 10); } };
-export const primeSeason = (t = Date.now(), env = {}) => { const d = env.WANTED_DAY || parisDay(t); return d < "2027-01-01" ? "apercu" : d < "2027-02-01" ? "2027-01" : null; };
+export const primeSeason = (t = Date.now(), env = {}) => { const d = env.WANTED_DAY || parisDay(t); return d < "2027-01-01" ? (env.WANTED_APERCU === "1" ? "apercu" : null) : d < "2027-02-01" ? "2027-01" : null; }; // aperçu de décembre désactivé (WANTED_APERCU=1 pour les tests)
 export const wantedLive = (t = Date.now(), env = {}) => primeSeason(t, env) === "2027-01";
 const dayN = d => Math.floor(Date.parse(d + "T12:00:00Z") / 864e5);
 /* prime actuelle d'une fiche : 5 si elle est d'une autre saison ; sous 3, +1 par jour passé depuis la dernière mise à jour (jusqu'à 3) */
@@ -171,7 +171,7 @@ export class Room extends DurableObject {
         return accept101(client);
       }
       s.p.push({ uid: me.uid, ps: me.ps, av: me.av, sc: {}, ab: false, bot: false, rdy: false });
-      if (me.w) s.w = true;
+      if (me.w && (wantedLive(Date.now(), this.env) || this.env.WANTED_APERCU === "1")) s.w = true; // aperçu de décembre désactivé (sauf WANTED_APERCU=1, tests) : seulement en janvier 2027
       if (s.ph === "new") { s.ph = "wait"; s.until = Date.now() + ms(LOBBY_MS); }
       i = s.p.length - 1;
       s.ev = { k: "join", p: i };
