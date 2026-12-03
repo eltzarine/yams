@@ -1,5 +1,5 @@
 /* Yam's Club — service worker (installation + hors connexion) */
-const VERSION = "yams-v150";
+const VERSION = "yams-v151";
 const SHELL = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const SHELL = [
   "./qrcode.js",
   "./avatars.js",
   "./noel.js",
+  "./wanted.js",
   "./logo-noel.webp",
   "./jsqr.js",
   "./webauthn.js",

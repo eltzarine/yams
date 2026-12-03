@@ -5,7 +5,9 @@
      reprise de la partie si le joueur revient. L'état est gardé dans le stockage de l'objet : rien ne dépend d'un téléphone.
    Le joueur qui a la main lance ses dés 3D sur son téléphone et envoie les valeurs ; le serveur vérifie, compte les points
    et prévient tout le monde. Le robot tire ses dés ici.
-   Réactions (chambrer, bravo, se vanter, ou un mot libre) : simplement relayées aux téléphones de la salle, jamais gardées. */
+   Réactions (chambrer, bravo, se vanter, ou un mot libre) : simplement relayées aux téléphones de la salle, jamais gardées.
+   Saison Wanted (janvier 2027, ou aperçu débloqué sur un téléphone de la salle : s.w) : chaque joueur a une prime (jetons) ;
+   le gagnant encaisse 1 de la prime de chaque adversaire, et une égalité se départage en mort subite (un lancer chacun). */
 import { DurableObject } from "cloudflare:workers";
 import { SignJWT, importPKCS8 } from "jose";
 import { ALL, pts, total, botKeep, botPick, within, dice, results } from "./regles.js";
@@ -22,6 +24,9 @@ export const BOT_MS = 3200;     // entre deux lancers du robot (le temps de voir
 export const REACT_MS = 5000;   // une réaction toutes les 5 s par joueur
 export const REACT_N = 15, REACT_LEN = 40; // phrases toutes faites (12 en jeu + 3 en salle d'attente : numéro), ou mot libre de 40 caractères au plus
 export const MAX_P = 4, ROUNDS = 13;
+export const MS_NEXT = 2600;    // mort subite : le temps de voir le total d'un lancer avant le joueur suivant
+export const MS_INTRO = 2500;   // mort subite : bandeau « Égalité ! Mort subite » avant le premier lancer
+export const PRIME0 = 5, PRIME_MIN = 3; // prime de départ ; à moins de 3, elle remonte de 1 par jour jusqu'à 3
 const STAGES = ["parvis", "eglise", "noel"];
 const KEEP_END = 3600000;       // une partie finie est effacée au bout d'une heure
 /* tests : NET_SCALE=0.1 fait tout passer 10 fois plus vite */
@@ -44,7 +49,21 @@ const log = (k, o) => { try { console.log(JSON.stringify({ k, ...o })); } catch 
 /* mot libre d'une réaction : une seule ligne, sans caractères de contrôle, 40 caractères au plus */
 const okTxt = x => typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim().slice(0, REACT_LEN) : "";
 const same = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
-const who = req => ({ uid: req.headers.get("x-uid") || null, ps: dec(req.headers.get("x-pseudo")), av: req.headers.get("x-av") || null });
+const who = req => ({ uid: req.headers.get("x-uid") || null, ps: dec(req.headers.get("x-pseudo")), av: req.headers.get("x-av") || null, w: req.headers.get("x-w") === "1" });
+/* ---------- saison Wanted ----------
+   Clé de saison des primes : « apercu » en décembre 2026 (essais avec l'aperçu débloqué), « 2027-01 » en janvier 2027,
+   rien ensuite (plus de primes). Une fiche d'une autre clé repart à 5 : tout le monde repart à 5 le 1er janvier. */
+export const parisDay = (t = Date.now()) => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t)); } catch (e) { return new Date(t).toISOString().slice(0, 10); } };
+export const primeSeason = (t = Date.now(), env = {}) => { const d = env.WANTED_DAY || parisDay(t); return d < "2027-01-01" ? "apercu" : d < "2027-02-01" ? "2027-01" : null; };
+export const wantedLive = (t = Date.now(), env = {}) => primeSeason(t, env) === "2027-01";
+const dayN = d => Math.floor(Date.parse(d + "T12:00:00Z") / 864e5);
+/* prime actuelle d'une fiche : 5 si elle est d'une autre saison ; sous 3, +1 par jour passé depuis la dernière mise à jour (jusqu'à 3) */
+export function primeOf(f, season, today) {
+  if (!f || f.primeS !== season || !Number.isInteger(f.prime)) return PRIME0;
+  let p = Math.max(0, f.prime);
+  if (p < PRIME_MIN && f.primeAt) p = Math.min(PRIME_MIN, p + Math.max(0, dayN(today) - dayN(f.primeAt)));
+  return p;
+}
 
 /* ======================= Lobby ======================= */
 export class Lobby extends DurableObject {
@@ -152,6 +171,7 @@ export class Room extends DurableObject {
         return accept101(client);
       }
       s.p.push({ uid: me.uid, ps: me.ps, av: me.av, sc: {}, ab: false, bot: false, rdy: false });
+      if (me.w) s.w = true;
       if (s.ph === "new") { s.ph = "wait"; s.until = Date.now() + ms(LOBBY_MS); }
       i = s.p.length - 1;
       s.ev = { k: "join", p: i };
@@ -174,6 +194,7 @@ export class Room extends DurableObject {
   pub(on) {
     const s = this.s;
     return { id: s.id, ph: s.ph, until: s.until, cur: s.cur, rd: s.rd, th: s.th, v: s.v, h: s.h, dl: s.dl, ext: !!s.ext, h0: s.h0 || 0, dw: s.dw || 0, stage: s.stage, seq: s.seq, ev: s.ev,
+      w: !!s.w, ms: s.ms || null, msw: s.msw ?? null, pr: s.pr || null,
       p: s.p.map(x => ({ ps: x.ps, av: x.av, sc: x.sc, ab: x.ab, bot: x.bot, left: !!x.left, rdy: !!x.rdy, on: x.bot || on.has(x.uid), tot: total(x.sc) })) };
   }
   broadcast(sync) {
@@ -189,9 +210,15 @@ export class Room extends DurableObject {
     const rank = s.ph === "end" && !s.ranked && (s.h0 || 0) >= 2;
     if (rank) s.ranked = true;
     /* fin d'une partie qui a vraiment commencé : sa fiche part dans la même écriture que le classement */
+    /* saison Wanted : les primes sont lues (une lecture par joueur) et calculées avant d'annoncer la fin, pour que chaque
+       téléphone affiche tout de suite le passage des primes ; elles partent ensuite avec le classement */
+    let res = rank ? results(s) : [], primes = null;
+    if (rank && s.w && !(s.ev && s.ev.abandon)) {
+      try { primes = await primesDe(this.env, s, res); if (primes) s.pr = primes.pub; } catch (e) { console.log("primes", e && e.message); }
+    }
     const fiche = s.ph === "end" && s.t0 && !s.logged ? (s.logged = true, ficheDe(s, rank)) : null;
     await this.ctx.storage.put("s", s);
-    if (rank || fiche) this.ctx.waitUntil(rankWrite(this.env, rank ? results(s) : [], fiche).catch(e => console.log("classement", e && e.message)));
+    if (rank || fiche) this.ctx.waitUntil(rankWrite(this.env, res, fiche, primes).catch(e => console.log("classement", e && e.message)));
     await this.schedule();
     this.broadcast();
     if (lobby) await this.toLobby();
@@ -204,13 +231,14 @@ export class Room extends DurableObject {
     const s = this.s; let t = 0;
     if (s.ph === "wait") t = Math.min(s.until, Date.now() + ms(BEAT_MS));
     else if (s.ph === "seul") t = Date.now() + 50; // ancienne phase « seul » : on repasse en salle d'attente
-    else if (s.ph === "play") t = s.bot || s.dl;
+    else if (s.ph === "play") t = s.nx || s.bot || s.dl;
     else if (s.ph === "end") t = s.end + KEEP_END;
     if (t) await this.ctx.storage.setAlarm(Math.max(t, Date.now() + 50)); else await this.ctx.storage.deleteAlarm();
   }
   start() {
     const s = this.s;
     s.ph = "play"; s.stage = STAGES[crypto.getRandomValues(new Uint8Array(1))[0] % STAGES.length];
+    if (wantedLive(Date.now(), this.env)) s.w = true;
     s.h0 = s.p.filter(x => !x.bot).length; // joueurs humains au départ (le classement ne compte que les parties à 2 humains ou plus)
     s.t0 = Date.now(); // début de la partie (fiche parties_enligne)
     /* qui commence : tiré au sort à chaque partie. L'ordre de la salle tourne pour que le gagnant joue en premier
@@ -230,15 +258,38 @@ export class Room extends DurableObject {
   next() {
     const s = this.s;
     s.cur++; if (s.cur >= s.p.length) { s.cur = 0; s.rd++; }
-    if (s.rd > ROUNDS) return this.finish();
+    if (s.rd > ROUNDS) return this.msStart() || this.finish();
     /* plus personne de vivant à la table : on arrête là */
     if (this.humans().every(x => x.ab) && !this.humans().some(x => this.online().has(x.uid))) return this.finish(true);
     this.turn(ms(NEXT_MS));
   }
+  /* saison Wanted : égalité au meilleur total entre joueurs restés jusqu'au bout (2 humains ou plus au départ) → mort subite.
+     Chaque ex æquo lance une fois les 5 dés (dans l'ordre de la partie), le plus gros total gagne ; encore égalité : on relance. */
+  msStart() {
+    const s = this.s; if (!s.w || (s.h0 || 0) < 2 || s.ms) return false;
+    const cand = s.p.map((x, i) => i).filter(i => !s.p[i].bot && !s.p[i].left);
+    if (cand.length < 2) return false;
+    const top = Math.max(...cand.map(i => total(s.p[i].sc))), q = cand.filter(i => total(s.p[i].sc) === top);
+    if (q.length < 2) return false;
+    s.rd = ROUNDS + 1; s.ms = { q, r: {}, n: 1 }; s.cur = q[0]; this.turn(ms(NEXT_MS + MS_INTRO));
+    s.ev = { k: "ms", n: 1, last: s.ev && s.ev.k === "pick" ? s.ev : null };
+    log("mort_subite", { salle: s.id, joueurs: q.map(i => s.p[i].ps).join(", "), total: top });
+    return true;
+  }
+  /* un lancer de mort subite : on note le total, le joueur suivant joue après MS_NEXT */
+  msRoll(v, tr) { const s = this.s; this.roll(v, [], tr); s.ms.r[s.cur] = v.reduce((a, b) => a + b, 0); s.ev.ms = s.ms.r[s.cur]; s.bot = 0; s.nx = Date.now() + ms(MS_NEXT); }
+  msNext() {
+    const s = this.s, m = s.ms; s.nx = 0;
+    const nxt = m.q.find(i => m.r[i] == null);
+    if (nxt != null) { s.cur = nxt; this.turn(ms(300)); s.ev = { k: "msturn", p: nxt }; return; }
+    const best = Math.max(...m.q.map(i => m.r[i])), w = m.q.filter(i => m.r[i] === best);
+    if (w.length === 1) { s.msw = w[0]; s.msr = m.r; return this.finish(); }
+    s.ms = { q: w, r: {}, n: m.n + 1, prev: m.r }; s.cur = w[0]; this.turn(ms(NEXT_MS + MS_INTRO)); s.ev = { k: "ms", n: s.ms.n, again: true };
+  }
   finish(abandon) {
-    const s = this.s; s.ph = "end"; s.end = Date.now(); s.bot = 0; s.dl = 0;
-    const rank = s.p.map((x, i) => ({ i, t: total(x.sc) })).sort((a, b) => b.t - a.t);
-    s.ev = { k: "end", rank: rank.map(r => r.i), abandon: !!abandon, last: s.ev && s.ev.k === "pick" ? s.ev : null };
+    const s = this.s; s.ph = "end"; s.end = Date.now(); s.bot = 0; s.dl = 0; s.nx = 0;
+    const rank = s.p.map((x, i) => ({ i, t: total(x.sc) })).sort((a, b) => (b.i === s.msw) - (a.i === s.msw) || b.t - a.t);
+    s.ev = { k: "end", rank: rank.map(r => r.i), abandon: !!abandon, last: s.ev && s.ev.k === "pick" ? s.ev : null, ...(s.msw != null ? { msw: s.msw, msr: s.msr } : {}) };
     log("fin", { salle: s.id, abandon: !!abandon, scores: s.p.map(x => x.ps + " " + total(x.sc)).join(", ") });
   }
   roll(v, h, tr) { const s = this.s; s.v = v; s.h = h; s.th++; s.ev = { k: "roll", p: s.cur, th: s.th }; if (tr) s.ev.tr = { f: tr.f, w: tr.w, h: tr.h, k: tr.k }; }
@@ -250,6 +301,7 @@ export class Room extends DurableObject {
   /* un coup du robot : lancer, ou inscrire la meilleure case */
   botStep() {
     const s = this.s, pl = s.p[s.cur];
+    if (s.ms) { if (s.th === 0) this.msRoll(dice(5)); else s.bot = 0; return; }
     if (s.th === 0) { this.roll(dice(5), []); s.bot = Date.now() + ms(BOT_MS); return; }
     const keep = s.th >= 3 ? null : botKeep(s.v, pl.sc);
     if (keep === null || keep.length === 5) { s.bot = 0; return this.pick(botPick(pl.sc, s.v)); }
@@ -270,6 +322,7 @@ export class Room extends DurableObject {
     if (s.ph === "end" && t >= s.end + KEEP_END - 20) { await this.ctx.storage.deleteAll(); this.s = null; return; }
     if (s.ph !== "play") return this.schedule();
     const pl = s.p[s.cur];
+    if (s.nx) { if (t >= s.nx - 20) { this.msNext(); return this.commit(); } return this.schedule(); }
     if (s.bot && t >= s.bot - 20) { this.botStep(); return this.commit(); }
     if (!pl.ab && t >= s.dl - 20) {
       /* 30 s écoulées : le joueur passe absent, le robot finit son tour (avec les dés déjà sortis) */
@@ -295,6 +348,10 @@ export class Room extends DurableObject {
         /* n = numéro du lancer dans le tour. Un lancer déjà reçu, renvoyé après une coupure : on confirme, sans le rejouer.
            Un lancer en avance (le précédent s'est perdu) est refusé : le téléphone se recale sur le serveur. */
         if (mine && m.n != null && m.n === s.th && same(m.v, s.v)) return this.nack(ws, true);
+        if (s.ms) { /* mort subite : un seul lancer, les 5 dés */
+          if (!mine || s.th > 0 || s.nx || !okVals(m.v)) return this.nack(ws, false, m);
+          this.msRoll(m.v, okTr(m.tr) ? m.tr : null); return this.commit();
+        }
         if (mine && m.n != null && m.n !== s.th + 1) return this.nack(ws, false, m);
         if (!mine || s.th >= 3 || !okVals(m.v) || !okHeld(m.h)) return this.nack(ws, false, m);
         const h = s.th === 0 ? [] : m.h;
@@ -303,13 +360,14 @@ export class Room extends DurableObject {
         this.bonus(); this.roll(m.v, h, okTr(m.tr) ? m.tr : null); return this.commit();
       }
       case "hold": {
-        if (!mine || !s.th || !okHeld(m.h) || !within(m.h, s.v)) return;
+        if (!mine || s.ms || !s.th || !okHeld(m.h) || !within(m.h, s.v)) return;
         this.bonus(); s.h = m.h; s.ev = { k: "hold", p: i }; return this.commit();
       }
       case "pick": {
         /* case déjà inscrite pour ce round, renvoyée après une coupure : on confirme. Si le serveur n'a pas reçu
            le dernier lancer (n = nombre de lancers vus par le joueur), la case est refusée : pas de points sur d'anciens dés. */
         if (m.rd != null && pl.lp && pl.lp.rd === m.rd && pl.lp.k === m.k) return this.nack(ws, true);
+        if (s.ms) return this.nack(ws, false, m);
         if (mine && m.n != null && m.n !== s.th) return this.nack(ws, false, m);
         if (!mine || !s.th || !ALL.includes(m.k) || pl.sc[m.k] != null) return this.nack(ws, false, m);
         this.pick(m.k); return this.commit();
@@ -347,6 +405,11 @@ export class Room extends DurableObject {
         }
         if (s.ph === "play") {
           pl.ab = true; pl.left = true; s.ev = { k: "absent", p: i }; log("quitte", { salle: s.id, ps: pl.ps, rd: s.rd });
+          if (s.ms && s.ms.q.includes(i)) { /* parti pendant la mort subite : il perd, les autres continuent (seul restant : il gagne) */
+            s.ms.q = s.ms.q.filter(x => x !== i); delete s.ms.r[i];
+            if (s.ms.q.length === 1) { s.msw = s.ms.q[0]; s.msr = s.ms.r; this.finish(); return this.commit(); }
+            if (i === s.cur && !s.nx) { s.nx = Date.now() + ms(300); s.bot = 0; }
+          } else
           if (i === s.cur && !s.bot) s.bot = Date.now() + ms(600);
           if (this.humans().every(x => x.left)) this.finish(true);
           return this.commit();
@@ -397,14 +460,36 @@ async function fsToken(env) {
   const d = await r.json(); if (!d.access_token) throw new Error("jeton " + r.status);
   fsTok = { t: d.access_token, exp: Date.now() + (d.expires_in || 3600) * 1000 }; return fsTok.t;
 }
-export async function rankWrite(env, res, fiche) {
+const fsDoc = env => { const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || "{}"), proj = env.FIREBASE_PROJECT || sa.project_id; return `projects/${proj}/databases/(default)/documents`; };
+/* ======================= Primes (saison Wanted) =======================
+   classement_enligne/{uid} : prime (entier), primeAt (jour de Paris de la dernière mise à jour), primeS (clé de saison).
+   Fin d'une partie classée : une lecture par joueur humain (batchGet), puis le gagnant encaisse 1 de la prime de chaque
+   adversaire qui en a encore (un perdant à 0 ne donne rien). Quitter la partie = perdant. pub = { place: { a: avant, n: après } }. */
+export async function primesDe(env, s, res) {
+  const season = primeSeason(Date.now(), env); if (!season) return null;
+  const wins = res.filter(r => r.win); if (wins.length !== 1) return null;
+  const tok = await fsToken(env); if (!tok) return null;
+  const doc = fsDoc(env), today = env.WANTED_DAY || parisDay();
+  const r = await fetch(`${env.FS_BASE || "https://firestore.googleapis.com/v1"}/${doc}:batchGet`, { method: "POST",
+    headers: { authorization: "Bearer " + tok, "content-type": "application/json" },
+    body: JSON.stringify({ documents: res.map(x => `${doc}/classement_enligne/${x.uid}`), mask: { fieldPaths: ["prime", "primeAt", "primeS"] } }), signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error("lecture primes " + r.status);
+  let got = []; try { got = await r.json(); } catch (e) { got = []; }
+  const fiches = {}; (Array.isArray(got) ? got : []).forEach(g => { if (g && g.found) { const f = g.found.fields || {};
+    fiches[g.found.name.split("/").pop()] = { prime: f.prime ? Number(f.prime.integerValue) : null, primeAt: f.primeAt ? f.primeAt.stringValue : null, primeS: f.primeS ? f.primeS.stringValue : null }; } });
+  const before = Object.fromEntries(res.map(x => [x.uid, primeOf(fiches[x.uid], season, today)])), after = { ...before }, w = wins[0].uid;
+  res.forEach(x => { if (x.uid !== w && before[x.uid] > 0) { after[x.uid]--; after[w]++; } });
+  const pub = {}; s.p.forEach((x, i) => { if (!x.bot && before[x.uid] != null) pub[i] = { a: before[x.uid], n: after[x.uid] }; });
+  return { season, today, after, pub };
+}
+export async function rankWrite(env, res, fiche, primes) {
   if (!res.length && !fiche) return;
   const tok = await fsToken(env); if (!tok) return;
-  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || "{}"), proj = env.FIREBASE_PROJECT || sa.project_id;
-  const doc = `projects/${proj}/databases/(default)/documents`;
+  const doc = fsDoc(env);
   const writes = res.map(r => ({
-    update: { name: `${doc}/classement_enligne/${r.uid}`, fields: { pseudo: { stringValue: String(r.ps || "").slice(0, 30) } } },
-    updateMask: { fieldPaths: ["pseudo"] },
+    update: { name: `${doc}/classement_enligne/${r.uid}`, fields: { pseudo: { stringValue: String(r.ps || "").slice(0, 30) },
+      ...(primes && primes.after[r.uid] != null ? { prime: { integerValue: String(primes.after[r.uid]) }, primeAt: { stringValue: primes.today }, primeS: { stringValue: primes.season } } : {}) } },
+    updateMask: { fieldPaths: ["pseudo", ...(primes && primes.after[r.uid] != null ? ["prime", "primeAt", "primeS"] : [])] },
     updateTransforms: [
       { fieldPath: r.win ? "victoires" : "defaites", increment: { integerValue: "1" } },
       { fieldPath: "parties", increment: { integerValue: "1" } },
@@ -431,7 +516,8 @@ export function ficheDe(s, classee) {
     salle: s.id, date: new Date(s.t0).toISOString(), fin: new Date(fin).toISOString(), duree_s: Math.max(0, Math.round((fin - s.t0) / 1000)),
     decor: s.stage || "", tours: Math.min(n0(s.rd), ROUNDS), humains: n0(s.h0), robot: s.p.some(x => x.bot), classee: !!classee, abandon: ab,
     joueurs: s.p.map(x => ({ ps: String(x.ps || "").slice(0, 30), uid: x.bot ? "" : String(x.uid || ""), robot: !!x.bot, score: total(x.sc),
-      gagne: !x.left && total(x.sc) === top && !ab, quitte: !!x.left, cases: Object.keys(x.sc || {}).length,
+      gagne: s.msw != null ? s.p[s.msw] === x && !ab : !x.left && total(x.sc) === top && !ab, quitte: !!x.left,
+      ...(s.msr && s.msr[s.p.indexOf(x)] != null ? { mort_subite: s.msr[s.p.indexOf(x)] } : {}), ...(s.pr && s.pr[s.p.indexOf(x)] ? { prime: s.pr[s.p.indexOf(x)].n } : {}), cases: Object.keys(x.sc || {}).length,
       tours_robot: n0(x.to), reconnexions: n0(x.rc), coupures: n0(x.cp), refus: n0(x.nk), retours: n0(x.bk) })) } };
 }
 function fsVal(v) {

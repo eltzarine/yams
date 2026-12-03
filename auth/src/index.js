@@ -322,9 +322,10 @@ async function wsRoute(env, req, url) {
   const room = url.pathname === "/ws/room";
   if (room && (!user || !user.pseudo)) return new Response("compte", { status: 401 });
   const h = new Headers(req.headers);
-  ["x-uid", "x-pseudo", "x-av"].forEach(k => h.delete(k));
+  ["x-uid", "x-pseudo", "x-av", "x-w"].forEach(k => h.delete(k));
   if (user && user.pseudo) { h.set("x-uid", user.uid); h.set("x-pseudo", encodeURIComponent(user.pseudo)); }
   const av = url.searchParams.get("av"); if (av && AV_RE.test(av)) h.set("x-av", av);
+  if (url.searchParams.get("w") === "1") h.set("x-w", "1"); // saison Wanted (janvier, ou aperçu débloqué sur ce téléphone) : primes et mort subite
   if (!room) return env.LOBBY.get(env.LOBBY.idFromName("main")).fetch(new Request(req, { headers: h }));
   const id = String(url.searchParams.get("id") || "").toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(id)) return new Response("salle", { status: 400 });

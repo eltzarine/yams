@@ -22,6 +22,8 @@ Le test `tests/lectures.py` compte les documents lus par un téléphone (SDK et 
 Il bloque la mise en ligne si l'accueil ouvert 30 min dépasse 60 lectures, ou si la 2e ouverture de l'appli dépasse 80 lectures.
 Toute nouvelle collection qui grandit doit y être ajoutée (des documents en base + vérifier qu'elle n'est pas relue en entier).
 
+Saison Wanted (janvier 2027, `wanted.js`) : **aucune lecture en plus côté téléphone** (les primes sont lues dans le classement en ligne déjà chargé par `loadNRank`). Côté serveur, une lecture par joueur humain (`batchGet` de `classement_enligne`) à la fin de chaque partie en ligne classée d'une salle Wanted, soit 2 à 4 lectures par partie.
+
 ## Commits
 
 Au nom d'eltzarine uniquement (`eltzarine <eltzarine@users.noreply.github.com>`), sans ligne « Co-Authored-By » ni mention de Claude ou de la session.

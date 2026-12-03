@@ -199,5 +199,8 @@ let res = R.results({ p: [P("a", 20), P("b", 25), P("c", 25)], ev: { k: "end" } 
 t("classement en ligne : égalité en tête = victoire pour les deux", eq(res.map(x => x.win), [false, true, true]));
 res = R.results({ p: [P("a", 30, { left: true }), P("b", 10), P("r", 29, { bot: true })], ev: { k: "end" } });
 t("classement en ligne : partir = défaite, robot ignoré", eq(res.map(x => [x.ps, x.win]), [["a", false], ["b", true]]));
+{ const p = [P("a", 20), P("b", 25), P("c", 25)];
+  res = R.results({ p, msw: 2, ev: { k: "end", msw: 2 } });
+  t("saison Wanted : égalité départagée en mort subite = un seul gagnant", eq(res.map(x => x.win), [false, false, true])); }
 console.log(`\n${n - f}/${n} tests unitaires réussis`);
 process.exit(f ? 1 : 0);

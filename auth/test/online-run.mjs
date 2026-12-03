@@ -9,7 +9,14 @@ const writes = [];
 const fake = http.createServer(async (q, r) => { let b = ""; for await (const c of q) b += c;
   if (q.url === "/token") { r.end(JSON.stringify({ access_token: "tok", expires_in: 3600 })); return }
   if (q.url === "/writes") { r.end(JSON.stringify(writes)); return }
-  writes.push({ url: q.url, auth: q.headers.authorization, body: JSON.parse(b || "{}") }); r.end("{}") }).listen(8797);
+  if (q.url === "/primes") { r.end(JSON.stringify(primes)); return }
+  /* primes (saison Wanted) : le faux Firestore garde prime/primeAt/primeS de chaque fiche écrite et les rend en lecture (batchGet) */
+  if (q.url.endsWith(":batchGet")) { const d = JSON.parse(b || "{}"); reads.push(d);
+    r.end(JSON.stringify((d.documents || []).map(n => primes[n] ? { found: { name: n, fields: primes[n] } } : { missing: n }))); return }
+  const body = JSON.parse(b || "{}");
+  (body.writes || []).forEach(w => { const f = w.update && w.update.fields; if (f && f.prime) primes[w.update.name] = { prime: f.prime, primeAt: f.primeAt, primeS: f.primeS }; });
+  writes.push({ url: q.url, auth: q.headers.authorization, body }); r.end("{}") }).listen(8797);
+const primes = {}, reads = [];
 const jwks = fs.readFileSync("test/keys/jwks.json");
 const srv = http.createServer((q, r) => { r.writeHead(200, { "content-type": "application/json" }); r.end(jwks); }).listen(8799);
 execSync("npx wrangler d1 migrations apply yams-auth --local", { stdio: "inherit", env: { ...process.env, CI: "1" } });

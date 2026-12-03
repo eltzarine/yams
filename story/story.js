@@ -213,7 +213,7 @@ function open(ch){
 }
 /* avatar « habitué » du joueur s'il en a choisi un, sinon son initiale */
 const myAv=s=>typeof window.myAvatarSVG==="function"?window.myAvatarSVG(s):"";
-function names(){const n=me(),av=myAv(34);$("#sAcct .an").textContent=n;$("#sAcct").setAttribute("aria-label","Mon compte : "+n);
+function names(){const n=me(),av=myAv(34);$("#sAcct .an").textContent=n;$("#sAcct").setAttribute("aria-label","Mon compte : "+n);if(window.Wanted)setTimeout(()=>Wanted.paintTkn(),0);
   $("#sAcct > span:first-child").outerHTML=av?`<span class="sav">${myAv(26)}</span>`:`<span class="sui" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>`;
   $("#sPfMe").innerHTML=av?`<div class="av">${av}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`;$("#sNmMe").textContent=n}
 function close(){document.querySelectorAll(".sov.arc.onl").forEach(x=>x.remove()); /* tirage en ligne encore affiché */
@@ -249,7 +249,7 @@ function say(html,ms,force){const s=$("#sSay");clearTimeout(sayT);if(!html||(!ti
 function hint(t){$("#sHint").textContent=mw(t)||""}
 /* lancers du tour : un point par lancer (4 avec le pouvoir « 4e lancer »), plein quand il est fait ; le détail est lu par les lecteurs d'écran */
 function hud(){paintPow();const h=$("#sHud");if(G.phase!=="me"&&G.phase!=="bot"||!G.throws&&G.phase!=="me"){h.hidden=true;return}h.hidden=false;
-  const n=G.extra?4:3;h.innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<G.throws?"":"off"}"></i>`).join("");
+  const n=CH===4&&NET.s&&NET.s.ms?1:G.extra?4:3;h.innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<G.throws?"":"off"}"></i>`).join("");
   h.setAttribute("aria-label",G.pending?"Dé cassé : relance":`${G.phase==="bot"?B().court+" : ":""}lancer ${G.throws} sur ${n}`);h.classList.toggle("ko",!!G.pending||G.broken.size>0)}
 let popT=0;function pop(t){const s=$("#sScore");clearTimeout(popT);s.textContent=t;s.classList.remove("on");void s.offsetWidth;s.classList.add("on");popT=setTimeout(()=>{s.classList.remove("on");s.textContent=""},1700)}
 
@@ -260,13 +260,13 @@ const total=sc=>{const h=UPPER.reduce((a,u)=>a+(sc[u[0]]||0),0);return h+(h>=+ST
 const gaugeCss=v=>`width:${Math.min(100,v/2.6)}%;--n:${String(v).length}`;
 function paintHud(){const a=total(G.me),b=total(G.bot);
   $("#sScMe").textContent=a;$("#sScB").textContent=b;$("#sBarMe").style.cssText=gaugeCss(a);$("#sBarB").style.cssText=gaugeCss(b);
-  $("#sTour").textContent=Math.min(13,G.turn);
+  const msOn=CH===4&&NET.s&&NET.s.ms;$("#sTour").textContent=msOn?"":Math.min(13,G.turn);$("#sTour").previousElementSibling.textContent=msOn?"Mort subite":"Tour";root.classList.toggle("ms",!!msOn);
   $("#sPfMe").classList.toggle("on",G.phase==="me");$("#sPfB").classList.toggle("on",G.phase==="bot")}
 function best(sc,v){let k=null,p=0;ALL.forEach(c=>{if(sc[c]!=null)return;const x=pts(c,v);if(x>p){p=x;k=c}});return k?{k,p}:null}
 const upper=sc=>UPPER.reduce((a,u)=>a+(sc[u[0]]||0),0);
 function grid(){const isBot=G.phase==="bot",sc=isBot?G.bot:G.me,v=G.vals,can=!isBot&&G.phase==="me"&&G.throws>0&&!G.pending&&v.length===5,hot=can?best(G.me,v):null;
   const h=upper(sc),left=Math.max(0,+ST.seuil-h),upDone=UPPER.every(u=>sc[u[0]]!=null);
-  $("#sInfo").innerHTML=`<span class="${isBot?"bot":""}">${isBot?"Grille de "+B().court:"Ta grille"}</span><span>${h>=+ST.seuil?`<b>Prime +${ST.prime} ✓</b>`:upDone?`Prime ratée (${h}/${ST.seuil})`:`1 à 6 : <b>${h}</b>/${ST.seuil} · encore <b>${left}</b> pour +${ST.prime}`}</span>`;
+  $("#sInfo").innerHTML=`<span class="${isBot?"bot":""}">${isBot?"Grille de "+B().court:"Ta grille"}</span><span>${h>=+ST.seuil?`<b>${window.Wanted?Wanted.word():"Prime"} +${ST.prime} ✓</b>`:upDone?`${window.Wanted?Wanted.word():"Prime"} ratée (${h}/${ST.seuil})`:`1 à 6 : <b>${h}</b>/${ST.seuil} · encore <b>${left}</b> pour +${ST.prime}`}</span>`;
   $("#sGrid").classList.toggle("bot",isBot);
   $("#sGrid").innerHTML=ROWS.map(r=>`<div class="srow" style="grid-template-columns:repeat(${r.length},minmax(0,1fr))">${r.map(k=>{
     const done=sc[k]!=null,val=done?sc[k]:can?pts(k,v):"·";
@@ -494,8 +494,10 @@ function newDice(then){const id=B().id,g=$("#sGear");let seen={};try{seen=JSON.p
   const tm=setTimeout(end,6000);setTimeout(()=>addEventListener("pointerdown",end,true),200)}
 
 /* ---------- tour du joueur ---------- */
-function startMyTurn(){G.phase="me";G.throws=0;G.vals=[];G.locked.clear();G.broken.clear();G.pending=null;unfreeze();G.extra=false;G.dbl=false;G.atk=false;G.hold=false;paintDice();paintHud();grid();hud();paintPow();
-  if(CH===4){NET.resume=false;hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !");
+function startMyTurn(msIntro){G.phase="me";G.throws=0;G.vals=[];G.locked.clear();G.broken.clear();G.pending=null;unfreeze();G.extra=false;G.dbl=false;G.atk=false;G.hold=false;paintDice();paintHud();grid();hud();paintPow();
+  if(CH===4){NET.resume=false;
+    if(NET.s&&NET.s.ms){hint("Un seul lancer : le plus gros total gagne");if(msIntro)setTimeout(()=>{if(G.phase==="me"&&!G.throws&&NET.s&&NET.s.ms)ko("Mort subite","À toi !")},2300);else ko("Mort subite","À toi !")}
+    else{hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !")}
     /* on attend la fin du lancer de l'adversaire à l'écran, puis le tapis repart à vide pour mes vrais dés */
     G.hold=true;RQ.then(()=>{if(G.phase!=="me")return;try{box&&box.clear()}catch(e){}NET.slots=null;G.hold=false});return}
   if(CH===2){hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !");
@@ -520,6 +522,7 @@ async function myThrow(){if(G.busy||G.hold||G.phase!=="me"||G.throws>=3&&!G.pend
   if(r.broken){G.pending=ids;paintDice();grid();hud();hint("Tape 2 fois pour relancer");say("<b>Dé cassé !</b> Un dé est penché ou monté sur un autre : tape 2 fois pour relancer ce lancer.",0,true);return}
   if(G.pending)say("");G.pending=null;if(xtra)G.extra=false;else G.throws++;const v=r.v;
   if(CH===4){NET.resume=false;netRoll()}
+  if(CH===4&&NET.s&&NET.s.ms){const t=v.reduce((a,b)=>a+b,0);G.phase="wait";paintDice();grid();hud();hint("Ton total : "+t);pop("Total "+t);sfx.combo(Math.min(50,t*2));return}
   const bt=best(G.me,v),win=new Set();
   if(bt){pop(`+${bt.p} ${SAY[bt.k]}`);winIds(bt.k,win);setTimeout(()=>sfx.combo(bt.p),350)}
   paintDice(win);grid();hud();paintHud();paintPow();
@@ -561,7 +564,7 @@ function choose(k){if(G.phase!=="me"||G.busy||G.hold||!G.throws||G.pending||G.me
   if(CH===1&&G.warned&&G.warnK!==k&&G.turn<=2&&bt&&bt.p>p){G.warnK=k;say(`<b>${SAY[bt.k]}</b> te rapporte ${bt.p}. Touche encore pour confirmer ${SAY[k]}.`,0,true);return}
   G.warned=false;G.warnK=null;
   const hadPrime=upper(G.me)>=+ST.seuil;G.me[k]=p;pop(p?`+${p} ${SAY[k]}`:`${SAY[k]} rayé`);hit(k,p,true); /* le coup part quand on inscrit sa case */
-  if(!hadPrime&&upper(G.me)>=+ST.seuil)setTimeout(()=>{ko("Cases 1 à 6","Prime +"+ST.prime);sfx.heavy()},500);ga("histoire_case",{tour:G.turn,case:k,points:p});
+  if(!hadPrime&&upper(G.me)>=+ST.seuil)setTimeout(()=>{ko("Cases 1 à 6",(window.Wanted?Wanted.word():"Prime")+" +"+ST.prime);sfx.heavy()},500);ga("histoire_case",{tour:G.turn,case:k,points:p});
   G.phase="wait";G.extra=false;G.dbl=false;unfreeze();grid();paintHud();hud();
   if(CH===2)say(p?"":"Le Seigneur pardonne… pas les cases rayées.",p?0:2200);
   else say(p?(G.turn===1?"Pas mal ! À moi maintenant, regarde et apprends…":""):"Rayer une case, ça arrive. Choisis bien laquelle !",p?0:2200);
@@ -858,7 +861,7 @@ async function roomWs(){if(!NET.room)return;
   const old=NET.ws;if(old){NET.ws=null;try{old.close()}catch(e){}}
   const id=NET.room,tok=await idTok();if(!tok){if(!myUid())askLogin(()=>joinRoom(id));return}
   if(NET.room!==id)return;if(NET.ws&&NET.ws.readyState<2)try{NET.ws.close()}catch(e){}
-  const av=myAvCode();const ws=new WebSocket(WSB()+"/ws/room?id="+id+(av?"&av="+encodeURIComponent(av):""),["yams",tok]);NET.ws=ws;let first=true;
+  const av=myAvCode();const ws=new WebSocket(WSB()+"/ws/room?id="+id+(av?"&av="+encodeURIComponent(av):"")+(window.Wanted&&Wanted.on()?"&w=1":""),["yams",tok]);NET.ws=ws;let first=true;
   /* réseau faible : une connexion qui ne s'ouvre pas en 6 s est abandonnée et on en retente une (sinon elle peut pendre une minute) */
   const to=setTimeout(()=>{if(NET.ws!==ws||ws.readyState!==0)return;ga("enligne_connexion_lente");NET.wsTry++;try{ws.close()}catch(e){}if(NET.room&&!document.hidden)roomWs()},WS_OPEN_MS);
   ws.onopen=()=>{clearTimeout(to);NET.wsTry=0;NET.rx=Date.now();rsend({t:"ping"});pingOn()};
@@ -898,7 +901,7 @@ function onState(m,first){const prev=NET.s,s=m.s;NET.s=s;NET.me=m.me;NET.off=m.n
 /* ---------- coups en attente et recalage après une coupure ----------
    Chaque lancer et chaque case reste en attente tant que le serveur ne l'a pas confirmé. Après une reconnexion, ce qui
    n'est pas arrivé repart dans l'ordre (le serveur reconnaît un coup déjà reçu à son numéro et ne le rejoue pas). */
-const tkey=s=>s?s.rd+":"+s.cur:"";
+const tkey=s=>s?s.rd+":"+s.cur+(s.ms?":"+s.ms.n:""):"";
 function qPush(o){const k=tkey(NET.s);if(NET.outKey!==k){NET.out=[];NET.outKey=k}NET.out.push(o);rsend(o)}
 function qAck(s){if(!NET.out.length)return;
   if(NET.outKey!==tkey(s)||s.cur!==NET.me||s.p[NET.me].ab){NET.out=[];return} /* mon tour est passé, ou le robot l'a pris */
@@ -1026,14 +1029,20 @@ function netDraw(s,then){const ps=s.p,n=ps.length;$("#sVs").classList.add("off")
 function netGo(){G.phase="watch0";netTurn(true)}
 /* bascule le plateau sur le tour en cours (le mien ou celui d'un autre) */
 function netTurn(force){const s=NET.s;if(!s||!NET.open)return;if(s.ph==="end")return netEnd();
-  const key=s.rd+":"+s.cur,pl=s.p[s.cur],fresh=key!==NET.turnKey;NET.turnKey=key;G.turn=s.rd;
+  const key=tkey(s),pl=s.p[s.cur],fresh=key!==NET.turnKey;NET.turnKey=key;G.turn=s.rd;
   syncScores();
+  /* saison Wanted, égalité : mort subite (bandeau, puis un lancer chacun) */
+  const msNew=!!(s.ms&&NET.msN!==s.ms.n);if(s.ms)NET.msN=s.ms.n;
+  if(msNew){ko(s.ms.n>1?"Encore égalité !":"Égalité !","Mort subite");sfx.heavy();ga("enligne_mort_subite",{n:s.ms.n})}
+  if(s.ms&&iAct(s)&&s.th>0){G.phase="wait";G.throws=1;G.vals=s.v.slice();hint("Ton total : "+s.v.reduce((a,b)=>a+b,0));grid();hud();paintHud();chips();backBar();return}
   if(iAct(s)){NB.court=opp()?opp().ps:"";
     if(fresh||force||G.phase!=="me"){
+      if(s.ms){startMyTurn(msNew);chips();backBar();return}
       if(s.th>0){G.phase="me";G.throws=s.th;G.vals=s.v.slice();G.locked.clear();G.pending=null;NET.resume=true;G.hold=true;NET.rollGen++;play3d(()=>snap(jobBank(s.v,[]))).then(()=>{G.hold=false});ko("Round "+s.rd,"À toi !");hint("Choisis une case ou tape 2 fois pour tout relancer");grid();hud();paintHud()}
       else startMyTurn()}}
   else{G.phase="bot";NB.court=pl.ps;G.throws=s.th;G.vals=s.v.slice();if(s.p.length>2||!opp())G.bot={...pl.sc};
-    if(fresh||force){G.botLast=null;ko("Round "+s.rd,pl.bot?"Robot":s.cur===NET.me?"Le robot joue pour toi":pl.ab?"Le robot joue pour "+pl.ps:"À "+pl.ps+" !");hint("")}
+    if((fresh||force)&&s.ms){G.botLast=null;if(!msNew)ko("Mort subite",pl.ab?"Le robot lance pour "+(s.cur===NET.me?"toi":pl.ps):"À "+pl.ps+" !");hint("Un seul lancer chacun : le plus gros total gagne")}
+    else if(fresh||force){G.botLast=null;ko("Round "+s.rd,pl.bot?"Robot":s.cur===NET.me?"Le robot joue pour toi":pl.ab?"Le robot joue pour "+pl.ps:"À "+pl.ps+" !");hint("")}
     $("#sdice").style.visibility="";netTint();grid();hud();paintHud()}
   chips();backBar()}
 function syncScores(){const s=NET.s,o=opp();G.me={...s.p[NET.me].sc};if(o)G.bot={...o.sc}}
@@ -1043,14 +1052,15 @@ function netEvent(prev,s){const ev=s.ev||{},pl=s.p[ev.p];
   /* seul le dernier lancer reçu est joué : un lancer dépassé (arrivé en rafale, ou encore en file) est sauté */
   if(ev.k==="roll"&&ev.p!=null&&!(iAct(s)&&ev.p===NET.me)){const v=s.v.slice(),h=(s.h||[]).slice(),sc={...s.p[ev.p].sc},th=s.th,g=++NET.rollGen;
     play3d(()=>{if(g!==NET.rollGen)return null;const j=ev.tr?jobHuman(ev.tr):jobBank(v,h);if(j)j.g=g;return j}).then(()=>{if(g!==NET.rollGen||!NET.open||NET.s.cur!==ev.p)return;G.throws=th;G.vals=v;
+      if(NET.s&&NET.s.ms){const t=v.reduce((a,b)=>a+b,0);pop(`${pl.ps} : ${t}`);hint(`${pl.ps} fait ${t}`);setTimeout(()=>sfx.combo(Math.min(50,t*2)),350);grid();hud();chips();return}
       const bt=best(sc,v);if(bt){pop(`${pl.ps} · ${SAY[bt.k]} ?`);setTimeout(()=>sfx.combo(bt.p),350)}grid();hud();chips()});return}
   if(ev.k==="hold"&&ev.p!==NET.me){netTint();return}
-  if(ev.k==="pick"||(ev.k==="end"&&ev.last)){const e=ev.k==="pick"?ev:ev.last,who=s.p[e.p];
+  if(ev.k==="pick"||((ev.k==="end"||ev.k==="ms")&&ev.last)){const e=ev.k==="pick"?ev:ev.last,who=s.p[e.p];
     if(e.p!==NET.me||!G.netPicked){G.vals=e.v;G.botLast=e.c;NB.court=who.ps;
       if(e.p===NET.me){G.me={...who.sc};G.phase="wait"}else{G.bot={...who.sc};G.phase="bot"}
       hit(e.c,e.pts,e.p===NET.me);pop(e.pts?`${who.ps} +${e.pts} ${SAY[e.c]}`:`${who.ps} raye ${SAY[e.c]}`);grid();paintHud()}
     G.netPicked=false;chips();
-    clearTimeout(NET.nxT);NET.nxT=setTimeout(()=>netTurn(),ev.k==="end"?600:1300);return}
+    clearTimeout(NET.nxT);NET.nxT=setTimeout(()=>netTurn(),ev.k==="end"?600:ev.k==="ms"?1500:1300);return}
   if(ev.k==="absent"&&ev.p===NET.me&&prev&&!prev.p[NET.me].ab){if(G.phase==="me"){G.phase="wait";say("Trop tard : 30 s sont passées, le robot finit ton tour.",3000,true)}hint("");sfx.miss()}
   if(ev.k==="end")return netTurn();
   netTurn()}
@@ -1059,7 +1069,7 @@ const heldVals=()=>rolls().filter(r=>G.locked.has(r.rollId)).map(r=>r.value);
 function netRoll(){const tr=G.lastTr;G.lastTr=null;if(G.throws===1)bankAdd(tr);qPush({t:"roll",n:G.throws,v:G.vals.slice(),h:heldVals(),tr:tr||undefined})}
 function netHold(){rsend({t:"hold",h:heldVals()})}
 function netChoose(k){if(!iAct(NET.s))return;const p=pts(k,G.vals),had=upper(G.me)>=+ST.seuil;G.me[k]=p;G.netPicked=true;
-  pop(p?`+${p} ${SAY[k]}`:`${SAY[k]} rayé`);hit(k,p,true);if(!had&&upper(G.me)>=+ST.seuil)setTimeout(()=>{ko("Cases 1 à 6","Prime +"+ST.prime);sfx.heavy()},500);
+  pop(p?`+${p} ${SAY[k]}`:`${SAY[k]} rayé`);hit(k,p,true);if(!had&&upper(G.me)>=+ST.seuil)setTimeout(()=>{ko("Cases 1 à 6",(window.Wanted?Wanted.word():"Prime")+" +"+ST.prime);sfx.heavy()},500);
   G.phase="wait";grid();paintHud();hud();hint("");qPush({t:"pick",k,n:G.throws,rd:NET.s.rd});ga("enligne_case",{tour:G.turn,case:k,points:p})}
 /* ---------- dés des autres joueurs, en 3D ----------
    Celui qui lance enregistre le trajet de ses 5 dés (position + rotation, ~25 images/s) et l'envoie avec son lancer :
@@ -1162,7 +1172,7 @@ function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;oppAb();react
       side=`<div class="sside${r?" r":""}"><div class="shp"><i style="${gaugeCss(p.tot)}"></i><b>${p.tot}</b></div><div class="snm sark">${E(p.ps)}</div></div>`,
       pf=`<div class="spf${i===s.cur&&s.ph==="play"?" on":""}${gone?" ab":""}${m?" rx":""}${m==="cache"?" dip":""}" data-i="${i}">${avSvg(p.av,34,p.ps,m)}${gone?`<small>${p.ab?"robot":"hors ligne"}</small>`:""}</div>`;
     return`<div class="su${i===NET.me?" me":""}">${r?side+pf:pf+side}</div>`};
-  el.innerHTML=`<div class="sgrp${nl>1?" s":""}">${ord.slice(0,nl).map(i=>unit(i)).join("")}</div><div class="stimer"><small>Tour</small><b class="sark">${Math.min(13,s.rd)}</b></div><div class="sgrp s">${ord.slice(nl).map(i=>unit(i,1)).join("")}</div>`;
+  el.innerHTML=`<div class="sgrp${nl>1?" s":""}">${ord.slice(0,nl).map(i=>unit(i)).join("")}</div><div class="stimer"><small>${s.ms?"Mort subite":"Tour"}</small><b class="sark">${s.ms?"":Math.min(13,s.rd)}</b></div><div class="sgrp s">${ord.slice(nl).map(i=>unit(i,1)).join("")}</div>`;
   netTick()}
 /* à 2 joueurs : l'adversaire remplacé par le robot (ou hors ligne) a son avatar grisé, avec « robot » dessous */
 function oppAb(){const pf=$("#sPfB");if(!pf||!root||!root.classList.contains("net"))return;const o=NET.s&&opp(),ab=!!(o&&!o.bot&&o.ab),off=!!(o&&!o.bot&&!o.ab&&!o.on);
@@ -1172,20 +1182,31 @@ function oppAb(){const pf=$("#sPfB");if(!pf||!root||!root.classList.contains("ne
 function backBar(){const b=$("#sBackNet"),s=NET.s,pl=s&&s.p[NET.me];const show=!!(pl&&pl.ab&&!pl.left&&s.ph==="play");b.hidden=!show;
   if(!show)NET.wantBack=false;const bt=b.querySelector("button");if(bt)bt.textContent=NET.wantBack?"Reprise…":"Reprendre la partie"}
 function netEnd(){if(G.phase==="end")return;G.phase="end";clearInterval(NET.timer);ringOff();$("#sNetOff").hidden=true;NET.out=[];NET.wantBack=false;
-  const s=NET.s,rank=(s.ev&&s.ev.rank&&s.ev.rank.length?s.ev.rank:s.p.map((_,i)=>i).sort((a,b)=>s.p[b].tot-s.p[a].tot)),place=rank.indexOf(NET.me),stay=s.p.filter(x=>!x.bot&&!x.left),top=stay.length?Math.max(...stay.map(x=>x.tot)):-1,mine=s.p[NET.me],won=!mine.left&&mine.tot===top&&!(s.ev&&s.ev.abandon);
+  const s=NET.s,rank=(s.ev&&s.ev.rank&&s.ev.rank.length?s.ev.rank:s.p.map((_,i)=>i).sort((a,b)=>s.p[b].tot-s.p[a].tot)),place=rank.indexOf(NET.me),stay=s.p.filter(x=>!x.bot&&!x.left),top=stay.length?Math.max(...stay.map(x=>x.tot)):-1,mine=s.p[NET.me],won=s.msw!=null?s.msw===NET.me&&!(s.ev&&s.ev.abandon):!mine.left&&mine.tot===top&&!(s.ev&&s.ev.abandon);
+  /* saison Wanted : mort subite (msr = total du lancer de chaque ex æquo) et primes (pr = avant / après, calculées par le serveur) */
+  const msr=s.ev&&s.ev.msr||null,msw=s.msw,pr=s.pr&&s.pr[NET.me]||null;
+  const msTxt=msw==null||!msr?"":won?`Égalité à ${top}, tu gagnes la mort subite <b>${msr[msw]}</b> à <b>${Math.max(...Object.keys(msr).filter(k=>+k!==msw).map(k=>msr[k]))}</b>.`
+    :msr[NET.me]!=null?`Égalité à ${top}, ${E(s.p[msw].ps)} gagne la mort subite <b>${msr[msw]}</b> à <b>${msr[NET.me]}</b>.`:"";
+  const prTxt=!pr?"":pr.n>pr.a?`<p class="nbt">${window.Wanted?Wanted.star():""}Prime encaissée +${pr.n-pr.a} <small>· ta prime : ${pr.n}</small></p>`
+    :pr.n<pr.a?`<p class="nbt down">${window.Wanted?Wanted.star():""}−${pr.a-pr.n} <small>· ta prime baisse à ${pr.n}</small></p>`
+    :won?`<p class="nbt"><small>Tes adversaires n'avaient plus de prime à encaisser.</small></p>`:`<p class="nbt down"><small>Ta prime est à 0 : elle remonte de 1 par jour jusqu'à 3.</small></p>`;
   /* saison de Noël : une vraie partie en ligne (au moins 2 joueurs) enlève tes points bruts au Faux Père Noël, envoyés par ton téléphone */
   const nh=window.Noel&&(s.h0||0)>=2&&!(s.ev&&s.ev.abandon)&&!mine.left?Noel.onlineHit(NET.room,mine.tot,mine.ps):null;
   saveRoom(null);busy();paintHud();chips();hud();hint("");say("");
   ga("enligne_partie_fin",{joueurs:s.p.length,place:place+1,score:s.p[NET.me].tot,abandon:s.ev&&s.ev.abandon?"oui":"non"});
   ko(won?"Victoire":"Fin de partie",won?"K.O. !":(place+1)+(place?"e":"er"));if(won)sfx.ko();else sfx.heavy();
   mus.stop(.8);setTimeout(()=>{if(G.phase==="end")mus.play(won?"victoire":"defaite")},700);
-  setTimeout(()=>{if(G.phase!=="end")return;modal(`<h3 class="sark">${won?(stay.filter(x=>x.tot===top).length>1?"Égalité !":"Victoire !"):"Perdu…"}</h3>
-    <p>${s.ev&&s.ev.abandon?"Partie arrêtée : tout le monde est parti.":won?"Tu as battu tout le monde en ligne.":`Tu finis ${place+1}${place?"e":"er"} sur ${s.p.length}.`}</p>
-    <ol class="nrank">${rank.map((i,k)=>{const p=s.p[i];return`<li${i===NET.me?' class="me"':""}><b>${k+1}</b>${avSvg(p.av,30,p.ps)}<span class="nm">${E(p.ps)}</span><em>${p.tot}</em></li>`}).join("")}</ol>
+  /* primes : l'étoile passe des perdants au gagnant (sur les têtes du haut), puis le volet de fin */
+  const headEl=i=>s.p.length>2?document.querySelector(`#sChips .spf[data-i="${i}"]`):document.querySelector(i===NET.me?"#sPfMe":"#sPfB");
+  const passP=s.pr&&window.Wanted&&!(s.ev&&s.ev.abandon)?new Promise(r=>setTimeout(()=>Wanted.pass(s.pr,s.msw!=null?s.msw:rank[0],NET.me,headEl).then(r),700)):Promise.resolve();
+  Promise.all([passP,new Promise(r=>setTimeout(r,1800))]).then(()=>{if(G.phase!=="end")return;if(pr&&window.Wanted)Wanted.after(pr.n);modal(`<h3 class="sark">${won?(msw==null&&stay.filter(x=>x.tot===top).length>1?"Égalité !":"Victoire !"):"Perdu…"}</h3>
+    <p>${s.ev&&s.ev.abandon?"Partie arrêtée : tout le monde est parti.":msTxt||(won?"Tu as battu tout le monde en ligne.":`Tu finis ${place+1}${place?"e":"er"} sur ${s.p.length}.`)}</p>
+    <ol class="nrank">${rank.map((i,k)=>{const p=s.p[i];return`<li${i===NET.me?' class="me"':""}><b>${k+1}</b>${avSvg(p.av,30,p.ps)}<span class="nm">${E(p.ps)}</span><em>${p.tot}${msr&&msr[i]!=null?` <small class="nms">· ${msr[i]}</small>`:""}</em></li>`}).join("")}</ol>
+    ${prTxt}
     ${nh?`<p class="nhit"><b>−${nh.degats} PV</b> au Faux Père Noël</p>`:""}
     <p class="srank1" id="nBilan">${(s.h0||0)>=2?"Classement en ligne : mise à jour…":"Partie contre le robot : elle ne compte pas au classement."}</p>
     <button class="sbtn gold" id="nAgain" type="button">Rejouer en ligne</button>${s.ev&&s.ev.abandon?"":`<button class="sbtn" id="nShare" type="button">Partager le résultat</button>`}<button class="sbtn" id="sBack" type="button">Retour au club</button>`,
-    m=>{const sh=m.querySelector("#nShare");if(sh)sh.onclick=()=>shareResult(s,rank,sh);if((s.h0||0)>=2)setTimeout(()=>loadNRank(true,()=>bilan()),2500);m.querySelector("#nAgain").onclick=()=>{ga("enligne_rejouer");$("#sModal").hidden=true;netClose();close();setTimeout(quick,300)};m.querySelector("#sBack").onclick=()=>{netClose();close()}})},1800)}
+    m=>{const sh=m.querySelector("#nShare");if(sh)sh.onclick=()=>shareResult(s,rank,sh);if((s.h0||0)>=2)setTimeout(()=>loadNRank(true,()=>bilan()),2500);m.querySelector("#nAgain").onclick=()=>{ga("enligne_rejouer");$("#sModal").hidden=true;netClose();close();setTimeout(quick,300)};m.querySelector("#sBack").onclick=()=>{netClose();close()}})})}
 /* partage du résultat d'une partie en ligne : une image avec les joueurs, leurs scores et le nom du vainqueur (+ lien du club) */
 async function shareResult(s,rank,btn){
   const old=btn.textContent;btn.disabled=true;btn.textContent="Préparation…";
@@ -1331,14 +1352,15 @@ window.netBind=()=>{const b=document.getElementById("netGo");if(b)b.onclick=e=>{
 let NRANK=null,nrAt=0,nrBusy=false;
 function loadNRank(force,then){if(typeof DB==="undefined"||!DB||nrBusy)return;if(!force&&Date.now()-nrAt<60000)return;nrBusy=true;nrAt=Date.now();
   DB.collection("classement_enligne").orderBy("parties","desc").limit(200).get().then(q=>{
-    NRANK=q.docs.map(d=>{const x=d.data()||{};return{u:d.id,p:String(x.pseudo||"").slice(0,30),v:Math.max(0,x.victoires|0),d:Math.max(0,x.defaites|0),r:Math.max(0,Math.min(1200,x.record|0))}})
+    NRANK=q.docs.map(d=>{const x=d.data()||{};return{u:d.id,p:String(x.pseudo||"").slice(0,30),v:Math.max(0,x.victoires|0),d:Math.max(0,x.defaites|0),r:Math.max(0,Math.min(1200,x.record|0)),
+      pm:Number.isInteger(x.prime)?x.prime:null,pa:typeof x.primeAt==="string"?x.primeAt:null,sk:typeof x.primeS==="string"?x.primeS:null}}) /* primes : saison Wanted (wanted.js) */
       .filter(x=>x.p).sort((a,b)=>b.v-a.v||a.d-b.d||b.r-a.r);
     if(typeof window.avNeed==="function")window.avNeed(NRANK.map(x=>x.p),paintNRank);paintNRank();if(then)then()}).catch(()=>{}).then(()=>{nrBusy=false})}
 const nrRow=(x,i,u)=>`<li${x.u===u?' class="me"':""}><b>${i+1}</b>${typeof window.avHead==="function"?window.avHead(x.p):""}<span>${E(x.p)}</span><i class="nr-vd">${x.v} V · ${x.d} D</i><em title="Meilleur score">★ ${x.r}</em></li>`;
 function nRankBox(){if(!NRANK||!NRANK.length)return"";const u=myUid(),i=u?NRANK.findIndex(x=>x.u===u):-1;
   return`<div class="sb-rank nr" id="netRankBox" role="button" tabindex="0" aria-label="Voir tout le classement en ligne"><span class="sb-rt">Classement en ligne</span>
   <ol>${NRANK.slice(0,3).map((x,k)=>nrRow(x,k,u)).join("")}${i>3?'<li class="gap">…</li>':""}${i>2?nrRow(NRANK[i],i,u):""}</ol><span class="sb-more">Voir tout →</span></div>`}
-function paintNRank(){const el=document.getElementById("netRank");if(el){el.innerHTML=nRankBox();bindNRank()}
+function paintNRank(){const el=document.getElementById("netRank");if(el){el.innerHTML=nRankBox();bindNRank()}if(window.Wanted&&Wanted.on())Wanted.refresh();
   const sh=document.getElementById("netRankAll");if(sh)openNRank()}
 function bindNRank(){const rk=document.getElementById("netRankBox");if(!rk)return;rk.onclick=e=>{e.stopPropagation();openNRank();loadNRank(true)};
   rk.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();rk.click()}}}
@@ -1364,6 +1386,8 @@ function netAcct(){if(!netOn())return;const u=myUid();
   if(!NET.room){const id=savedRoom();if(id){NET.room=id;busy();roomWs()}}}
 
 window.Story={open,close};
+/* saison Wanted (wanted.js) : primes lues dans le classement en ligne déjà chargé, « Partir en chasse » = partie rapide */
+window.netRank={load:f=>loadNRank(!!f||!NRANK),get:()=>NRANK};window.netQuick=()=>quick();
 })();
 /* l'accueil a pu s'afficher avant ce script : on le redessine pour faire apparaître le bloc histoire */
 if(document.getElementById("cCreate")&&!document.getElementById("storyBox")&&typeof render==="function")render();

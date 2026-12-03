@@ -266,5 +266,70 @@ const fiR = (await fw()).flatMap(w => w.body.writes).find(x => /parties_enligne/
   && x.update.fields.joueurs.arrayValue.values.some(v => v.mapValue.fields.ps.stringValue === c.ps));
 ok(!!fiR && fiR.update.fields.classee.booleanValue === false && fiR.update.fields.tours.integerValue === "13"
   && fiR.update.fields.joueurs.arrayValue.values.every(v => v.mapValue.fields.cases.integerValue === "13"), "partie contre le robot : fiche écrite (non classée, 13 tours)");
+/* ---------- saison Wanted : égalité → mort subite, puis primes ---------- */
+{
+  const f = await member("Fanny"), g = await member("Gus");
+  const id = "W" + Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random() * 32 | 0]).join("");
+  const rf = await client("/ws/room?id=" + id + "&w=1", f.token), rg = await client("/ws/room?id=" + id + "&w=1", g.token);
+  ok(await until(() => rf.s && rf.s.p.length === 2 && rf.s.w === true), "Wanted : salle marquée (téléphone avec la saison)");
+  rf.send({ t: "ready", b: true }); rg.send({ t: "ready", b: true });
+  ok(await until(() => rf.s.ph === "play"), "Wanted : la partie démarre");
+  const CASES = ["un", "deux", "trois", "quatre", "cinq", "six", "brelan", "carre", "full", "petite", "grande", "yams", "chance"];
+  for (let r = 0; r < 13; r++) for (const [c, me] of [[rf, 0], [rg, 1]]) {
+    await until(() => c.s.cur === me && c.s.rd === r + 1 && c.s.th === 0 && !c.s.nx, 8000);
+    c.send({ t: "roll", n: 1, v: [6, 6, 6, 6, 6], h: [] }); await until(() => c.s.th === 1);
+    c.send({ t: "pick", k: CASES[r], n: 1, rd: r + 1 }); await until(() => c.s.p[me].sc[CASES[r]] != null);
+  }
+  ok(await until(() => rf.s.ms && rf.s.ev.k === "ms"), "égalité au total : mort subite annoncée (pas de victoire partagée)");
+  ok(rf.s.ph === "play" && rf.s.cur === 0 && rf.s.ms.q.join() === "0,1" && rf.s.rd === 14, "mort subite : les deux ex æquo, Fanny lance en premier");
+  rf.send({ t: "pick", k: "chance", n: 1, rd: 14 });
+  ok(await until(() => rf.msgs.some(m => m.nack)), "mort subite : pas de case à inscrire");
+  await until(() => rf.s.dl - Date.now() < 3000 || true); await wait(450);
+  rf.send({ t: "roll", n: 1, v: [1, 2, 1, 1, 1], h: [] });
+  ok(await until(() => rf.s.ms.r[0] === 6 && rf.s.ev.ms === 6), "mort subite : lancer de Fanny, total 6");
+  rf.send({ t: "roll", n: 2, v: [6, 6, 6, 6, 6], h: [] });
+  ok(await until(() => rf.msgs.filter(m => m.nack).length >= 2) && rf.s.ms.r[0] === 6, "mort subite : un seul lancer");
+  ok(await until(() => rg.s.cur === 1 && rg.s.th === 0, 4000), "mort subite : au tour de Gus");
+  rg.send({ t: "roll", n: 1, v: [6, 6, 5, 6, 6], h: [] });
+  ok(await until(() => rf.s.ph === "end", 4000), "mort subite : fin de partie");
+  ok(rf.s.ev.msw === 1 && rf.s.msw === 1 && rf.s.ev.rank[0] === 1 && rf.s.ev.msr[1] === 29, "Gus gagne la mort subite (29 à 6), premier du classement de fin");
+  ok(rf.s.pr && rf.s.pr[0].a === 5 && rf.s.pr[0].n === 4 && rf.s.pr[1].a === 5 && rf.s.pr[1].n === 6, "primes : 5 chacun au départ, Gus encaisse 1 de Fanny (6 / 4)");
+  await wait(600);
+  const wr = (await fw()).flatMap(w => w.body.writes || []).filter(x => /classement_enligne/.test(x.update.name));
+  const pf = wr.find(x => x.update.fields.pseudo.stringValue === f.ps), pg = wr.find(x => x.update.fields.pseudo.stringValue === g.ps);
+  ok(pf && pg && pf.update.fields.prime.integerValue === "4" && pg.update.fields.prime.integerValue === "6" && pg.update.fields.primeS.stringValue === "apercu"
+    && pf.updateMask.fieldPaths.includes("prime"), "primes écrites avec le classement (clé « apercu » en décembre)");
+  ok(pg.updateTransforms.some(t => t.fieldPath === "victoires") && pf.updateTransforms.some(t => t.fieldPath === "defaites"), "classement en ligne : victoire pour Gus, défaite pour Fanny");
+  const fi = (await fw()).flatMap(w => w.body.writes || []).find(x => /parties_enligne\/W/.test(x.update.name) && x.update.name.includes(id));
+  const jf = fi && fi.update.fields.joueurs.arrayValue.values.map(v => v.mapValue.fields);
+  ok(jf && jf[1].gagne.booleanValue === true && jf[0].gagne.booleanValue === false && jf[1].mort_subite.integerValue === "29" && jf[1].prime.integerValue === "6", "fiche de la partie : gagnant de la mort subite, son lancer et sa prime");
+  /* revanche : Fanny gagne, les primes repartent de la fiche écrite */
+  const id2 = "W" + Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random() * 32 | 0]).join("");
+  const sf = await client("/ws/room?id=" + id2 + "&w=1", f.token), sg = await client("/ws/room?id=" + id2, g.token);
+  await until(() => sf.s && sf.s.p.length === 2); sf.send({ t: "ready", b: true }); sg.send({ t: "ready", b: true });
+  await until(() => sf.s.ph === "play");
+  for (let r = 0; r < 13; r++) for (const [c, me] of [[sf, 0], [sg, 1]]) {
+    await until(() => c.s.cur === me && c.s.rd === r + 1 && c.s.th === 0, 8000);
+    c.send({ t: "roll", n: 1, v: me ? [1, 1, 2, 3, 4] : [6, 6, 6, 6, 6], h: [] }); await until(() => c.s.th === 1);
+    c.send({ t: "pick", k: CASES[r], n: 1, rd: r + 1 }); await until(() => c.s.p[me].sc[CASES[r]] != null);
+  }
+  ok(await until(() => sf.s.ph === "end", 4000) && !sf.s.ms, "revanche : pas d'égalité, pas de mort subite");
+  ok(sf.s.pr && sf.s.pr[0].a === 4 && sf.s.pr[0].n === 5 && sf.s.pr[1].a === 6 && sf.s.pr[1].n === 5, "revanche : primes relues (4 et 6), Fanny encaisse 1 de Gus");
+}
+/* ---------- hors saison Wanted : une égalité reste une victoire pour chacun ---------- */
+{
+  const h1 = await member("Hugo"), h2 = await member("Ines");
+  const id = "Z" + Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random() * 32 | 0]).join("");
+  const x1 = await client("/ws/room?id=" + id, h1.token), x2 = await client("/ws/room?id=" + id, h2.token);
+  await until(() => x1.s && x1.s.p.length === 2); ok(x1.s.w === false, "sans la saison : salle normale");
+  x1.send({ t: "ready", b: true }); x2.send({ t: "ready", b: true }); await until(() => x1.s.ph === "play");
+  const CASES = ["un", "deux", "trois", "quatre", "cinq", "six", "brelan", "carre", "full", "petite", "grande", "yams", "chance"];
+  for (let r = 0; r < 13; r++) for (const [c, me] of [[x1, 0], [x2, 1]]) {
+    await until(() => c.s.cur === me && c.s.rd === r + 1 && c.s.th === 0, 8000);
+    c.send({ t: "roll", n: 1, v: [5, 5, 5, 5, 5], h: [] }); await until(() => c.s.th === 1);
+    c.send({ t: "pick", k: CASES[r], n: 1, rd: r + 1 }); await until(() => c.s.p[me].sc[CASES[r]] != null);
+  }
+  ok(await until(() => x1.s.ph === "end", 4000) && !x1.s.ms && x1.s.pr == null, "sans la saison : égalité sans mort subite ni primes");
+}
 console.log(fails ? `\n${fails} échec(s)` : "\nTout est bon");
 process.exit(fails ? 1 : 0);
