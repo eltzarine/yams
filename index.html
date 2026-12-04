@@ -38,9 +38,12 @@ if(window.YAMS_WANTED)document.documentElement.classList.add("wanted");
         a=tactile&&sw>0&&sw<600&&w>sw*1.15,
         /* B : ancienne règle (zoom qui agrandit aussi screen.width) */
         b=tactile&&w>520&&phys<=1440,
-        z=(a||b)?String(Math.round(w/400*100)/100):"";
+        /* C : page dézoomée par le navigateur pour tenir dans l'écran (« version ordinateur »). Sert quand screen.width ment :
+           Brave donne la taille de la fenêtre à la place de celle de l'écran (protection anti-pistage), A ne voit alors rien */
+        vs=window.visualViewport?visualViewport.scale:1,c=tactile&&w>520&&vs>0&&vs<.8,
+        z=(a||b||c)?String(Math.round(w/400*100)/100):"";
     return {w:w,h:window.innerHeight,dpr:dpr,phys:Math.round(phys),sw:screen.width,sh:screen.height,coarse:coarse,
-            touch:navigator.maxTouchPoints||0,a:a,b:b,z:z};
+            touch:navigator.maxTouchPoints||0,a:a,b:b,c:c,vs:Math.round(vs*100)/100,z:z};
   }
   function fit(){
     var z=mesure().z;
@@ -3744,9 +3747,9 @@ var PAGE_VERSION="__YAMS_PAGE_VERSION__"; /* remplacé par la version de sw.js �
         bd=window.__yamsBande?window.__yamsBande():null,
         L=[["Version affichée",/^v\d+$/.test(PAGE_VERSION)?PAGE_VERSION:"dev"],["Version téléchargée",window.__yamsVersion||"?"],["Bande en bas",bd?(bd.manque?bd.manque+" px manquants":"aucune")+" · réparée "+bd.reparations+" fois":"non concerné"],["Appli installée",sa],["Page (CSS px)",m.w+" × "+m.h],["Écran (CSS px)",m.sw+" × "+m.sh],
            ["Densité (DPR)",m.dpr],["Largeur physique",m.phys+" px"],["Tactile","coarse="+m.coarse+" · points="+m.touch],
-           ["Règle A / B",(m.a?"oui":"non")+" / "+(m.b?"oui":"non")],["Zoom appliqué",de.style.zoom||"aucun"],
+           ["Règle A / B / C",(m.a?"oui":"non")+" / "+(m.b?"oui":"non")+" / "+(m.c?"oui":"non")+" (échelle "+m.vs+")"],["Zoom appliqué",de.style.zoom||"aucun"],
            ["Zoom visuel",vv?Math.round(vv.scale*100)/100:"?"],["Largeur contenu",wrap?Math.round(wrap.getBoundingClientRect().width)+" px":"?"],
-           ["Navigateur",navigator.userAgent]];
+           ["Navigateur",(navigator.brave?"Brave · ":"")+navigator.userAgent]];
     var b=document.createElement("div");b.id="diagbox";
     b.style.cssText="position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:9999;background:#111;color:#fff;border:2px solid #E8B44A;border-radius:12px;padding:12px 14px;font:13px/1.4 system-ui,sans-serif;word-break:break-word;box-shadow:0 10px 30px rgba(0,0,0,.5)";
     b.innerHTML="<b style='font-size:15px'>Diagnostic affichage</b> <span style='opacity:.7'>(toucher pour fermer)</span><br>"+

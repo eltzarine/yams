@@ -65,13 +65,17 @@ with sync_playwright() as p:
     ok(not pg.errs,"accueil : aucune erreur JavaScript")
     # ---------- 6. Téléphone en « version ordinateur » (page dézoomée, remise à sa taille par un zoom) : toucher un dé le garde ----------
     # bug du 4 déc. 2026 (téléphone de Vincent) : le toucher était comparé aux dés sans tenir compte du zoom, aucun dé ne se gardait
-    Z=telephone(br,"Dézoomé",dezoome=True);Z.goto(APP);Z.evaluate(SEEN);Z.reload()
-    ok(attend(Z,"!document.getElementById('dLoad')",30000) and Z.evaluate("document.documentElement.style.zoom")!="","page dézoomée : zoom appliqué ("+Z.evaluate("document.documentElement.style.zoom")+")")
-    lancer(Z);ds=des(Z)
-    for d in ds:garder(Z,d)
-    ds=des(Z)
-    ok(len(ds)==5 and all(d["k"]=="on" for d in ds),"page dézoomée : toucher chaque dé le garde "+str([d["k"] for d in ds]))
-    ok(not Z.errs,"page dézoomée : aucune erreur JavaScript")
+    # Brave (téléphone de Vincent) : screen.width ment (taille de la fenêtre), la page restait minuscule ; l'échelle de la page le trahit (règle C)
+    for nom,opt in (("page dézoomée",{"dezoome":True}),("Brave en version ordinateur",{"brave":True})):
+        Z=telephone(br,nom,**opt);Z.goto(APP);Z.evaluate(SEEN);Z.reload()
+        ok(attend(Z,"!document.getElementById('dLoad')",30000) and Z.evaluate("document.documentElement.style.zoom")!="",nom+" : zoom appliqué ("+Z.evaluate("document.documentElement.style.zoom")+")")
+        for _ in range(4): # un lancer qui réussit le défi termine le tour (dés plus gardables) : on relance
+            lancer(Z);ds=des(Z)
+            for d in ds:garder(Z,d)
+            ds=des(Z)
+            if len(ds)==5 and all(d["k"]=="on" for d in ds):break
+        ok(len(ds)==5 and all(d["k"]=="on" for d in ds),nom+" : toucher chaque dé le garde "+str([d["k"] for d in ds]))
+        ok(not Z.errs,nom+" : aucune erreur JavaScript");Z.context.close()
     # ---------- 7. Partage d'une partie en direct sur iPhone (appli installée) ----------
     # Faux partage iOS : à la fermeture de la fenêtre de partage, la page devient plus courte que l'écran (le bug de la bande noire)
     # et le reste tant que la page n'est pas remesurée (corps masqué puis réaffiché, ce que fait la réparation).

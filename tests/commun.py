@@ -43,11 +43,13 @@ def navigateur(p):
         args=["--no-sandbox","--use-angle=swiftshader","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required",
               "--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults"])
 IPHONE="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
-def telephone(br,nom,avant="",ua=None,ordinateur=False,dezoome=False):
+def telephone(br,nom,avant="",ua=None,ordinateur=False,dezoome=False,brave=False):
     """Un téléphone : 390×844 tactile, service worker bloqué, Firebase sur les émulateurs, erreurs JS relevées dans pg.errs.
     avant : script lancé avant ceux de la page (faux partage, etc.) ; ua : navigateur annoncé (IPHONE pour Safari sur iPhone) ;
     ordinateur : un écran d'ordinateur 1440×900 à la souris à la place du téléphone (version ordinateur, ordinateur.py) ;
-    dezoome : le téléphone affiche la page en 980 px de large (« version ordinateur » du navigateur) : l'appli la remet à sa taille par un zoom"""
+    dezoome : le téléphone affiche la page en 980 px de large (« version ordinateur » du navigateur) : l'appli la remet à sa taille par un zoom ;
+    brave : « version ordinateur » de Brave sur un téléphone de 390 px : la balise viewport est ignorée (page de 980 px dézoomée
+    pour tenir dans l'écran) et screen.width donne la taille de la fenêtre au lieu de celle de l'écran (protection anti-pistage)"""
     ctx=br.new_context(**({"viewport":{"width":1440,"height":900}} if ordinateur else {"viewport":{"width":980,"height":2122},"screen":{"width":390,"height":844},"device_scale_factor":.8,"is_mobile":True,"has_touch":True} if dezoome else {"viewport":{"width":390,"height":844},"device_scale_factor":2,"is_mobile":True,"has_touch":True}),
         service_workers="block",locale="fr-FR",permissions=["clipboard-read","clipboard-write"],**({"user_agent":ua} if ua else {}))
     def route(r):
@@ -60,6 +62,7 @@ def telephone(br,nom,avant="",ua=None,ordinateur=False,dezoome=False):
         if u.startswith(APP):
             if u.split("?")[0] in (APP,APP+"index.html"):
                 resp=r.fetch();h=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',resp.text()).replace('projectId: "yams-gaillon"','projectId: "%s"'%P)
+                if brave:h=re.sub(r'<meta name="viewport"[^>]*>','',h)
                 return r.fulfill(response=resp,body=h)
             return r.continue_()
         return r.abort() # rien vers l'extérieur (Google Analytics, polices…)
@@ -67,6 +70,7 @@ def telephone(br,nom,avant="",ua=None,ordinateur=False,dezoome=False):
     # décor animé de Noël figé pendant les tests : sur les machines sans carte graphique (GitHub), le ciel qui scintille et la neige
     # redessinent tout l'écran en continu, les dés 3D ralentissent (dés cassés, 2 taps trop espacés). Le jeu, lui, n'est pas modifié.
     ctx.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='html.noeldeco .splash{background-image:none!important}html.noeldeco .splash::before,html.noeldeco .splash::after{animation:none!important;background-image:none!important}';document.head.appendChild(s)})")
+    if brave:ctx.add_init_script("for(const k of['width','availWidth'])Object.defineProperty(Screen.prototype,k,{get:()=>innerWidth});for(const k of['height','availHeight'])Object.defineProperty(Screen.prototype,k,{get:()=>innerHeight})")
     if avant:ctx.add_init_script(avant)
     pg=ctx.new_page();pg.errs=[]
     pg.on("pageerror",lambda e:(pg.errs.append(str(e)),print(nom,"ERREUR JS",e,flush=True)))
