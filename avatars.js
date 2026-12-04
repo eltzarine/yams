@@ -64,11 +64,13 @@ function body(d, style, c, skin) {
   if (style === 'tablier') {
     d.rect(7, 20, 14, 21, '#efe6cf'); d.px(7, 19, '#efe6cf'); d.px(14, 19, '#efe6cf'); d.px(10, 21, '#cfc8b8');
   }
-  if (style === 'western') {                                   // chemise + gilet en cuir brun + foulard noué
-    const v = '#6e4219', vl = '#8a5a2c', f = c === '#b8322b' ? '#efe6cf' : '#c2362f';
-    d.rect(2, 19, 6, 19, v); d.rect(15, 19, 19, 19, v); d.rect(1, 20, 7, 21, v); d.rect(14, 20, 20, 21, v);
-    d.px(0, 21, v); d.px(21, 21, v); d.px(6, 20, vl); d.px(15, 20, vl); d.px(5, 21, '#e8c25a'); d.px(16, 21, '#e8c25a');
-    d.rect(8, 19, 13, 19, f); d.rect(9, 20, 12, 20, f); d.rect(10, 21, 11, 21, f); d.px(10, 19, shade(f, 0.8));
+  if (style === 'western') {                                   // veste chinoise à col mao (brandebourgs dorés) sous un gilet de cowboy en cuir
+    const v = '#6e4219', vl = '#8a5a2c', g = '#e8c25a';
+    d.rect(2, 19, 6, 19, v); d.rect(15, 19, 19, 19, v); d.rect(1, 20, 6, 21, v); d.rect(15, 20, 20, 21, v);
+    d.px(0, 21, v); d.px(21, 21, v); d.px(5, 20, vl); d.px(16, 20, vl);
+    d.rect(7, 19, 14, 19, dk); d.px(7, 19, g); d.px(14, 19, g);              // col mao montant, liseré doré
+    d.rect(7, 20, 14, 21, c);
+    d.rect(8, 20, 13, 20, g); d.rect(10, 20, 11, 20, shade(g, 0.7)); d.rect(9, 21, 12, 21, g); // brandebourgs dorés (nœud au milieu)
   }
   if (style === 'debardeur') {
     d.rect(2, 19, 5, 19, skin[0]); d.rect(16, 19, 19, 19, skin[0]); d.rect(1, 20, 4, 21, skin[0]); d.rect(17, 20, 20, 21, skin[0]);
@@ -151,7 +153,7 @@ function hat(d, style, c) {
   if (style === 'bob') { d.rect(5, 2, 16, 5, c); d.rect(2, 6, 19, 7, dk); d.rect(5, 5, 16, 5, dk); }
   if (style === 'cowboy') {                                    // chapeau de cowboy porté en arrière (laisse voir la raie)
     d.rect(7, 0, 9, 0, c); d.rect(12, 0, 14, 0, c); d.rect(10, 0, 11, 0, dk); d.rect(6, 1, 15, 1, c); d.rect(8, 0, 8, 1, lt);
-    d.rect(6, 2, 15, 2, '#3a2210'); d.rect(3, 3, 18, 3, c); d.rect(1, 2, 2, 2, c); d.rect(19, 2, 20, 2, c); d.rect(1, 3, 2, 3, dk); d.rect(19, 3, 20, 3, dk);
+    d.rect(6, 2, 15, 2, '#b8322b'); d.px(10, 2, '#e8c25a'); d.px(11, 2, '#e8c25a'); d.rect(3, 3, 18, 3, c); d.rect(1, 2, 2, 2, c); d.rect(19, 2, 20, 2, c); d.rect(1, 3, 2, 3, dk); d.rect(19, 3, 20, 3, dk);
   }
   if (style === 'bonnet') { d.rect(5, 1, 16, 2, c); d.rect(4, 3, 17, 5, c); d.rect(3, 6, 18, 7, dk); d.rect(9, 0, 12, 0, '#efe6cf'); }
 }
