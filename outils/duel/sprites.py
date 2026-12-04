@@ -71,8 +71,18 @@ def torso(g, jack, jack2, trim, vest, vest2, arms="down"):
         g.rect(24, y + 1, 26, y + 10, jack); g.rect(26, y + 1, 26, y + 10, jack2); g.rect(24, y + 11, 26, y + 13, SKIN)
         g.rect(23, y + 14, 25, y + 17, "#4a2a14"); g.rect(24, y + 13, 25, y + 14, GUN2)            # étui, crosse
     else:
-        g.rect(23, y + 1, 31, y + 3, jack); g.rect(23, y + 3, 31, y + 3, jack2)                    # bras tendu
+        g.rect(23, y - 1, 24, y + 3, jack); g.rect(23, y + 3, 24, y + 3, jack2)                    # bras levé vers l'avant
         g.rect(23, y + 14, 25, y + 17, "#4a2a14")                                                   # étui vide
+
+def gun(g, skin):
+    """pistolet tenu à bout de bras : la main serre la crosse, le canon long part vers l'adversaire (à droite)"""
+    g.rect(26, 17, 27, 21, "#7a4a22"); g.px(27, 21, "#4a2a14")   # crosse en bois, qui descend sous la main
+    g.rect(25, 13, 27, 17, GUN2); g.px(26, 14, GUN)               # barillet
+    g.px(24, 13, GUN2)                                             # chien
+    g.rect(28, 14, 31, 14, GUN); g.rect(28, 15, 31, 15, GUN2)      # canon
+    g.px(31, 13, GUN2)                                             # guidon
+    g.px(28, 17, GUN2); g.px(28, 16, GUN2)                         # pontet
+    g.rect(23, 16, 25, 20, skin); g.px(23, 20, SKIN2)              # la main sur la crosse
 
 def legs(g, mode, y=32):
     if mode == "stand":
@@ -92,8 +102,7 @@ def pistolero(frame):
     g.rows(PIST_HEAD, 5, 1, PH)
     torso(g, JACK, JACK2, FROG, VEST, VEST2, "shoot" if frame == "sh" else "down")
     if frame == "sh":
-        g.rect(29, 18, 31, 21, SKIN)  # main
-        g.rect(26, 16, 31, 17, GUN); g.px(26, 18, GUN2); g.px(27, 18, GUN2)  # pistolet (canon vers la droite)
+        gun(g, SKIN)
     legs(g, {"st": "stand", "sh": "stand", "wk": "walk", "cr": "squat"}[frame])
     g.outline()
     return g.shift(4) if frame == "cr" else g
@@ -130,7 +139,7 @@ def gringo(frame, with_hat=True):
     torso(g, "#8a3a2a", "#6a2a1e", "#d9b26a", "#1e1a1c", "#3a3438", "shoot" if frame == "sh" else "down")
     for y in range(19, 32): g.px(15, y, "#6a2a1e"); g.px(16, y, "#6a2a1e")
     if frame == "sh":
-        g.rect(29, 18, 31, 21, "#d9a27a"); g.rect(26, 16, 31, 17, GUN); g.px(26, 18, GUN2); g.px(27, 18, GUN2)
+        gun(g, "#d9a27a")
     global PANT, PANT2, BOOT
     p = (PANT, PANT2, BOOT); PANT, PANT2, BOOT = "#5a4a3a", "#74624e", "#2a1a10"
     legs(g, {"st": "stand", "sh": "stand", "wk": "walk", "cr": "squat"}[frame])
