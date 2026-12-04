@@ -111,10 +111,12 @@ function hairFront(d, style, h) {
 function face(d, f, skin, h) {
   const brow = shade(h, 0.7);
   if (f.brows !== false) { d.rect(5, 9, 7, 9, f.browc || brow); d.rect(14, 9, 16, 9, f.browc || brow); }
-  if (f.eyes === 'mono') {                                     // regard plissé de pistolero au soleil : paupière lourde, fente étroite, pli dessous
-    d.rect(4, 10, 8, 10, OUT); d.px(5, 11, OUT); d.px(6, 11, '#efe6cf'); d.px(7, 11, OUT); d.rect(5, 12, 7, 12, skin[1]);
-    d.rect(13, 10, 17, 10, OUT); d.px(14, 11, OUT); d.px(15, 11, '#efe6cf'); d.px(16, 11, OUT); d.rect(14, 12, 16, 12, skin[1]);
-    d.px(8, 9, f.browc || brow); d.px(13, 9, f.browc || brow);  // sourcils froncés vers le nez
+  if (f.eyes === 'mono') {                                     // regard plissé de pistolero : sourcils remontés d'un rang, œil = trait de paupière + blanc + iris, pli dessous
+    const bc = f.browc || brow;
+    d.rect(5, 9, 7, 9, skin[0]); d.rect(14, 9, 16, 9, skin[0]);
+    d.rect(4, 8, 7, 8, bc); d.px(8, 9, bc); d.rect(14, 8, 17, 8, bc); d.px(13, 9, bc);
+    d.rect(5, 10, 7, 10, OUT); d.px(5, 11, '#ffffff'); d.px(6, 11, OUT); d.px(7, 11, OUT); d.rect(5, 12, 7, 12, skin[1]);
+    d.rect(14, 10, 16, 10, OUT); d.px(14, 11, OUT); d.px(15, 11, OUT); d.px(16, 11, '#ffffff'); d.rect(14, 12, 16, 12, skin[1]);
   } else if (f.eyes === 'clin') { d.rect(5, 10, 7, 10, OUT); } else { d.px(6, 10, '#ffffff'); d.px(7, 10, OUT); d.px(6, 11, OUT); d.px(7, 11, OUT); }
   if (f.eyes !== 'mono') { d.px(14, 10, '#ffffff'); d.px(15, 10, OUT); d.px(14, 11, OUT); d.px(15, 11, OUT); }
   d.px(10, 12, skin[1]); d.px(11, 12, skin[1]); d.px(10, 13, skin[1]); d.px(11, 13, skin[1]);
