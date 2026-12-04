@@ -188,6 +188,8 @@ function build(){
   $("#sZone").addEventListener("click",tap);$("#sBackNet button").addEventListener("click",e=>{e.stopPropagation();ga("enligne_retour");NET.wantBack=true;rsend({t:"back"});backBar()});
   $("#sPowMe").addEventListener("click",e=>{e.stopPropagation();const k=e.target.closest("[data-p]");if(k)power(k.dataset.p)});
   $("#sPowB").addEventListener("click",e=>e.stopPropagation());$("#sRKey").addEventListener("click",e=>{e.stopPropagation();reactOpen()});
+  /* volet Réagir (téléphone) : un toucher hors des boutons, du champ et de la conversation le referme, sans rien jouer sur le tapis */
+  $("#sModal").addEventListener("click",e=>{if($("#sModal").classList.contains("rx")&&!e.target.closest("button,input,label,form,.rlog"))reactShut()});
   if(window.visualViewport)visualViewport.addEventListener("resize",kbLift);["pointerdown","touchend","click"].forEach(ev=>root.addEventListener(ev,()=>{revive();audio();if(musicOn())ctx()},{passive:true}));
   $("#sGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(c&&G.phase==="me")choose(c.dataset.k)});
   $("#sVs").addEventListener("click",()=>{if(G.phase==="vs"&&mus.want==="entree")mus.play("match",.6);skipVs()});
@@ -651,7 +653,7 @@ async function share(btn,a,b,won,bs){const app=location.origin+location.pathname
   catch(e){if(e&&e.name==="AbortError"){sent("partage","annule");return}}
   finally{if(navigator.share&&window.__yamsApresPartage)window.__yamsApresPartage()}
   try{await navigator.clipboard.writeText(text+" "+url);sent("copie","envoye");btn.textContent="Copié ! Colle-le où tu veux"}catch(e){sent("copie","echec");btn.textContent="Partage indisponible"}}
-function modal(html,bind){const m=$("#sModal"),bx=$("#sBox");bx.innerHTML=html;m.hidden=false;if(bind)bind(bx);const f=bx.querySelector("button");if(f)f.focus({preventScroll:true})} /* sans défilement : sinon le volet, encore hors écran, est remonté au milieu puis redescend */
+function modal(html,bind){const m=$("#sModal"),bx=$("#sBox");bx.innerHTML=html;m.classList.remove("rx");m.hidden=false;if(bind)bind(bx);const f=bx.querySelector("button");if(f)f.focus({preventScroll:true})} /* sans défilement : sinon le volet, encore hors écran, est remonté au milieu puis redescend */
 function askQuit(){if(CH===4&&G.phase!=="end"&&G.phase!=="off")return netQuit();if(G.phase==="end"||(G.phase==="vs"||G.phase==="draw"||G.phase==="ready")&&!G.throws&&G.turn===1&&!Object.keys(G.me).length){G.phase="off";clearTimeout(vsT);return close()}
   modal(`<h3 class="sark">Quitter le combat ?</h3><p>Tu abandonnes ce combat contre ${B().court}.</p>
   <button class="sbtn red" id="sLeave" type="button">Quitter le combat</button><button class="sbtn" id="sStay" type="button">Continuer le combat</button>`,
@@ -939,7 +941,9 @@ function waitBuild(){wEl=document.createElement("div");wEl.className="nwait";wEl
   document.body.appendChild(wEl);if(window.visualViewport)visualViewport.addEventListener("resize",kbLift);
   const wr=wEl.querySelector(".nw-write"),inp=wr.querySelector(".rtxt"),cnt=wr.querySelector(".rcnt");
   wEl.addEventListener("click",e=>{const b=e.target.closest("[data-a],[data-k]");
-    if(!b){if(!wr.hidden&&!e.target.closest(".nw-write"))waitWrite(false);return}
+    /* champ ouvert : tout toucher hors du champ, des 3 phrases et de la conversation le referme (« Prêt ! », « Annuler »… font quand même leur action) */
+    if(!wr.hidden&&!e.target.closest(".nw-write form,.nw-write [data-k],.nw-write .rlog"))waitWrite(false);
+    if(!b)return;
     if(b.dataset.k!=null){if(reactWait())return;reactSend({k:+b.dataset.k});waitWrite(false);return}
     const a=b.dataset.a;
     if(a==="say")waitWrite(true);
@@ -1305,7 +1309,8 @@ function reactBind(m,shut){const inp=m.querySelector(".rtxt"),cnt=m.querySelecto
   mute.onclick=()=>{const on=!reactOn();try{localStorage.setItem(REACT_KEY,on?"1":"0")}catch(e){}ga(on?"enligne_reactions_reactivees":"enligne_reactions_coupees");document.querySelectorAll(".rmute:not(.rclose)").forEach(x=>{x.textContent=on?"Couper les réactions":"Réactiver les réactions"})};
   const st=m.querySelector("#sStay");if(st)st.onclick=shut}
 function reactOpen(){if(reactWait())return;
-  modal(reactHTML(true),m=>reactBind(m,()=>{$("#sModal").hidden=true;$("#sModal").classList.remove("rx");kbLift()}));$("#sModal").classList.add("rx");logPaint()}
+  modal(reactHTML(true),m=>reactBind(m,reactShut));$("#sModal").classList.add("rx");logPaint()}
+function reactShut(){const a=document.activeElement;if(a&&a.blur&&$("#sModal").contains(a))a.blur();$("#sModal").hidden=true;$("#sModal").classList.remove("rx");kbLift()}
 function reactSend(o){if(!rsend({t:"react",...o}))return;NET.reactAt=Date.now();
   const idle=document.querySelectorAll("#sRKey,#sRPanel,.nwait .nw-talk,.nwait .nw-write");idle.forEach(x=>x.classList.add("idle"));setTimeout(()=>idle.forEach(x=>x.classList.remove("idle")),REACT_MS);
   ga("enligne_reaction",o.k!=null?{type:REACTS[rcat(o.k)][0],phrase:RFLAT[o.k][0]}:{type:"Mot libre"})}
