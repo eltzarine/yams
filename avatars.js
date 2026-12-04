@@ -111,9 +111,10 @@ function hairFront(d, style, h) {
 function face(d, f, skin, h) {
   const brow = shade(h, 0.7);
   if (f.brows !== false) { d.rect(5, 9, 7, 9, f.browc || brow); d.rect(14, 9, 16, 9, f.browc || brow); }
-  if (f.eyes === 'mono') {                                     // paupière unie : trait de cils en haut, iris et blanc en dessous
-    d.rect(5, 10, 7, 10, OUT); d.px(5, 11, '#ffffff'); d.px(6, 11, OUT); d.px(7, 11, OUT);
-    d.rect(14, 10, 16, 10, OUT); d.px(14, 11, OUT); d.px(15, 11, OUT); d.px(16, 11, '#ffffff');
+  if (f.eyes === 'mono') {                                     // regard plissé de pistolero au soleil : paupière lourde, fente étroite, pli dessous
+    d.rect(4, 10, 8, 10, OUT); d.px(5, 11, OUT); d.px(6, 11, '#efe6cf'); d.px(7, 11, OUT); d.rect(5, 12, 7, 12, skin[1]);
+    d.rect(13, 10, 17, 10, OUT); d.px(14, 11, OUT); d.px(15, 11, '#efe6cf'); d.px(16, 11, OUT); d.rect(14, 12, 16, 12, skin[1]);
+    d.px(8, 9, f.browc || brow); d.px(13, 9, f.browc || brow);  // sourcils froncés vers le nez
   } else if (f.eyes === 'clin') { d.rect(5, 10, 7, 10, OUT); } else { d.px(6, 10, '#ffffff'); d.px(7, 10, OUT); d.px(6, 11, OUT); d.px(7, 11, OUT); }
   if (f.eyes !== 'mono') { d.px(14, 10, '#ffffff'); d.px(15, 10, OUT); d.px(14, 11, OUT); d.px(15, 11, OUT); }
   d.px(10, 12, skin[1]); d.px(11, 12, skin[1]); d.px(10, 13, skin[1]); d.px(11, 13, skin[1]);
@@ -165,7 +166,7 @@ function extras(d, ex) {
 // ---------- humeurs : rire, clin, baille, pleure, sourire, lunettes, couronne, parle ----------
 function mood(d, m, skin, shades, eyes) {
   const tear = '#6fc3ff', gold = '#ffd21f';
-  const shut = (x) => { if (shades) return; if (eyes === 'mono') d.rect(x < 10 ? 5 : 14, 11, x < 10 ? 7 : 16, 11, skin[0]); else d.rect(x, 10, x + 1, 10, skin[0]); };                    // œil fermé (invisible derrière des lunettes noires)
+  const shut = (x) => { if (shades) return; if (eyes === 'mono') d.rect(x < 10 ? 5 : 14, 11, x < 10 ? 7 : 16, 12, skin[0]); else d.rect(x, 10, x + 1, 10, skin[0]); };                    // œil fermé (invisible derrière des lunettes noires)
   const open = (y) => { d.rect(9, y, 12, 16, OUT); d.rect(10, 16, 11, 16, '#d9534a'); };      // bouche ouverte, langue au fond
   if (m === 'rire') { shut(6); shut(14); open(15); d.px(5, 12, tear); d.px(16, 12, tear); }
   if (m === 'clin') shut(14);
