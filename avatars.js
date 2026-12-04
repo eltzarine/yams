@@ -113,12 +113,12 @@ function hairFront(d, style, h) {
 function face(d, f, skin, h) {
   const brow = shade(h, 0.7);
   if (f.brows !== false) { d.rect(5, 9, 7, 9, f.browc || brow); d.rect(14, 9, 16, 9, f.browc || brow); }
-  if (f.eyes === 'mono') {                                     // yeux fins en amande à paupière unie : long trait de cils, coin extérieur effilé, iris sombre avec reflet, ombre de paupière dessous
-    const bc = f.browc || brow, ir = '#2b1a10', W = '#ffffff', sc = '#efe6dc';
+  if (f.eyes === 'mono') {                                     // yeux fins qui se plissent dans le sourire (paupière unie arquée, iris sombre avec reflet, pommette qui remonte dessous)
+    const bc = f.browc || brow, ir = '#2b1a10', W = '#ffffff';
     d.rect(5, 9, 7, 9, skin[0]); d.rect(14, 9, 16, 9, skin[0]);
-    d.rect(4, 8, 7, 8, bc); d.rect(14, 8, 17, 8, bc);           // sourcils fins, un rang au-dessus de l'œil
-    d.rect(4, 10, 8, 10, OUT); d.px(5, 11, OUT); d.px(6, 11, W); d.px(7, 11, ir); d.px(8, 11, sc); d.rect(6, 12, 7, 12, skin[1]);
-    d.rect(13, 10, 17, 10, OUT); d.px(16, 11, OUT); d.px(15, 11, W); d.px(14, 11, ir); d.px(13, 11, sc); d.rect(14, 12, 15, 12, skin[1]);
+    d.rect(4, 8, 8, 8, bc); d.rect(13, 8, 17, 8, bc);           // sourcils droits et fournis, un rang au-dessus de l'œil
+    d.rect(5, 10, 7, 10, OUT); d.px(4, 11, OUT); d.px(5, 11, ir); d.px(6, 11, W); d.px(7, 11, ir); d.px(8, 11, OUT); d.rect(5, 12, 7, 12, skin[1]);
+    d.rect(14, 10, 16, 10, OUT); d.px(13, 11, OUT); d.px(14, 11, ir); d.px(15, 11, W); d.px(16, 11, ir); d.px(17, 11, OUT); d.rect(14, 12, 16, 12, skin[1]);
   } else if (f.eyes === 'clin') { d.rect(5, 10, 7, 10, OUT); } else { d.px(6, 10, '#ffffff'); d.px(7, 10, OUT); d.px(6, 11, OUT); d.px(7, 11, OUT); }
   if (f.eyes !== 'mono') { d.px(14, 10, '#ffffff'); d.px(15, 10, OUT); d.px(14, 11, OUT); d.px(15, 11, OUT); }
   d.px(10, 12, skin[1]); d.px(11, 12, skin[1]); d.px(10, 13, skin[1]); d.px(11, 13, skin[1]);
@@ -170,7 +170,7 @@ function extras(d, ex) {
 // ---------- humeurs : rire, clin, baille, pleure, sourire, lunettes, couronne, parle ----------
 function mood(d, m, skin, shades, eyes) {
   const tear = '#6fc3ff', gold = '#ffd21f';
-  const shut = (x) => { if (shades) return; if (eyes === 'mono') d.rect(x < 10 ? 5 : 13, 11, x < 10 ? 8 : 16, 12, skin[0]); else d.rect(x, 10, x + 1, 10, skin[0]); };                    // œil fermé (invisible derrière des lunettes noires)
+  const shut = (x) => { if (shades) return; if (eyes === 'mono') d.rect(x < 10 ? 4 : 13, 11, x < 10 ? 8 : 17, 12, skin[0]); else d.rect(x, 10, x + 1, 10, skin[0]); };                    // œil fermé (invisible derrière des lunettes noires)
   const open = (y) => { d.rect(9, y, 12, 16, OUT); d.rect(10, 16, 11, 16, '#d9534a'); };      // bouche ouverte, langue au fond
   if (m === 'rire') { shut(6); shut(14); open(15); d.px(5, 12, tear); d.px(16, 12, tear); }
   if (m === 'clin') shut(14);
@@ -204,7 +204,7 @@ const HABITUES = [
   { id: 'gege', nom: 'Tonton Gégé', skin: 'moyen', hair: 'chauve', hc: '#4a2e18', body: 'tshirt', mouth: 'dents', blush: true },
   { id: 'carre', nom: 'La Prof de Maths', skin: 'moyen', hair: 'carre', hc: '#b8742a', glasses: 'vue', body: 'cardigan', mouth: 'malin' },
   { id: 'pecheuse', nom: 'La Mareyeuse', skin: 'mate', hair: 'court', hc: '#4a2e18', hat: 'bonnet', body: 'hoodie', mouth: 'dents', blush: true },
-  { id: 'pistolero', nom: 'Le Pistolero', skin: 'dore', hair: 'raie', hc: '#261b15', eyes: 'mono', hat: 'cowboy', hatc: '#8a5a2c', body: 'western', mouth: 'malin' },
+  { id: 'pistolero', nom: 'Le Pistolero', skin: 'dore', hair: 'raie', hc: '#261b15', eyes: 'mono', hat: 'cowboy', hatc: '#8a5a2c', body: 'western', mouth: 'dents' },
 ];
 
 function build(h, tenue, m) {
