@@ -94,16 +94,56 @@ function scene(){const sky=["#2B1238","#4A1C3E","#7A2A3A","#B4442F","#E0702E","#
   const ground=`<rect x="0" y="54" width="160" height="12" fill="#8E3B2A"/>`+mesa(12,22,22,"#5A2333")+mesa(118,30,18,"#5A2333")+mesa(60,14,12,"#6B2A35")+`<rect x="0" y="66" width="160" height="34" fill="#C7843F"/><rect x="0" y="66" width="160" height="2" fill="#A86B32"/>`+[[8,74],[30,88],[70,80],[100,92],[140,77],[52,95]].map(p=>`<rect x="${p[0]}" y="${p[1]}" width="5" height="1" fill="#A86B32"/>`).join("");
   const cactus=(x,y)=>`<g transform="translate(${x} ${y}) scale(2.2)">${px(CAC,{G:"#3E6B2E"})}</g>`;
   return`<svg class="wsky" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true">${sc}<g class="wsun">${sun}</g>${ground}${cactus(140,58)}${cactus(6,62)}</svg>`}
-function poster(cls,inner,name,prime){return`<div class="wpo ${cls}"><b class="wt">WANTED</b>${inner}<span class="wn">${E(name)}</span><span class="wpr">${prime}</span></div>`}
+/* ---------- le duel (présentation) : deux chasseurs de primes en pixel art, regard vers la droite (celui de droite est retourné) ----------
+   H chapeau, h ruban, S peau, E œil, N foulard, V gilet, B chemise, W ceinture, P pantalon, K bottes, G pistolet */
+const CB_HAT=["......HHHH............",".....HHHHHH...........",".....hhhhhh...........","...HHHHHHHHHH........."];
+const CB_HEAD=["......SSSSS...........","......SSSESS..........","......SSSSS...........","......NNNNN..........."];
+const CB_ARMS=[".....VVBBBVV..........","....BVVBBBVVB.........","....BVVBBBVVB.........","....BVVBBBVVB.........","....SWWWWWWWS.........",".....PPPPPPGG........."];
+const CB_SHOOT=[".....VVBBBVV..........","....BVVBBBVVBBBBBSGGG.","....BVVBBBVVBBBBBSG...","....BVVBBBVV..........","....SWWWWWWW..........",".....PPPPPPP.........."];
+const CB_LEGS=[".....PPP.PPP..........",".....PPP.PPP..........",".....PPP.PPP..........",".....PPP.PPP..........",".....PPP.PPP..........",".....PPP.PPP..........","....KKKK.KKKK.........","....KKKKK.KKKKK......."];
+const CB_STRIDE=[".....PPPPPPP..........","....PPP...PPP.........","....PPP...PPP.........","...PPP.....PPP........","...PPP.....PPP........","..PPP.......PPP.......",".KKKK.......KKKK......",".KKKKK......KKKKK....."];
+const CB_CROUCH=[".....VVBBBVV..........","....BVVBBBVVBB........","....BVVBBBVV.BBS......","....SWWWWWWW...S......",".....PPPPPPPPP........","....PPPP...PPP........","...PPPP....PPP........","...KKKKK...KKKK.......","...KKKKK...KKKKK......"];
+const CB_E="......................";
+const CB_PAL=[{H:"#A86B32",h:"#3A2210",S:"#E9B48A",E:"#2B1A10",N:"#B83A2A",V:"#6E4219",B:"#E8D6A8",W:"#2B1A10",P:"#3B4A6B",K:"#4A2A14",G:"#9AA0A8"},
+  {H:"#2A2226",h:"#8A1C1C",S:"#D9A27A",E:"#1A1010",N:"#2A2226",V:"#1E1A1C",B:"#8A3A2A",W:"#14100E",P:"#5A4A3A",K:"#2A1A10",G:"#9AA0A8"}];
+function cowboy(i,name,sideHat){const P=CB_PAL[i],hat=sideHat?[CB_E,CB_E,CB_E,CB_E]:CB_HAT,up=[...hat,...CB_HEAD];
+  const fr=(k,rows)=>`<g class="f ${k}">${px(rows,P)}</g>`;
+  return`<div class="wcb c${i}" data-f="st"><svg viewBox="0 0 22 22" width="88" height="88" shape-rendering="crispEdges"${i?' class="flip"':""}>
+    ${fr("st",[...up,...CB_ARMS,...CB_LEGS])}${fr("wk",[...up,...CB_ARMS,...CB_STRIDE])}${fr("sh",[...up,...CB_SHOOT,...CB_LEGS])}${fr("cr",[...Array(5).fill(CB_E),...up,...CB_CROUCH])}</svg><span class="wtag">${E(name)}</span></div>`
+    +(sideHat?`<svg class="what${i?" flip":""}" viewBox="0 0 22 4" width="88" height="16" shape-rendering="crispEdges">${px(CB_HAT,P)}</svg>`:"")}
+/* déroulé (ms) : marche 200–1600, face à face, tir 2700, chute, l'étoile tombe 3000–3300, le gagnant y va 3500–4500, la ramasse 4700, elle monte en insigne 4900–5500 */
+function duel(sc,fast){const A=sc.querySelector(".wcb.c0"),B=sc.querySelector(".wcb.c1"),J=sc.querySelector(".wjet"),F=sc.querySelector(".wflash"),H=sc.querySelector(".what");
+  if(!A||!B||!J)return;const W=sc.clientWidth,ax=W/2-132,bx=W/2+44,fl=(el,f)=>el.dataset.f=f,T=[],at=(ms,fn)=>T.push(setTimeout(()=>{if(sc.isConnected)fn()},ms));
+  const Hh=sc.clientHeight,top=Hh-30-88;A.style.left=ax+"px";B.style.left=bx+"px";if(H){H.style.left=bx+"px";H.style.top=top+"px"}F.style.left=(ax+71)+"px";F.style.top=(top+25)+"px";
+  const sx=bx+6,starAt=(x,y,o)=>({transform:`translate(${x}px,${y}px)`+(o||"")}),ease="cubic-bezier(.3,.7,.4,1)";
+  if(fast){B.style.transform="rotate(90deg)";B.querySelector(".wtag").style.opacity=0;if(H)H.style.transform="translate(70px,62px) rotate(20deg)";return}
+  const walk=(el,from,ms)=>{let n=0;const id=setInterval(()=>{if(!sc.isConnected)return clearInterval(id);fl(el,n++%2?"st":"wk")},180);setTimeout(()=>{clearInterval(id);fl(el,"st")},ms)};
+  A.animate([{transform:"translateX(-170px)"},{transform:"none"}],{duration:1400,delay:200,fill:"backwards"});
+  [B,H].forEach(el=>el&&el.animate([{transform:"translateX(170px)"},{transform:"none"}],{duration:1400,delay:200,fill:"backwards"}));
+  at(200,()=>{walk(A,0,1400);walk(B,0,1400)});
+  at(2550,()=>fl(A,"sh"));at(2700,()=>{F.animate([{opacity:0,transform:"scale(.3)"},{opacity:1,transform:"scale(1.2)",offset:.2},{opacity:0,transform:"scale(1)"}],{duration:260,fill:"both"})});
+  at(2660,()=>fl(B,"sh"));
+  at(2760,()=>{B.animate([{transform:"none"},{transform:"rotate(-8deg)",offset:.25},{transform:"rotate(90deg)"}],{duration:520,easing:"cubic-bezier(.5,0,.8,.6)",fill:"forwards"});B.querySelector(".wtag").animate([{opacity:1},{opacity:0}],{duration:300,fill:"forwards"});
+    if(H)H.animate([{transform:"none"},{transform:"translate(30px,-46px) rotate(-160deg)",offset:.45},{transform:"translate(70px,62px) rotate(20deg)"}],{duration:900,easing:"ease-in",fill:"forwards"})});
+  at(2900,()=>fl(B,"st"));
+  /* l'étoile : jaillit de la poitrine du perdant, rebondit au sol devant lui */
+  const gy=Hh-30-26,cy=gy-20;
+  at(3000,()=>J.style.opacity=1);J.animate([starAt(sx+70,cy,"scale(.4) rotate(0deg)"),starAt(sx+20,cy-50,"scale(1) rotate(200deg)"),starAt(sx-8,gy,"scale(1) rotate(360deg)"),starAt(sx-14,gy-14,"scale(1) rotate(400deg)"),starAt(sx-18,gy,"scale(1) rotate(420deg)")],{duration:560,delay:3000,fill:"both",easing:"ease-in"});
+  /* le gagnant marche jusqu'à elle, se baisse, la ramasse ; elle monte et devient l'insigne */
+  const ex=sx-67-ax;
+  at(3500,()=>{walk(A,0,1000);A.animate([{transform:"none"},{transform:`translateX(${ex}px)`}],{duration:1000,fill:"forwards"})});
+  at(4520,()=>fl(A,"cr"));
+  const hx=ax+ex+49,hy=Hh-54-13;
+  at(4700,()=>{const tx=W/2-13,ty=71;J.getAnimations().forEach(a=>a.cancel());
+    J.animate([starAt(sx-18,gy),starAt(hx,hy,"scale(1.1)"),starAt(hx,hy-20,"scale(1.3) rotate(30deg)"),starAt(tx,ty,"scale(3.6) rotate(720deg)")],{duration:850,delay:0,fill:"both",easing:ease,composite:"replace"}).finished.then(()=>{J.style.opacity=0}).catch(()=>{})});
+  at(4920,()=>fl(A,"st"))}
 function intro(){return new Promise(done=>{if(typeof overlay!=="function")return done();
-  const L=list()||[],a=L[0],b=L[1],myCode=(()=>{try{return Acc.avatar}catch(e){return null}})();
-  const pa=a?{n:a.p,c:avCodeOf(a.p)}:{n:"Le Videur",c:"videur:0"},pb=b?{n:b.p,c:avCodeOf(b.p)}:{n:"La Rockeuse",c:"rockeuse:4"};
+  const L=list()||[],a=L[0],b=L[1];
+  const pa={n:a?a.p:"Le Kid"},pb={n:b?b.p:"Le Gringo"};
   const l=left(),p2=n=>String(n).padStart(2,"0");
   const o=overlay(`<div class="in"><p class="kick w-u0">${preview()?"Aperçu · ":""}Nouvelle saison · janvier 2027</p>
-    <div class="wscene" aria-hidden="true">${scene()}<div class="wboard"></div>
-      ${poster("p1",`<span class="wav">${avOf(pa.c,72,pa.n)}</span>`,pa.n,"Prime ✶ 5")}
-      ${poster("p3",`<span class="wav">${avOf(pb.c,72,pb.n)}</span>`,pb.n,"Prime ✶ 5")}
-      ${poster("p2",`<span class="wav sil">${avOf(myCode||"motard:2",72,"?")}</span><i class="whole"></i>`,"Toi ?","Prime ✶ 5")}
+    <div class="wscene" aria-hidden="true">${scene()}
+      ${cowboy(0,pa.n,false)}${cowboy(1,pb.n,true)}<i class="wflash"></i><span class="wjet">${starG()}</span>
       <b class="wbang">BANG !</b>
       <div class="wtw"><svg viewBox="0 0 10 7" width="44" height="31" shape-rendering="crispEdges">${px(TW,{t:"#B88A4A",T:"#7A5428"})}</svg></div>
       <div class="wbadge">${starG("wst")}<span class="wrib">Meilleur chasseur de primes du comté</span></div></div>
@@ -117,7 +157,10 @@ function intro(){return new Promise(done=>{if(typeof overlay!=="function")return
     <button class="again w-u4" id="introAgain">Revoir l’animation</button></div>`);
   o.classList.add("west");
   try{localStorage.setItem(IK,SEASON())}catch(e){}
-  setTimeout(()=>{if(o.isConnected)bang()},2700);
+  /* la musique du duel (calée sur l'animation), puis la boucle western ; l'animation part quand la musique est prête (au plus 1,2 s d'attente) */
+  const sc=o.querySelector(".wscene"),fast=matchMedia("(prefers-reduced-motion: reduce)").matches;let went=false,withMusic=false;
+  const go=()=>{if(went||!o.isConnected)return;went=true;o.classList.add("go");duel(sc,fast);if(!withMusic)setTimeout(()=>{if(o.isConnected)bang()},2700)};
+  music.start(o,()=>{withMusic=true;go()});setTimeout(go,1200);
   o.querySelector("#introGo").onclick=()=>{closeOverlay(o);done()};
   o.querySelector("#introAgain").onclick=()=>{o.remove();if(typeof unlockPage==="function")unlockPage();intro().then(done)};
   o.querySelector("#introGo").focus({preventScroll:true});
@@ -125,6 +168,21 @@ function intro(){return new Promise(done=>{if(typeof overlay!=="function")return
 const introSeen=()=>{try{return localStorage.getItem(IK)===SEASON()}catch(e){return true}};
 
 /* ---------- sons ---------- */
+/* musique de la présentation : musique/western/duel.mp3 puis la boucle du match (1 s → 31 s), coupée à la fermeture.
+   Son des effets coupé (yams-son) ou musique coupée dans les réglages du jeu (yamsMusique) : pas de musique. */
+const music={buf:{},src:[],
+  get(n){if(this.buf[n])return Promise.resolve(this.buf[n]);const a=typeof audioCtx==="function"&&audioCtx();if(!a)return Promise.reject();
+    return fetch("story/musique/western/"+n+".mp3").then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>a.decodeAudioData(b,ok,ko))).then(x=>this.buf[n]=x)},
+  play(n,vol,loop,fade){const a=audioCtx();if(!a||!this.buf[n])return null;const s=a.createBufferSource(),g=a.createGain(),t=a.currentTime;s.buffer=this.buf[n];
+    if(loop){s.loop=true;s.loopStart=1;s.loopEnd=31}g.gain.setValueAtTime(fade?.0001:vol,t);if(fade)g.gain.exponentialRampToValueAtTime(vol,t+fade);
+    s.connect(g).connect(a.destination);s.start(t,loop?1:0);const h={s,g};this.src.push(h);return h},
+  start(o,ready){let on=true;try{on=localStorage.getItem("yamsMusique")!=="0"}catch(e){}const a=on&&typeof audioCtx==="function"&&audioCtx();
+    if(!a||a.state!=="running")return;
+    this.get("duel").then(()=>{if(!o.isConnected)return;const d=this.play("duel",.9);if(!d)return;ready();
+      this.get("match").catch(()=>{});d.s.onended=()=>{if(o.isConnected&&!o.classList.contains("hide"))this.play("match",.35,true,1.2)}}).catch(()=>{});
+    const stop=()=>{const a=AC;this.src.forEach(({s,g})=>{try{const t=a.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.4);s.stop(t+.45)}catch(e){}});this.src=[]};
+    new MutationObserver((m,obs)=>{if(!o.isConnected||o.classList.contains("hide")){obs.disconnect();stop()}}).observe(document.body,{childList:true,subtree:false});
+    new MutationObserver((m,obs)=>{if(o.classList.contains("hide")){obs.disconnect();stop()}}).observe(o,{attributes:true,attributeFilter:["class"]})}};
 function bang(){if(typeof tone!=="function")return;tone(110,0,.18,"square",.12);tone(70,.02,.25,"sawtooth",.08)}
 function coin(){if(typeof tone!=="function")return;tone(1568,0,.08,"square",.05);tone(2093,.07,.22,"square",.05)}
 
