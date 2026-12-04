@@ -43,11 +43,12 @@ def navigateur(p):
         args=["--no-sandbox","--use-angle=swiftshader","--enable-unsafe-swiftshader","--autoplay-policy=no-user-gesture-required",
               "--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults"])
 IPHONE="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
-def telephone(br,nom,avant="",ua=None,ordinateur=False):
+def telephone(br,nom,avant="",ua=None,ordinateur=False,dezoome=False):
     """Un téléphone : 390×844 tactile, service worker bloqué, Firebase sur les émulateurs, erreurs JS relevées dans pg.errs.
     avant : script lancé avant ceux de la page (faux partage, etc.) ; ua : navigateur annoncé (IPHONE pour Safari sur iPhone) ;
-    ordinateur : un écran d'ordinateur 1440×900 à la souris à la place du téléphone (version ordinateur, ordinateur.py)"""
-    ctx=br.new_context(**({"viewport":{"width":1440,"height":900}} if ordinateur else {"viewport":{"width":390,"height":844},"device_scale_factor":2,"is_mobile":True,"has_touch":True}),
+    ordinateur : un écran d'ordinateur 1440×900 à la souris à la place du téléphone (version ordinateur, ordinateur.py) ;
+    dezoome : le téléphone affiche la page en 980 px de large (« version ordinateur » du navigateur) : l'appli la remet à sa taille par un zoom"""
+    ctx=br.new_context(**({"viewport":{"width":1440,"height":900}} if ordinateur else {"viewport":{"width":980,"height":2122},"screen":{"width":390,"height":844},"device_scale_factor":.8,"is_mobile":True,"has_touch":True} if dezoome else {"viewport":{"width":390,"height":844},"device_scale_factor":2,"is_mobile":True,"has_touch":True}),
         service_workers="block",locale="fr-FR",permissions=["clipboard-read","clipboard-write"],**({"user_agent":ua} if ua else {}))
     def route(r):
         u=r.request.url
@@ -80,7 +81,7 @@ def fin(nom):
 DES="""async()=>{const b=await yamsDice.ready(),st=document.getElementById('story'),inS=st&&!st.hidden;
   const w=inS&&(globalThis.__yamsWorlds||[]).map(x=>x.yamsPeek()).find(x=>x.canvas&&x.canvas.closest&&x.canvas.closest('#sdice'));
   const p=w||yamsDice.peek();if(!p)return[];const hp=yamsDice.peek(),rs=b&&hp&&p.canvas===hp.canvas?b.getRollResults()[0]:null,vals=rs?rs.rolls:[];
-  const m=p.scene.getTransformMatrix().m,cv=p.canvas,cr=cv.getBoundingClientRect(),W=cv.clientWidth,H=cv.clientHeight;
+  const m=p.scene.getTransformMatrix().m,cv=p.canvas,cr=cv.getBoundingClientRect(),W=cr.width,H=cr.height; /* taille à l'écran (page zoomée comprise) */
   const pr=(x,y,z)=>{const X=x*m[0]+y*m[4]+z*m[8]+m[12],Y=x*m[1]+y*m[5]+z*m[9]+m[13],w=x*m[3]+y*m[7]+z*m[11]+m[15];return[(X/w+1)/2*W+cr.left,(1-Y/w)/2*H+cr.top]};
   return Object.values(p.dice).filter(d=>d.mesh&&d.mesh.rotationQuaternion&&d.config&&d.config.rollId!=null).map(d=>{const o=d.mesh.position,
     e=d.mesh.getBoundingInfo().boundingBox.extendSize,h=Math.max(e.x,e.y,e.z)*Math.abs(d.mesh.scaling.x)||.33,c=pr(o.x,o.y+h,o.z),

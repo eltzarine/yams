@@ -281,6 +281,9 @@ let myWorld=null,shared=false,shareQ=Promise.resolve();const peek=()=>{if(shared
 const rolls=()=>{const r=box&&box.getRollResults()[0];return r?r.rolls:[]};
 const allIds=()=>rolls().map(x=>x.rollId);
 const live=()=>{const p=peek();return p?Object.values(p.dice).filter(d=>d.mesh&&d.mesh.rotationQuaternion&&d.config&&d.config.rollId!=null):[]};
+/* toucher → coordonnées du canevas, dans les mêmes unités que geo() : quand la page est zoomée (téléphone en « version ordinateur »,
+   zoom du navigateur…), clientX et getBoundingClientRect sont grossis par le zoom mais pas clientWidth */
+const tapXY=(e,cv)=>{const r=cv.getBoundingClientRect(),k=cv.clientWidth/(r.width||1);return[(e.clientX-r.left)*k,(e.clientY-r.top)*k]};
 const geo=d=>{const p=peek(),m=p.scene.getTransformMatrix().m,cv=p.canvas,W=cv.clientWidth,H=cv.clientHeight;
   const pr=(x,y,z)=>{const X=x*m[0]+y*m[4]+z*m[8]+m[12],Y=x*m[1]+y*m[5]+z*m[9]+m[13],w=x*m[3]+y*m[7]+z*m[11]+m[15];return[(X/w+1)/2*W,(1-Y/w)/2*H]};
   const q=d.mesh.rotationQuaternion,o=d.mesh.position;
@@ -554,7 +557,7 @@ function keys(e){if(!root||root.hidden||e.repeat||e.metaKey||e.ctrlKey||e.altKey
     const ds=live().map(d=>({id:d.config.rollId,x:geo(d).x})).sort((a,b)=>a.x-b.x)[+e.key-1];if(ds){e.preventDefault();holdDie(ds.id)}}}
 function tap(e){if(G.arm&&G.phase==="bot"&&!G.busy&&box)return aim(e);
   if(G.phase!=="me"||G.busy||G.hold||!box)return;
-  if(G.throws>0&&(G.throws<3||G.extra)&&!G.pending){const p=peek();if(p){const cr=p.canvas.getBoundingClientRect(),x=e.clientX-cr.left,y=e.clientY-cr.top;let hit=null,bd=1e9;
+  if(G.throws>0&&(G.throws<3||G.extra)&&!G.pending){const p=peek();if(p){const[x,y]=tapXY(e,p.canvas);let hit=null,bd=1e9;
     live().forEach(d=>{const g=geo(d),dist=Math.hypot(g.x-x,g.y-y);if(dist<g.size*.7&&dist<bd){bd=dist;hit=d.config.rollId}});
     if(hit!=null)return holdDie(hit)}}
   const now=Date.now();clearTimeout(G.tapT);
@@ -759,7 +762,7 @@ async function react(n){if(!((G.pw.me.gel&&n<2)||G.pw.me.rel)||!anyTarget())retu
   await new Promise(res=>{G.reactGo=()=>{G.reactGo=null;clearTimeout(G.reactT);res()};G.reactT=setTimeout(()=>{if(!G.arm&&G.reactGo)G.reactGo()},2700)});
   G.react=false;G.arm=null;bar.hidden=true;hint("");fxOff();paintDice();paintPow()}
 /* attaque visée : on touche un dé de Bruno */
-async function aim(e){const p=peek();if(!p)return;const cr=p.canvas.getBoundingClientRect(),x=e.clientX-cr.left,y=e.clientY-cr.top;let hitId=null,bd=1e9;
+async function aim(e){const p=peek();if(!p)return;const[x,y]=tapXY(e,p.canvas);let hitId=null,bd=1e9;
   live().forEach(d=>{const g=geo(d),dist=Math.hypot(g.x-x,g.y-y);if(dist<g.size*.7&&dist<bd){bd=dist;hitId=d.config.rollId}});
   if(hitId==null)return;
   if(!targetable(hitId)){sfx.miss();say(G.frozen.has(hitId)?"Ce dé est déjà gelé.":"Dé <b>bloqué</b> : Bruno l'a gardé, on n'y touche pas.",1600,true);return}
@@ -825,8 +828,8 @@ function paintFz(){const z=root&&$("#sFz");if(!z)return;const fr=G.frozen||new S
   [...shells.keys()].forEach(id=>{if(!fr.has(id))shellOff(id,false)});
   if(!fr.size){z.innerHTML="";return}const p=peek();if(!p)return;
   const ds=live().filter(d=>fr.has(d.config.rollId));ds.forEach(shellOn);
-  const zr=$("#sZone").getBoundingClientRect(),cr=p.canvas.getBoundingClientRect();
-  z.innerHTML=ds.map(d=>{const g=geo(d),x=cr.left-zr.left+g.x,y=cr.top-zr.top+g.y;
+  const zr=$("#sZone").getBoundingClientRect(),cr=p.canvas.getBoundingClientRect(),k=p.canvas.clientWidth/(cr.width||1);
+  z.innerHTML=ds.map(d=>{const g=geo(d),x=(cr.left-zr.left)*k+g.x,y=(cr.top-zr.top)*k+g.y;
     return`<span class="fzb" style="left:${x+g.size*.55}px;top:${y-g.size*.85}px">${PICON.gel}</span>`}).join("")}
 function end2(a,b,won){if(uid())record(a,b,"bruno");loadRank(true,"bruno");ga("histoire_fin",{boss:"bruno",gagne:won?"oui":"non",resultat:issue(a,b),score:a,boss_score:b,ecart:a-b,...stats()});
   ko(won?"Bruno est battu":"Fin du combat",won?"K.O. !":a===b?"Égalité":"Perdu");if(won)sfx.ko();else sfx.heavy();

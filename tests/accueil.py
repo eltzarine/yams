@@ -63,6 +63,15 @@ with sync_playwright() as p:
     ok(pg.locator("#cCreate").count()==1 and pg.locator("#storyBox").count()==1,"entrée au club : créer une partie et mode histoire")
     pg.reload();ok(attend(pg,"!document.getElementById('dLoad')",30000) and "locked" not in pg.get_attribute("#btnPlay","class"),"défi gardé sur le téléphone après rechargement")
     ok(not pg.errs,"accueil : aucune erreur JavaScript")
+    # ---------- 6. Téléphone en « version ordinateur » (page dézoomée, remise à sa taille par un zoom) : toucher un dé le garde ----------
+    # bug du 4 déc. 2026 (téléphone de Vincent) : le toucher était comparé aux dés sans tenir compte du zoom, aucun dé ne se gardait
+    Z=telephone(br,"Dézoomé",dezoome=True);Z.goto(APP);Z.evaluate(SEEN);Z.reload()
+    ok(attend(Z,"!document.getElementById('dLoad')",30000) and Z.evaluate("document.documentElement.style.zoom")!="","page dézoomée : zoom appliqué ("+Z.evaluate("document.documentElement.style.zoom")+")")
+    lancer(Z);ds=des(Z)
+    for d in ds:garder(Z,d)
+    ds=des(Z)
+    ok(len(ds)==5 and all(d["k"]=="on" for d in ds),"page dézoomée : toucher chaque dé le garde "+str([d["k"] for d in ds]))
+    ok(not Z.errs,"page dézoomée : aucune erreur JavaScript")
     # ---------- 7. Partage d'une partie en direct sur iPhone (appli installée) ----------
     # Faux partage iOS : à la fermeture de la fenêtre de partage, la page devient plus courte que l'écran (le bug de la bande noire)
     # et le reste tant que la page n'est pas remesurée (corps masqué puis réaffiché, ce que fait la réparation).

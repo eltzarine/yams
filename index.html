@@ -3218,7 +3218,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
     if(e.repeat||!box||busy||!sp.isConnected||sp.classList.contains("hide")||(sh&&!sh.inert)||(st&&!st.hidden)||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||""))return;
     e.preventDefault();lastTap=0;clearTimeout(tapT);launch()});
   const tap=e=>{if(!box||busy||!sp.isConnected)return;
-    if(!pending&&!done&&allIds().length){const p=peek();if(p){const cr=p.canvas.getBoundingClientRect(),x=e.clientX-cr.left,y=e.clientY-cr.top;let hit=null,best=1e9;
+    if(!pending&&!done&&allIds().length){const p=peek();if(p){const cv=p.canvas,cr=cv.getBoundingClientRect(),k=cv.clientWidth/(cr.width||1),x=(e.clientX-cr.left)*k,y=(e.clientY-cr.top)*k;let hit=null,best=1e9; /* page zoomée (« version ordinateur ») : clientX grossi par le zoom, pas clientWidth */
       live().forEach(d=>{const g=geo(d),dist=Math.hypot(g.x-x,g.y-y);if(dist<g.size*.7&&dist<best){best=dist;hit=d.config.rollId}});
       if(hit!=null){lastTap=0;clearTimeout(tapT);if(locked.has(hit)){locked.delete(hit);sfx.unlock()}else{locked.add(hit);kept=true;sfx.lock()}return draw()}}}
     const now=Date.now();clearTimeout(tapT);
