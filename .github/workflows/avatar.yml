@@ -1,0 +1,26 @@
+name: Changer l'avatar d'un compte
+
+# Met un habitué en avatar sur un compte, retrouvé par son pseudo. « essai » affiche le changement sans rien écrire.
+on:
+  workflow_dispatch:
+    inputs:
+      pseudo: { description: "Pseudo du compte (ex. Jasminou)", required: true }
+      avatar: { description: "Habitué et n° de tenue de 0 à 5 (ex. pistolero:0)", required: true }
+      mode: { description: "essai ou ecrire", required: true, default: "essai" }
+
+jobs:
+  avatar:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: auth } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: auth/package-lock.json }
+      - run: npm ci
+      - name: Avatar
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          MODE: ${{ inputs.mode }}
+          PSEUDO_IN: ${{ inputs.pseudo }}
+          AV_IN: ${{ inputs.avatar }}
+        run: node scripts/avatar.mjs "$PSEUDO_IN" "$AV_IN"
