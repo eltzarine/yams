@@ -204,7 +204,7 @@ const HABITUES = [
   { id: 'gege', nom: 'Tonton Gégé', skin: 'moyen', hair: 'chauve', hc: '#4a2e18', body: 'tshirt', mouth: 'dents', blush: true },
   { id: 'carre', nom: 'La Prof de Maths', skin: 'moyen', hair: 'carre', hc: '#b8742a', glasses: 'vue', body: 'cardigan', mouth: 'malin' },
   { id: 'pecheuse', nom: 'La Mareyeuse', skin: 'mate', hair: 'court', hc: '#4a2e18', hat: 'bonnet', body: 'hoodie', mouth: 'dents', blush: true },
-  { id: 'pistolero', nom: 'Le Pistolero', skin: 'dore', hair: 'raie', hc: '#261b15', eyes: 'mono', hat: 'cowboy', hatc: '#8a5a2c', body: 'western', mouth: 'dents' },
+  { id: 'pistolero', nom: 'Le Pistolero', skin: 'dore', hair: 'raie', hc: '#261b15', eyes: 'mono', body: 'western', mouth: 'dents' },
 ];
 
 function build(h, tenue, m) {
