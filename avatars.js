@@ -88,7 +88,7 @@ function hairBack(d, style, h) {
     }
   }
   if (style === 'carre') { d.rect(2, 6, 3, 15, h); d.rect(18, 6, 19, 15, h); }
-  if (style === 'raie') { d.rect(2, 5, 3, 17, h); d.rect(18, 5, 19, 17, h); d.rect(1, 8, 1, 17, h); d.rect(20, 8, 20, 17, h); d.px(4, 17, h); d.px(17, 17, h); }
+  if (style === 'raie') { d.rect(2, 5, 3, 14, h); d.rect(18, 5, 19, 14, h); d.rect(1, 8, 1, 13, h); d.rect(20, 8, 20, 13, h); }   // s'arrêtent juste sous les oreilles
 }
 function hairFront(d, style, h) {
   const hl = shade(h, 1.35);
