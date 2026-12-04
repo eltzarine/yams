@@ -573,9 +573,49 @@ function choose(k){if(G.phase!=="me"||G.busy||G.hold||!G.throws||G.pending||G.me
   else say(p?(G.turn===1?"Pas mal ! À moi maintenant, regarde et apprends…":""):"Rayer une case, ça arrive. Choisis bien laquelle !",p?0:2200);
   setTimeout(botTurn,1100)}
 
+/* ---------- IA du Faux Père Noël : la stratégie optimale du Yam's ----------
+   Calculée hors ligne (programmation dynamique sur toutes les feuilles possibles : 13 cases × total du haut) pour les règles par défaut
+   (prime 37 à 63, full 25, petite 30, grande 40, Yam's 50) : en moyenne 247 points, contre 216 pour le jeu de Nico sans ses erreurs.
+   La valeur d'une feuille = NIA_LO (cases du bas encore libres) + NIA_G (cases du haut libres × total du haut, prime à venir comprise).
+   À chaque lancer, le Père Noël essaie toutes les façons de garder ses dés et prend celle qui rapporte le plus en moyenne
+   (points de la case + valeur de la feuille qui reste), en calculant exactement les lancers restants du tour. */
+const NIA_LO=[24.31,14.75,20.27,31.79,25.64,11.37,29.22]; /* brelan, carré, full, petite, grande, Yam's, chance */
+const NIA_T="0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E0E1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1j1k2M4h6c7J1j1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z1z20202j2j595973737e7e1z3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3F3G3M3f4G5K6X7I8A8b8m8x8_903F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2F2J2J2J3535355b5b5b7Q7Q7Q7x7x7x2F3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3c3d3j3_4N4s5o6q7S7n8X8x93989G9J9K9L3a3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3s3t3t3u3-414L4h54636R7O7x898x939J9Q9U9a9c9d9e9e3s525252525252525252525252525252525252525252525252525252525252525252535355595G5U5r6K6_7j8M8z9U9qADASAaAgAkAmApApAqAqAqAq522Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2Z2d2d2d2d3U3U3U3U616161617p7p7p7p8F8F8F8F2Z3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3x3z3-40464O4n535L6E7H7r838D8x9J9R9T9W9d9g9g9h9i3x4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4F4F4N4N4l4l5T5T6d6d7s7s8X8X9M9M9i9i9r9r9x9x9z9z9-9-4D5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5R5S5T5V5Y5g5r676S6y7W8B8j9J9iA0AHAdArAyB2B5B8B9BBBCBCBDBDBDBD5R4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4X4Y4Y4Z4g4h4j555S5V5t6w7B7H8E8l8o8y9i9n9qA1A8A9ABAGAHAHAIAJAJAJ4X5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5o5p5p5r5u5z646H6c6z7J7t8V919L9qAGAXAhA_BCBJBMBRBUBWBXBYBZBZBaBaBaBa5o65656565656565656565656565656565656565656565656565656667686C6G6O6a6p7A7X818R909T9lAGAaAtB1BMBSBbBgBjBmBpBqBrBsBsBsBtBtBtBt7F7F7F7F7F7F7F7F7F7F7F7F7F7G7H7J7M7S7b7n828O8o9H9mAFB8BTBoC4CeClCqC-C_D02u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2u2-2-2-2-2-3v3v3v3v3v6T6T6T6T6T8C8C8C8C8C8b8b8b8b8b2u4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4J4K4M4O4P4U4n5C5U5b5n6f7j8I8S8V8f9L9j9r9r9s9v9_A1A1A2A3A44J4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4c4c4f4l4m56585b5u627174878H8g8y8_9k9mA2A5A8ADADAIAJAKALALAMAM4a5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5q5r5s5t5v5z646F6V6m767W808e989gA3AHAXAjB1BEBLBQBTBVBXBYBaBaBbBbBcBcBc5q4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4u4v4w4w5153555U5V5s6G6H7L7S7h8e8g999J9MA5A7ACAQAQAWAYAZAdAdAeAfAfAgAgAg4u6B6B6B6B6B6B6B6B6B6B6B6B6B6D6I6T6u7U8O9OABAmB7BcBlBsBvBxByByBz6T6T6T6T6T6T6T6T6T6T6T6T6T6T6T6T6T6T6U6U6U6U6V6W6X6b6f6k6z737Q7j7-8b8q9Q9pA3AbAlB5BJBRBmBqBzC2C4C9CACCCDCDCECFCF7f7f7f7f7f7f7f7f7g7i7n7-8N8z9nAiBVC7CaCuD9DHDMDQ5D5D5D5D5D5D5D5D5D5D5D5D5D5D5D5D5D5D5D5D5D5D5D5E5E5E5G5N5P5P5R5r6E6G6H6f7l808086919X9a9b9kATAYAYAaAmAsAtAtAvAzA-A-A-A-A_A_6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6Z6a6a6c6f6k6p6u747Q7m7_8C8j9M9rA3ADAfB4BJBPBVBoB_C4C6C9CDCFCHCICICJCK6r6r6r6r6r6r6r6r6r6r6r6r6r6r6r6r6r6s6s6u6v6y6-757A7N7Z7q8B8P8w999nA1APAbB1BMBWBlBqC8CCCMCOCSCUCXCZCaCb828282828284898S98AEBTCLD2DSDhDm7A7A7A7A7A7A7A7A7A7A7A7A7A7B7B7C7D7E7I7M7R7X7j7x898Q8k9D9U9lAFAfAtB3BTBlB-C5CCCVCaCdCkCoCqCs8Q8Q8Q8Q8Q8Q8S8V8d8s9G9rAZBLC0CdD4DUDiDyE28j8j8j8j8j8k8k8k8l8m8n8p8s8v90979I9U9kA1AJAhB0BPBlC2CPCiCzDADRDdDoDxE1EA9s9vAMC2E3FA3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3B3I3I3I3I3I3I4I4I4I4I4I4I6s6s6s6s6s6s8Y8Y8Y8Y8Y8Y8u8u8u8u8u8u3B4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4g4i4k4l4m4r595c5w60606C72878h8s8s8u929iA4ABABACADAFAKANANANANAOAP4e4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4v4w4w4y4y4_4_57575V5V5_5_6T6T7R7R8W8W93939M9MA4A4AOAOAUAUAYAYAdAdAfAfAgAgAhAh4v6B6B6B6B6B6B6B6B6B6B6B6B6B6B6B6B6B6B6B6B6B6C6C6E6F6I6M6T6e6v787R7j808T929WA2AOAbAoAzB6BOBbBhBnBpBrBsBuBvBwBxBxByBz5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5D5D5D5G5G5G5Q5Q5Q5t5t5t6f6f6f7q7q7q9292929h9h9hATATATAlAlAlAtAtAtAyAyAyA-A-A-A-6X6X6X6X6X6X6X6X6X6X6X6X6X6X6X6X6X6Y6Y6Z6a6d6g6l6s717F7V7j848Q8q9L9nA0AWAtB0BBBOBVBmBzC2C4C9CBCCCECGCHCI6q6q6q6q6q6q6q6q6q6q6q6q6q6q6q6q6q6r6s6t6v6z71777I7R7g7y8A8Z8-9G9nA8AMAtB1BIBWBhBpC6CACJCNCQCUCVCWCYCZ8080808080818181828384878A8F8M8X8k8z9E9Y9tAHAiB6BVBsC8CRCrD0DADXDbDk5Y5Y5Y5Y5Y5Y5Y5Y5Y5Y5Y5Y5Y5Y5Y5Y5Y5Y5Y5Z5Z5b5b5i5i5o5o6D6D6c6c727287878T8T9P9P9u9uA5A5ApApAvAvB5B5BBBBBEBEBHBHBJ6v6v6v6v6v6v6v6v6v6v6v6v6v6v6w6w6x6y6-71767A7G7R7i7-8E8R8k9C9lA8ANAZA-BIBXBhBnBuC9CLCQCSCVCYCaCcCe7B7B7B7B7B7B7B7B7B7B7B7C7C7D7D7F7F7K7K7U7U7m7m8D8D8l8l9T9TAEAEApApBPBPBsBsC9C9CWCWCiCiCpCpCt8Q8Q8Q8Q8Q8Q8R8S8T8V8Y8c8i8q8-9B9R9jA0AKAhB5BTBrCACQCgCwD8DTDbDqE27W7W7W7W7W7W7W7W7X7X7X7Z7a7b7e7j7l7t838A8M8j8u979d9wA4AcAyB6BKBoBtC7COCSCYCsCvCyD38n8n8n8o8o8p8q8r8u8x8_959C9N9Z9pA2AMAgB0BNBmC1CMChCxD6DNDaDkD_ED959595969697999B9D9H9M9U9c9n9_AFAUApB7BSBnC8CNClC_DGDRDjDrE2EBAGARB5CXE8FC5u5u5u5u5u5u5u5u5u5u5u5u5u5u5v5v5v5v5x63656565696b6z6_6_707R8W8n8n8n8s9nAGAJAJAKASBBBFBGBGBHBSBYBZBZBZ7H7H7H7H7H7H7H7H7H7H7I7I7J7J7L7O7U7Z7b7f7r8C8Z8n8s8_9WA9AeAqAuA_BQBrC3C7CACFCYCkCqCrCsCx7Z7Z7Z7Z7Z7Z7Z7a7a7a7b7c7d7g7j7n7s7y888J8Z8p939G9i9xATAkB0BEBNBnC1CECNCWCaCtCwD4D68p8p8p8q8r8s8u8x8_939A9I9S9g9xACAVAnB6BUBsCDCYClCzD9DODnDvEE7u7u7u7u7u7v7v7w7x7y8081868D8G8T8f8l979M9WA0A9ARA_B8BSBgBmCCCTCWCnCsCwDE9B9B9D9G9N9Y9rAHAoBSC6CkDEDbE2EI9V9W9X9Z9c9f9j9p9vA4AFARAiAxBDBZBpCACTCjD4DHDXDlDvE9AnB4BqC-EEF98E8F8F8H8H8I8J8N8R8V8Y8d8r939F9M9a9tANAbAkAxBPBnBzC6CCCbCsD4D79b9e9g9j9n9u9-A4ADASAkA-BBBPBmCACVCjCvDCDXDnDxEF9y9_A2A7ADAKATAdAsB3BLBYBuC8CWClD1DGDYDqE0BQBqCWDNEHF1ATAZAgApAzB9BNBcBsC9CPCgC_DHDVDjCCCdD6DhEGEpD0DGDWDoE3EMFH";
+const NIA=(()=>{let R=null;
+  const K=["un","deux","trois","quatre","cinq","six","brelan","carre","full","petite","grande","yams","chance"];
+  const cnt=d=>{const c=[0,0,0,0,0,0,0];for(const x of d)c[x]++;return c},fact=n=>n<2?1:n*fact(n-1),key=d=>d.join("");
+  function pt(i,d){const c=cnt(d);if(i<6)return c[i+1]*(i+1);const mx=Math.max(...c),s=d.reduce((a,b)=>a+b,0);let r=0,l=0;for(let v=1;v<=6;v++){r=c[v]?r+1:0;l=Math.max(l,r)}
+    switch(i){case 6:return mx>=3?s:0;case 7:return mx>=4?s:0;case 8:{const t=c.filter(x=>x).sort().join("");return t==="23"||t==="5"?25:0}
+      case 9:return l>=4?30:0;case 10:return l>=5?40:0;case 11:return mx===5?50:0;default:return s}}
+  function init(){const MS=[],ID=new Map(),G=new Float32Array(4096),B="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
+    (function gen(d,m){ID.set(key(d),MS.length);MS.push(d);if(d.length<5)for(let v=m;v<=6;v++)gen([...d,v],v)})([],1);
+    const prob=d=>{const c=cnt(d);let p=fact(d.length);for(let v=1;v<=6;v++)p/=fact(c[v]);return p/Math.pow(6,d.length)};
+    const FIN=MS.map((d,i)=>i).filter(i=>MS[i].length===5);
+    const OUT=MS.map(d=>MS.filter(o=>o.length===5-d.length).map(o=>[ID.get(key([...d,...o].sort())),prob(o)]));
+    const SUB=[];FIN.forEach(i=>{const d=MS[i],s=new Set();for(let m=0;m<31;m++)s.add(ID.get(key(d.filter((_,j)=>m>>j&1))));SUB[i]=[...s]});
+    const PT=[];FIN.forEach(i=>{PT[i]=K.map((_,k)=>pt(k,MS[i]))});
+    /* table : pour chaque ensemble de cases du haut libres, une valeur par total du haut atteignable (2 caractères, au dixième, décalée de 20) */
+    let p=0;for(let o=0;o<64;o++){let s=new Set([0]);for(let f=0;f<6;f++)if(!(o>>f&1)){const t=new Set();for(const a of s)for(let c=0;c<6;c++)t.add(Math.min(63,a+c*(f+1)));s=t}
+      [...s].sort((a,b)=>a-b).forEach(u=>{G[o*64+u]=(B.indexOf(NIA_T[p])*64+B.indexOf(NIA_T[p+1]))/10-20;p+=2})}
+    R={MS,ID,FIN,OUT,SUB,PT,G}}
+  /* valeur de ce qui reste à jouer : feuille pleine = 0 */
+  const fut=(mask,up)=>{if(mask===8191)return 0;let v=R.G[((~mask)&63)*64+up];for(let k=0;k<7;k++)if(!(mask>>(6+k)&1))v+=NIA_LO[k];return v};
+  /* sc : feuille du Père Noël {case:points}. Renvoie keep(dés, lancers faits) → valeurs à garder (null = il s'arrête) et pick(dés) → case */
+  function turn(sc){if(!R)init();const{MS,ID,FIN,OUT,SUB,PT}=R;let mask=0,up=0;K.forEach((k,i)=>{if(sc[k]!=null){mask|=1<<i;if(i<6)up+=sc[k]}});up=Math.min(63,up);
+    const best=i=>{const p=PT[i];let bk=-1,bv=-1e9;for(let k=0;k<13;k++){if(mask>>k&1)continue;let nu=up,b=0;if(k<6){nu=up+p[k];if(nu>=63){if(up<63)b=37;nu=63}}
+      const v=p[k]+b+fut(mask|1<<k,nu);if(v>bv){bv=v;bk=k}}return[bk,bv]};
+    const E3=new Map(FIN.map(i=>[i,best(i)[1]])),c3=new Map(),c2=new Map();let E2=null;
+    const ex=(E,c,j)=>{if(!c.has(j)){let s=0;for(const[t,p]of OUT[j])s+=p*E.get(t);c.set(j,s)}return c.get(j)};
+    const keepOf=(E,c,i)=>{let bj=i,bv=E.get(i);for(const j of SUB[i]){const v=ex(E,c,j);if(v>bv+1e-9){bv=v;bj=j}}return[bj,bv]};
+    const id=v=>ID.get(key([...v].sort((a,b)=>a-b)));
+    return{keep(v,n){const i=id(v);let j;if(n>=2)j=keepOf(E3,c3,i)[0];else{if(!E2)E2=new Map(FIN.map(i=>[i,keepOf(E3,c3,i)[1]]));j=keepOf(E2,c2,i)[0]}return j===i?null:MS[j].slice()},
+      pick(v){return K[best(id(v))[0]]}}}
+  return{turn,pt}})();
+
 /* ---------- tour de Nico (bot, niveau tuto) ---------- */
 const SACRIFICE=["un","yams","deux","grande","trois","petite","carre","full","quatre","brelan","cinq","six","chance"];
 function botKeep(v,sc,n){const c=counts(v),rs=rolls(),open=k=>sc[k]==null;
+  if(CH===3&&G.nia){const k=G.nia.keep(v,n+1);if(k===null)return null;const keep=[];k.forEach(x=>{const r=rs.find(r=>r.value===x&&!keep.includes(r.rollId));if(r)keep.push(r.rollId)});return keep} /* Faux Père Noël : stratégie optimale */
   if(open("yams")&&Math.max(...c)===5)return null;
   if(open("grande")&&hasRun(c,5))return null;
   if(open("full")&&pts("full",v)>0)return null;
@@ -584,10 +624,10 @@ function botKeep(v,sc,n){const c=counts(v),rs=rolls(),open=k=>sc[k]==null;
   if(CH===1){if(Math.random()<.35&&n<2)return[];if(n===1&&Math.random()<.3)return null} /* niveau tuto : Nico se trompe parfois */
   let val=0,cnt=0;for(let f=6;f>=1;f--){const w=c[f]+(open(UPPER[f-1][0])?.3:0);if(w>cnt){cnt=w;val=f}}
   return rs.filter(r=>r.value===val).map(r=>r.rollId)}
-function botPick(sc,v){let bk=null,bv=-1;ALL.forEach(k=>{if(sc[k]!=null)return;let p=pts(k,v);if(p<=0)return;
+function botPick(sc,v){if(CH===3&&G.nia)return G.nia.pick(v);let bk=null,bv=-1;ALL.forEach(k=>{if(sc[k]!=null)return;let p=pts(k,v);if(p<=0)return;
     const u=UPPER.find(x=>x[0]===k);let s=p;if(u)s=p+(counts(v)[u[2]]>=3?8:0)-u[2];if(k==="chance")s=p-14;if(s>bv){bv=s;bk=k}});
   return bk||SACRIFICE.find(k=>sc[k]==null)}
-async function botTurn(){if(G.phase==="off")return;G.phase="bot";G.throws=0;G.locked.clear();unfreeze();G.botLast=null;paintHud();grid();hint("");paintPow();
+async function botTurn(){if(G.phase==="off")return;G.phase="bot";G.throws=0;G.nia=CH===3?NIA.turn(G.bot):null;G.locked.clear();unfreeze();G.botLast=null;paintHud();grid();hint("");paintPow();
   ko("Round "+G.turn,"À "+B().court+" !");await wait(1200);if(G.phase!=="bot")return;
   if(CH===1&&G.turn===1)say("Je regarde ce qui sort, je garde le meilleur et je relance le reste.",3000);
   let bdbl=false;if(CH===2&&G.pw.bot.dbl&&G.turn>2&&Math.random()<.6){G.pw.bot.dbl--;bdbl=true;paintPow();ko("Père Bruno","Double garanti");sfx.heavy();await wait(1100);if(G.phase!=="bot")return}
