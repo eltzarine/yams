@@ -10,3 +10,8 @@ Composées et synthétisées pour le Yam's Club (guitares, basse et batterie gé
 
 Synthétisées par programme (onde carrée 8-bit, basse triangle, grelots, glockenspiel), même découpage que ci-dessus.
 Mélodies du domaine public : *Jingle Bells* (J. L. Pierpont, 1857) pour l'entrée et le match, *We Wish You a Merry Christmas* (traditionnel) pour la victoire.
+
+## Western (saison Wanted, janvier 2027) — dossier `western/`
+
+Composées et synthétisées par programme (`western/compose.py` : guitare twang en Karplus-Strong, sifflet, harmonica, basse au galop, bois et coup de fouet), mélodies originales : libres de droit.
+Jouées dans les parties en ligne d'une salle Wanted (ou quand la saison, ou son aperçu, est ouverte sur le téléphone). Même découpage que ci-dessus (boucle de 1 s à 31 s, 128 bpm).

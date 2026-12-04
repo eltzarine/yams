@@ -14,8 +14,7 @@ window.YAMS_NOEL=(function(){var s="";try{s=new Intl.DateTimeFormat("en-CA",{tim
    post-it de l'entrée (yams_wanted_apercu). Pendant l'aperçu, la déco de Noël s'efface (le boss de Noël reste jouable). */
 window.YAMS_WANTED=(function(){var s="";try{s=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}catch(e){}
   if(s.slice(0,7)==="2027-01")return true;
-  /* aperçu (5 taps sur le post-it) désactivé pour tout le monde le 4 déc. 2026 : la clé est effacée des téléphones */
-  try{localStorage.removeItem("yams_wanted_apercu");localStorage.removeItem("yams_wanted_intro")}catch(e){}
+  try{if(localStorage.getItem("yams_wanted_apercu")==="1"&&s<"2027-01-01")return true}catch(e){}
   return false})();
 /* déco de Noël (logo avec le sapin, fond de l'accueil en laine rouge) : dès le 29 novembre, jusqu'au 31 décembre */
 window.YAMS_DECO=!window.YAMS_WANTED&&window.YAMS_NOEL||!window.YAMS_WANTED&&(function(){try{var s=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());return s>="2026-11-29"&&s<="2026-12-31"}catch(e){return false}})();
@@ -912,6 +911,8 @@ html.noel .primary:disabled{background-color:#b85a5a}
 html.noel .sbar{background:linear-gradient(90deg,rgba(12,16,40,.92),rgba(12,16,40,.62)),url(story/noel_stage.png) 20% 70%/cover;color:#fff}
 html.noel .sbar .j{background:var(--red);color:#fff}
 .sbar .mkimg{width:34px;height:34px;image-rendering:pixelated;margin:-6px 0 -6px -4px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
+.splash .postwest{position:absolute;left:8px;top:-15px;z-index:1;padding:3px 8px 3px;border-radius:3px;background:#6E4219;color:#F3D9A4;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;white-space:nowrap;
+  box-shadow:inset 0 0 0 1px #3A2210,inset 0 0 0 3px #8A5626,0 2px 0 rgba(0,0,0,.35);outline:1px dashed rgba(243,217,164,.45);outline-offset:-5px;transform:rotate(3deg);pointer-events:none}
 .splash .postnoel{position:absolute;right:-26px;top:-30px;width:46px;height:46px;image-rendering:pixelated;transform:rotate(10deg);filter:drop-shadow(0 2px 0 rgba(0,0,0,.35));pointer-events:none}
 .noelbox{position:relative;margin:0 0 16px;padding:14px 14px 12px 112px;border-radius:var(--r-l);min-height:170px;overflow:hidden;color:#fff;
   background:linear-gradient(90deg,rgba(12,16,40,.94),rgba(12,16,40,.7)),url(story/noel_stage.png) 20% 70%/cover;image-rendering:pixelated;box-shadow:0 6px 18px rgba(0,0,0,.25)}
@@ -1257,11 +1258,13 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
   <div class="postit" id="postit" aria-live="polite"><small>Défi de la semaine</small>Fais <b>20 pts</b> en 3 lancers pour entrer</div>
   <script>/* secret : 5 taps sur le post-it (en moins de 3 s) ouvrent l'aperçu de la saison Wanted (janvier) avant l'heure ; 5 taps de plus le referment */
   (function(){var p=document.getElementById("postit"),n=0,t0=0,d="";try{d=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}catch(_){}
-    if(!p||d>="2027-01-01"||!window.YAMS_WANTED_APERCU)return;p.classList.add("tap"); /* aperçu désactivé (YAMS_WANTED_APERCU non défini) */
+    if(!p||d>="2027-01-01")return;p.classList.add("tap");
     p.addEventListener("click",function(e){e.stopPropagation();var now=Date.now();if(now-t0>3000)n=0;t0=now;if(++n<5)return;n=0;
       var on=false;try{on=localStorage.getItem("yams_wanted_apercu")==="1";on?localStorage.removeItem("yams_wanted_apercu"):localStorage.setItem("yams_wanted_apercu","1");localStorage.removeItem("yams_wanted_intro")}catch(_){return}
       try{if(window.gtag)gtag("event","wanted_apercu",{ouvert:on?"non":"oui"})}catch(_){}
-      p.innerHTML=on?"<small>Saison Wanted</small><b>Aperçu fermé</b>":"<small>Saison Wanted</small><b>Débloquée !</b> 🤠";setTimeout(function(){location.reload()},900)})})()</script>
+      p.innerHTML=on?"<small>Saison western</small><b>Aperçu fermé</b>":"<small>Saison western</small><b>Débloquée !</b> 🤠";setTimeout(function(){location.reload()},900)})})()</script>
+  <script>/* saison western (Wanted, ou son aperçu) : étiquette de cuir épinglée sur le post-it */
+  if(window.YAMS_WANTED){var pw=document.createElement("span");pw.className="postwest";pw.setAttribute("aria-hidden","true");pw.textContent="Saison western";document.getElementById("postit").before(pw)}</script>
   <script>if(window.YAMS_NOEL&&!window.YAMS_WANTED){var pn=document.createElement("img");pn.className="postnoel";pn.src="story/noel_head_sprite.png";pn.alt="";pn.setAttribute("aria-hidden","true");document.getElementById("postit").after(pn)}</script>
   <button class="dsound" id="dSound" type="button" aria-label="Couper le son des dés" aria-pressed="false"><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg></button>
   </div>
