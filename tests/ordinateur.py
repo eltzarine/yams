@@ -91,7 +91,7 @@ with sync_playwright() as p:
             pg.wait_for_timeout(250)
         return gardes()
     pg.keyboard.press("1");on=attend_gardes(1);d=des(pg)
-    ok(len(on)==1 and on[0]["x"]==min(x["x"] for x in d),"touche 1 : le dé le plus à gauche est gardé")
+    ok(len(on)==1 and on[0]["x"]==min(x["x"] for x in d),"touche 1 : le dé le plus à gauche est gardé"+("" if len(on)==1 else " — consigne : "+pg.evaluate("document.getElementById('sHint').textContent+' | '+document.getElementById('sSay').textContent")[:160]+f" | dés {[x['k'] for x in d]}"))
     pg.keyboard.press("1")
     ok(not attend_gardes(0),"touche 1 encore : il est relâché")
     pg.click("#sGear");attend(pg,"(()=>{const r=document.getElementById('sBox').getBoundingClientRect();return Math.abs(r.right-innerWidth)<2})()",5000);b=rect(pg,"#sBox") # le volet glisse depuis la droite (lent sur GitHub)
