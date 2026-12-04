@@ -38,7 +38,7 @@ const F = ctx.__F;
 /* ---------- mode histoire : story.js, avec un accès de test aux fonctions internes ---------- */
 const ancre = "window.Story={open,close};";
 if (!histoire.includes(ancre)) throw new Error("story.js : « " + ancre + " » introuvable");
-const crochet = `globalThis.__H={G,botPick,botKeep,gain,usable,power,divine,myThrow,best,total,pts,
+const crochet = `globalThis.__H={G,botPick,botKeep,NIA,gain,usable,power,divine,myThrow,best,total,pts,
   setCH:c=>{CH=c},setBox:b=>{box=b},setToss:x=>{toss=x},setRoot:r=>{root=r}};`;
 vm.runInContext(histoire.replace(ancre, crochet + ancre), ctx, { filename: "story/story.js" });
 const H = ctx.__H;
@@ -126,6 +126,41 @@ for (const ch of [1, 2]) {
   t(`${nom} : ne garde que des dés présents sur le tapis`, gardeOk);
   t(`${nom} : points inscrits = points de la feuille`, scoresOk);
   t(`${nom} : score moyen plausible (${Math.round(total / 150)})`, total / 150 > 100 && total / 150 < 300);
+}
+
+// Faux Père Noël (chapitre 3) : stratégie optimale (NIA), mêmes points que la feuille, plus fort que Nico et Bruno
+{ let memes = true;
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) for (let c = 1; c <= 6; c++) for (let d = 1; d <= 6; d++) for (let e = 1; e <= 6; e++) {
+    const v = [a, b, c, d, e]; F.ALL.forEach((k, i) => { if (H.NIA.pt(i, v) !== p(k, v)) memes = false }) }
+  t("Père Noël : ses points = ceux de la feuille, sur les 7 776 lancers", memes); }
+H.setCH(3);
+H.G.nia = H.NIA.turn({}); poser([4, 4, 4, 4, 4]);
+t("Père Noël : garde tout avec un Yam's quand la case est libre", H.botKeep(H.G.vals, {}, 0) === null && H.botPick({}, H.G.vals) === "yams");
+H.G.nia = H.NIA.turn({}); poser([6, 6, 2, 6, 1]);
+t("Père Noël : avec trois 6, garde les trois 6", (k => Array.isArray(k) && eq(valeurs(k), [6, 6, 6]))(H.botKeep(H.G.vals, {}, 0)));
+{ let toutBon = true, gardeOk = true, scoresOk = true, total = 0; const N = 150;
+  for (let partie = 0; partie < N; partie++) {
+    const sc = {};
+    for (let tour = 0; tour < 13; tour++) {
+      H.G.nia = H.NIA.turn(sc); poser([de(), de(), de(), de(), de()]);
+      for (let n = 0; n < 2; n++) { // n = lancers faits − 1, comme dans botTurn
+        const garde = H.botKeep(H.G.vals, sc, n);
+        if (garde === null) break;
+        if (!garde.every(id => ids().includes(id))) gardeOk = false;
+        poser(tapis.rolls.map(r => garde.includes(r.rollId) ? r.value : de()));
+      }
+      const k = H.botPick(sc, H.G.vals);
+      if (!k || sc[k] != null || !F.ALL.includes(k)) toutBon = false;
+      sc[k] = H.pts(k, H.G.vals); if (sc[k] !== p(k, H.G.vals)) scoresOk = false;
+    }
+    if (Object.keys(sc).length !== 13) toutBon = false;
+    total += H.total(sc);
+  }
+  H.G.nia = null;
+  t("Père Noël, 150 parties au hasard : 13 cases différentes, jamais une case déjà prise", toutBon);
+  t("Père Noël : ne garde que des dés présents sur le tapis", gardeOk);
+  t("Père Noël : points inscrits = points de la feuille", scoresOk);
+  t(`Père Noël : joue fort, au moins 230 de moyenne (${Math.round(total / N)} ; 247 en théorie)`, total / N >= 230);
 }
 
 /* ================= 3. Pouvoirs du chapitre 2 ================= */
