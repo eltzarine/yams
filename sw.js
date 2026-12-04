@@ -1,5 +1,5 @@
 /* Yam's Club — service worker (installation + hors connexion) */
-const VERSION = "yams-v158";
+const VERSION = "yams-v159";
 const SHELL = [
   "./",
   "./index.html",
@@ -49,6 +49,7 @@ const SHELL = [
   "./story/musique/western/match.mp3",
   "./story/musique/western/victoire.mp3",
   "./story/musique/western/defaite.mp3",
+  "./story/musique/western/duel.mp3",
   "./story/voix/ready-fight.mp3",
   "./story/voix/your-turn.mp3",
   "./icons/icon-192.png",

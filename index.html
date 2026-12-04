@@ -1125,40 +1125,30 @@ header .iconbtn.acctbtn{max-width:52vw}
 .wsky{position:absolute;inset:0;width:100%;height:100%}
 .wsun{animation:wSun 1.4s ease-out both;transform-box:fill-box;transform-origin:center bottom}
 @keyframes wSun{from{transform:translateY(14px)}to{transform:none}}
-.wboard{position:absolute;left:50%;top:40px;width:300px;height:170px;margin-left:-150px;border-radius:4px;background:repeating-linear-gradient(0deg,#6B3F1F 0 26px,#5A3318 26px 28px);box-shadow:0 6px 0 #2B160A,0 12px 20px rgba(0,0,0,.45);animation:wPop .45s .7s cubic-bezier(.2,1.4,.4,1) both}
-.wboard::before,.wboard::after{content:"";position:absolute;bottom:-60px;width:12px;height:60px;background:#4A2A12}
-.wboard::before{left:40px}.wboard::after{right:40px}
 @keyframes wPop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
-.wpo{position:absolute;top:52px;width:92px;padding:6px 6px 7px;display:flex;flex-direction:column;align-items:center;gap:3px;color:#3A2210;background:radial-gradient(120% 90% at 50% 40%,#F3E2B8 0,#E6CC92 60%,#C9A465 100%);box-shadow:0 4px 0 rgba(0,0,0,.35);box-sizing:border-box}
-.wpo .wt{font:400 15px/1 "Rye","Bungee",serif;color:#4A1E0A}
-.wpo .wav{display:block;width:60px;height:60px;background:#4A1E0A;padding:3px;position:relative;box-sizing:border-box}
-.wpo .wav svg{width:54px;height:54px;display:block;filter:sepia(.4)}
-.wpo .wav .wini{display:grid;place-items:center;height:100%;color:#E6CC92;font:400 30px/1 "Rye",serif}
-.wpo .wav.sil svg{filter:brightness(0) opacity(.85)}
-.wpo .wn{font:700 13px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wpo .wpr{font:700 12px/1 "Barlow Condensed",sans-serif;color:#7A1C0A}
-.wpo.p1{left:calc(50% - 142px);transform:rotate(-7deg);animation:wSlam1 .35s 1.15s cubic-bezier(.3,1.6,.5,1) both}
-.wpo.p3{left:calc(50% + 50px);transform:rotate(6deg);animation:wSlam3 .35s 1.5s cubic-bezier(.3,1.6,.5,1) both}
-.wpo.p2{left:calc(50% - 54px);top:44px;width:108px;z-index:2;transform:rotate(-1deg);animation:wSlam2 .4s 1.9s cubic-bezier(.3,1.6,.5,1) both}
-.wpo.p2 .wav{width:76px;height:76px}.wpo.p2 .wav svg{width:70px;height:70px}.wpo.p2 .wt{font-size:18px}
-@keyframes wSlam1{from{transform:rotate(-20deg) scale(2.2);opacity:0}to{transform:rotate(-7deg);opacity:1}}
-@keyframes wSlam3{from{transform:rotate(20deg) scale(2.2);opacity:0}to{transform:rotate(6deg);opacity:1}}
-@keyframes wSlam2{from{transform:rotate(-12deg) scale(2.4);opacity:0}to{transform:rotate(-1deg);opacity:1}}
-.whole{position:absolute;right:6px;top:8px;width:10px;height:10px;border-radius:50%;background:#140804;box-shadow:0 0 0 2px #C9A465,0 0 0 3px #4A1E0A;animation:wHole .05s 2.75s both}
-@keyframes wHole{from{transform:scale(0)}to{transform:scale(1)}}
 .wbang{position:absolute;left:58%;top:30px;z-index:3;font:400 34px/1 "Bungee",sans-serif;color:#FFE14D;text-shadow:0 3px 0 #C4320A,0 5px 0 #4A1404;transform:rotate(-8deg);animation:wBang .9s 2.7s both}
 @keyframes wBang{0%{transform:rotate(-8deg) scale(.2);opacity:0}15%{transform:rotate(-8deg) scale(1.3);opacity:1}70%{opacity:1}100%{transform:rotate(-8deg) scale(1);opacity:0}}
 @keyframes wShake{0%,100%{transform:none}25%{transform:translate(-5px,2px)}50%{transform:translate(4px,-2px)}75%{transform:translate(-2px,1px)}}
-.wtw{position:absolute;bottom:22px;left:-60px;animation:wTw 2.6s .3s linear both}
+.wtw{position:absolute;bottom:22px;left:-60px;animation:wTw 2.6s .8s linear both}
 .wtw svg{display:block;animation:wSpin .65s linear infinite}
 @keyframes wTw{0%{transform:translateX(0)}20%{transform:translate(90px,-14px)}35%{transform:translate(150px,0)}55%{transform:translate(250px,-10px)}70%{transform:translate(310px,0)}100%{transform:translate(520px,0)}}
 @keyframes wSpin{to{transform:rotate(360deg)}}
-.wbadge{position:absolute;left:50%;top:150px;z-index:4;width:0;display:flex;flex-direction:column;align-items:center;animation:wBadge .7s 3.3s cubic-bezier(.2,1.5,.4,1) both}
+.wbadge{position:absolute;left:50%;top:28px;z-index:4;width:0;display:flex;flex-direction:column;align-items:center;animation:wBadge .5s 5.5s cubic-bezier(.2,1.5,.4,1) both}
+/* le duel : deux cowboys en pixel art (wanted.js, duel()) */
+.wcb{position:absolute;bottom:30px;left:-200px;z-index:2;width:80px;height:115px;transform-origin:50% 100%}
+.wcb svg{display:block}.wscene .flip{transform:scaleX(-1)}
+.wcb .f{display:none}.wcb[data-f=st] .st,.wcb[data-f=wk] .wk,.wcb[data-f=sh] .sh,.wcb[data-f=cr] .cr{display:inline}
+.wtag{position:absolute;left:50%;top:-20px;transform:translateX(-50%);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 12px/1 "Rye","Bungee",serif;color:#FFE9B0;text-shadow:0 2px 0 #2B1238}
+.what{position:absolute;left:-200px;z-index:3;display:block}
+.wflash{position:absolute;z-index:3;width:26px;height:26px;border-radius:50%;opacity:0;background:radial-gradient(circle,#FFF6B0 0,#FFB02E 40%,rgba(255,120,30,0) 70%)}
+.wjet{position:absolute;left:0;top:0;z-index:5;width:26px;height:26px;opacity:0;pointer-events:none}
+.wjet svg{display:block;width:26px;height:26px;filter:drop-shadow(0 2px 0 #4A1404)}
+.sov.west:not(.go) .wscene,.sov.west:not(.go) .wscene *,.sov.west:not(.go) [class*="w-"]{animation-play-state:paused!important}
 .wst{width:96px;height:96px;flex:none;filter:drop-shadow(0 4px 0 #4A1404) drop-shadow(0 0 18px rgba(255,200,60,.8))}
 .wrib{margin-top:-10px;white-space:nowrap;padding:5px 12px;background:#9A2A1A;color:#FFF3D6;font:400 13px/1 "Rye","Bungee",serif;letter-spacing:.03em;box-shadow:0 3px 0 #4A1404;clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%)}
-@keyframes wBadge{0%{transform:scale(3) rotate(-200deg);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
-.w-u0{animation:wUp .5s .1s both}.w-u1{animation:wUp .5s 4.1s both}.w-u2{animation:wUp .5s 4.4s both}.w-u3{animation:wUp .5s 4.9s both}.w-u4{animation:wUp .5s 5.1s both}
-.w-p1{animation:wUp .4s 4.6s both}.w-p2{animation:wUp .4s 4.7s both}.w-p3{animation:wUp .4s 4.8s both}
+@keyframes wBadge{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}
+.w-u0{animation:wUp .5s .1s both}.w-u1{animation:wUp .5s 5.9s both}.w-u2{animation:wUp .5s 6.2s both}.w-u3{animation:wUp .5s 6.7s both}.w-u4{animation:wUp .5s 6.9s both}
+.w-p1{animation:wUp .4s 6.4s both}.w-p2{animation:wUp .4s 6.5s both}.w-p3{animation:wUp .4s 6.6s both}
 @keyframes wUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.wscene,.wscene *,.sov.west [class*="w-"]{animation:none!important}.tkn.up,.tkn.down{animation:none}}
 @media (min-width:1024px) and (min-height:600px){

@@ -236,3 +236,36 @@ tr.add(5, strum([40, 47, 52, 55, 59, 64], BEAT * 2.5, .28)); tr.add(5, kick(.4))
 melody(tr, 0, [(5, 2.8, 52)], harmonica, vol=.22)
 save("defaite.wav", master(tr.render(), .85))
 print("ok")
+
+# ===================== DUEL : présentation de la saison, calée sur l'animation (wanted.js, duel()) =====================
+# 0–1,6 s : les deux cowboys marchent (guitare en trémolo, pas) · 1,6–2,7 s : face à face (sifflet qui monte, cœur qui bat)
+# 2,7 s : le coup de feu · 3,2 s : l'étoile tombe · 3,5–4,5 s : le gagnant marche jusqu'à elle · 4,7 s : il la ramasse · 4,9 s : fanfare
+def gunshot(vol=.9):
+    n = int(.9 * SR); t = np.arange(n) / SR
+    crack = bandpass(rng.normal(0, 1, n), 800, 9000) * np.exp(-t / .03)
+    boom = np.sin(2 * np.pi * np.cumsum(45 + 90 * np.exp(-t / .04)) / SR) * np.exp(-t / .18)
+    tail = lowpass(rng.normal(0, 1, n), 900) * np.exp(-t / .35) * .5
+    return vol * (1.2 * crack + .9 * boom + tail)
+
+def ding(m, vol=.18):
+    n = int(.6 * SR); t = np.arange(n) / SR; f = mtof(m)
+    return vol * (np.sin(2 * np.pi * f * t) + .4 * np.sin(2 * np.pi * f * 2.01 * t)) * np.exp(-t / .18)
+
+def at(tr, sec, sig): tr.add(sec / BEAT, sig)
+
+tr = Track(16)
+for k in range(9):                                     # trémolo de guitare sur la marche (La mineur, grave)
+    at(tr, .1 + k * .18, twang(45 if k % 2 == 0 else 52, .2, .14))
+for k in range(4): at(tr, .25 + k * .36, woodblock(.07, .8)); at(tr, .43 + k * .36, woodblock(.05, .75))   # les pas
+at(tr, 1.6, bell(57, 2.0, .14))
+w = whistle(76, 1.05, .3); w *= np.linspace(.4, 1, len(w)); at(tr, 1.62, w)   # le sifflet monte pendant le face-à-face
+for s in [1.7, 2.0, 2.25, 2.45, 2.6]: at(tr, s, kick(.45))                  # le cœur qui bat, de plus en plus vite
+at(tr, 2.7, gunshot(.95))
+at(tr, 3.2, ding(88, .14)); at(tr, 3.32, ding(91, .08))                    # l'étoile touche le sol
+for k, m in enumerate([57, 60, 62, 64, 67]): at(tr, 3.5 + k * .2, twang(m, .22, .2))   # il marche jusqu'à l'étoile
+for k, m in enumerate([81, 85, 88, 93]): at(tr, 4.7 + k * .06, ding(m, .1))          # il la ramasse
+at(tr, 4.95, strum(CH["A"], 1.6, .3)); at(tr, 4.95, kick(.55)); at(tr, 4.95, bell(81, 2.2, .1))
+for s, d, m in [(4.95, .25, 69), (5.2, .25, 73), (5.45, .25, 76), (5.7, 1.2, 81)]: at(tr, s, whistle(m, d, .3))
+gallop(tr, 4.95 / BEAT / 4, ["A"], vol=.55, drums=True)
+save("duel.wav", master(tr.render(), .89))
+print("duel ok")
