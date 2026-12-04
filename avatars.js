@@ -113,12 +113,12 @@ function hairFront(d, style, h) {
 function face(d, f, skin, h) {
   const brow = shade(h, 0.7);
   if (f.brows !== false) { d.rect(5, 9, 7, 9, f.browc || brow); d.rect(14, 9, 16, 9, f.browc || brow); }
-  if (f.eyes === 'mono') {                                     // petits yeux plissés par le sourire : paupière unie, coin extérieur tombant, iris sombre, pommette qui remonte dessous
+  if (f.eyes === 'mono') {                                     // petits yeux plissés par le sourire : paupière unie, coin extérieur relevé, iris sombre, pommette qui remonte dessous
     const bc = f.browc || brow, ir = '#2b1a10';
     d.rect(5, 9, 7, 9, skin[0]); d.rect(14, 9, 16, 9, skin[0]);
     d.rect(4, 8, 8, 8, bc); d.rect(13, 8, 17, 8, bc);           // sourcils droits et fournis, un rang au-dessus de l'œil
-    d.rect(5, 10, 7, 10, OUT); d.px(4, 11, OUT); d.px(6, 11, ir); d.rect(5, 12, 7, 12, skin[1]);
-    d.rect(14, 10, 16, 10, OUT); d.px(17, 11, OUT); d.px(15, 11, ir); d.rect(14, 12, 16, 12, skin[1]);
+    d.rect(4, 10, 7, 10, OUT); d.px(8, 11, OUT); d.px(6, 11, ir); d.rect(5, 12, 7, 12, skin[1]);
+    d.rect(14, 10, 17, 10, OUT); d.px(13, 11, OUT); d.px(15, 11, ir); d.rect(14, 12, 16, 12, skin[1]);
   } else if (f.eyes === 'clin') { d.rect(5, 10, 7, 10, OUT); } else { d.px(6, 10, '#ffffff'); d.px(7, 10, OUT); d.px(6, 11, OUT); d.px(7, 11, OUT); }
   if (f.eyes !== 'mono') { d.px(14, 10, '#ffffff'); d.px(15, 10, OUT); d.px(14, 11, OUT); d.px(15, 11, OUT); }
   d.px(10, 12, skin[1]); d.px(11, 12, skin[1]); d.px(10, 13, skin[1]); d.px(11, 13, skin[1]);
