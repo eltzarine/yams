@@ -1054,7 +1054,8 @@ function netEvent(prev,s){const ev=s.ev||{},pl=s.p[ev.p];
     play3d(()=>{if(g!==NET.rollGen)return null;const j=ev.tr?jobHuman(ev.tr):jobBank(v,h);if(j)j.g=g;return j}).then(()=>{if(g!==NET.rollGen||!NET.open||NET.s.cur!==ev.p)return;G.throws=th;G.vals=v;
       if(NET.s&&NET.s.ms){const t=v.reduce((a,b)=>a+b,0);pop(`${pl.ps} : ${t}`);hint(`${pl.ps} fait ${t}`);setTimeout(()=>sfx.combo(Math.min(50,t*2)),350);grid();hud();chips();return}
       const bt=best(sc,v);if(bt){pop(`${pl.ps} · ${SAY[bt.k]} ?`);setTimeout(()=>sfx.combo(bt.p),350)}grid();hud();chips()});return}
-  if(ev.k==="hold"&&ev.p!==NET.me){netTint();return}
+  /* dés gardés (un joueur, ou le robot juste avant de relancer) : teintés une fois le lancer en cours fini à l'écran */
+  if(ev.k==="hold"&&!(iAct(s)&&ev.p===NET.me)){RQ.then(()=>netTint());return}
   if(ev.k==="pick"||((ev.k==="end"||ev.k==="ms")&&ev.last)){const e=ev.k==="pick"?ev:ev.last,who=s.p[e.p];
     if(e.p!==NET.me||!G.netPicked){G.vals=e.v;G.botLast=e.c;NB.court=who.ps;
       if(e.p===NET.me){G.me={...who.sc};G.phase="wait"}else{G.bot={...who.sc};G.phase="bot"}
