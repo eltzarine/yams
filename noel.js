@@ -10,9 +10,11 @@
 (()=>{
 const PV=250000;                 // points de vie de départ
 const CAP_JOUEUR=400;            // dégâts max par joueur et par partie (avant bonus) : limite la triche
+const PV2=500000;                // phase 2 : PV du colosse, une fois les 250 000 premiers tombés
+const CAP_SOIN=400;              // phase 2 : un combat gagné par le colosse lui rend ses points (400 max)
 const PROJ="yams-gaillon";
 const AGG=`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents:runAggregationQuery`;
-const K_MINE="yams_noel_mes_coups",K_Q="yams_noel_file",K_SHARE="yams_noel_partage",K_OPEN="yams_noel_cases",K_BOOST="yams_noel_boost";
+const K_RAGE="yams_noel_colosse",K_APERCU="yams_noel_colosse_apercu",K_RAGE_VU="yams_noel_colosse_vu",K_MINE="yams_noel_mes_coups",K_Q="yams_noel_file",K_SHARE="yams_noel_partage",K_OPEN="yams_noel_cases",K_BOOST="yams_noel_boost";
 const E=s=>typeof esc==="function"?esc(s):String(s);
 const ga=(n,p)=>{try{if(window.gtag)gtag("event",n,p||{})}catch(e){}};
 const rd=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
@@ -98,7 +100,15 @@ let TOTAL=null,LOADING=false,LAST=0;
 const mine=()=>rd(K_MINE,{t:0,ids:[]});
 const queue=()=>rd(K_Q,[]);
 const pendingDmg=()=>queue().reduce((a,c)=>a+(c.degats|0),0);
-const pvLeft=()=>Math.max(0,PV-(TOTAL||0)-pendingDmg());
+/* dégâts nets du club (les soins du colosse sont des coups négatifs, type "soin") ; phase 2 dès que les 250 000 premiers PV sont tombés,
+   et elle le reste sur ce téléphone même si des soins font repasser le total en dessous */
+const net=()=>(TOTAL||0)+pendingDmg();
+const real2=()=>{if(net()>=PV&&TOTAL!=null){if(!rd(K_RAGE,0))wr(K_RAGE,1);return true}return!!rd(K_RAGE,0)};
+/* aperçu (5 taps sur le Père Noël de l'accueil) : le colosse en avance sur ce téléphone seulement, PV pleins, aucun soin enregistré */
+const preview=()=>!real2()&&!!rd(K_APERCU,0);
+const phase=()=>real2()||rd(K_APERCU,0)?2:1;
+const pvMax=()=>phase()===2?PV2:PV;
+const pvLeft=()=>phase()===2?(preview()?PV2:Math.max(0,Math.min(PV2,PV+PV2-net()))):Math.max(0,PV-net());
 async function agg(filters){
   const where=filters.length?{compositeFilter:{op:"AND",filters:filters.map(([f,op,v])=>({fieldFilter:{field:{fieldPath:f},op,value:{integerValue:String(v)}}}))}}:undefined;
   const sq={from:[{collectionId:"noel_coups"}]};if(where)sq.where=filters.length===1?where.compositeFilter.filters[0]:where;
@@ -108,12 +118,12 @@ async function agg(filters){
 async function load(force){
   if(!visible()||LOADING||(!force&&Date.now()-LAST<300000))return;LOADING=true;
   loadRank(force);
-  try{TOTAL=await agg([]);LAST=Date.now();const d=day();if(d>=20&&d<=24)await prepBoost(d);paint()}catch(e){}finally{LOADING=false}}
+  try{TOTAL=await agg([]);LAST=Date.now();const d=day();if(d>=20&&d<=24)await prepBoost(d);paint();rageCheck()}catch(e){}finally{LOADING=false}}
 /* Boost du 20 au 24 : calculé une fois par jour d'après ce qui reste et le rythme des 7 derniers jours,
    pour que le boss tombe au plus tard le 24 (entre x2 et x10). Même calcul sur tous les téléphones (données d'avant aujourd'hui). */
 async function prepBoost(d){const c=rd(K_BOOST,{});if(c.d===d&&c.x)return;
   try{const before=await agg([["jour","LESS_THAN",d]]),last7=await agg([["jour","GREATER_THAN_OR_EQUAL",d-7],["jour","LESS_THAN",d]]);
-    const left=PV-before,pace=last7/7,days=25-d;
+    const left=(before>=PV||rd(K_RAGE,0)?PV+PV2:PV)-before,pace=last7/7,days=25-d;
     if(pace<500)return; /* pas assez de parties pour juger le rythme : on garde le boost prévu */
     const x=left<=0?2:Math.max(2,Math.min(10,Math.ceil(left/(pace*days))));wr(K_BOOST,{d,x});paint()}catch(e){}}
 function boostX(d){const c=rd(K_BOOST,{});return c.d===d&&c.x?c.x:({20:2,21:3,22:3,23:4,24:5})[d]}
@@ -208,6 +218,15 @@ async function flush(){if(!active()||TEST()||typeof DB==="undefined"||!DB||navig
     catch(e){const code=e&&e.code;if(code==="permission-denied"||code==="already-exists")done(c.id)}}
   load(true)}
 function done(id){wr(K_Q,queue().filter(x=>x.id!==id))}
+/* phase 2 : le colosse a gagné un combat, il récupère les points qu'il a marqués (coup négatif, sans détail par joueur) */
+function heal(id,pts){const v=Math.max(0,Math.min(CAP_SOIN,pts|0));if(!active()||!real2()||!v||TEST())return 0;
+  const q=queue();if(q.some(x=>x.id===id))return 0;q.push({id,type:"soin",jour:day(),degats:-v,j:[]});wr(K_Q,q.slice(-50));
+  paint();flush();ga("noel_soin",{pv:v,jour:day()});return v}
+/* animation de la transformation : une fois par téléphone (rejouable depuis le bloc), sur l'accueil (pas pendant une partie ou un combat) */
+function rageCheck(){if(!real2()||rd(K_RAGE_VU,0)||typeof window.showRage!=="function")return;
+  const st=document.getElementById("story"),sh=document.getElementById("sheet");
+  if(!document.getElementById("noelBox")||(st&&!st.hidden)||(sh&&!sh.inert)||document.querySelector(".sov"))return;
+  window.showRage().then(()=>wr(K_RAGE_VU,1))} /* vue = refermée : si l'appli est quittée pendant l'animation, elle revient à la prochaine ouverture */
 function hit(id,type,h){if(!active()||!h.degats)return null;
   if(TEST())return h; /* aperçu : on montre le coup, rien n'est enregistré */
   if(!addMine(id,h.degats))return null;
@@ -230,32 +249,44 @@ window.Noel={
     const uid=((typeof Acc!=="undefined"&&Acc.user&&Acc.user.uid)||"x").replace(/[^A-Za-z0-9]/g,"").slice(0,20)||"x",d=Math.max(0,Math.min(CAP_JOUEUR,score|0));if(!d)return null;
     return hit("o_"+room+"_"+uid,"enligne",{degats:d,base:d,mult:["Partie en ligne"],j:[{n:cleanN(name),d,m:true}]})},
   top:()=>RK&&RK.length?{n:RK[0].n,d:RK[0].d,m:RK[0].m}:null,
-  pvLeft:()=>pvLeft(),PV,hoursLeft:()=>hoursLeft(),
+  pvLeft:()=>pvLeft(),PV,PV2,pvMax:()=>pvMax(),phase:()=>phase(),rage:()=>{if(window.showRage)window.showRage()},
+  /* fin d'un combat gagné par le colosse (phase 2) : ses points lui reviennent en PV */
+  fightHeal(pts){const uid=((typeof Acc!=="undefined"&&Acc.user&&Acc.user.uid)||"x").replace(/[^A-Za-z0-9]/g,"").slice(0,20)||"x";return heal("s_"+uid+Date.now().toString(36),pts)},
+  hoursLeft:()=>hoursLeft(),
   html:()=>boxHTML(),bind:()=>bindBox(),load,share:(btn,ctx)=>shareApp(btn,ctx),shareLabel:()=>shareLabel(true),openRank:()=>{ga("noel_classement_ouvert");openRank();loadRank(true)}};
 
 /* ---------- bloc sur l'accueil ---------- */
-const HEAD="story/noel_head_sprite.png",SPRITE="story/noel_sprite.png";
+const HEAD="story/noel_head_sprite.png",SPRITE="story/noel_sprite.png",SPRITE2="story/noel_colosse.png";
 function boxHTML(){if(!visible())return"";load();
-  const d=day(),b=today(),left=pvLeft(),pct=Math.max(0,Math.min(100,left/PV*100)),dead=left<=0,m=mine();
-  const st=dead?`<p class="nmsg win">🎄 <b>Noël est sauvé !</b> Le Faux Père Noël est K.O. Merci à tout le club.</p>`
+  const d=day(),b=today(),ph=phase(),MX=pvMax(),left=pvLeft(),pct=Math.max(0,Math.min(100,left/MX*100)),dead=left<=0,m=mine();
+  const st=dead?`<p class="nmsg win">🎄 <b>Noël est sauvé !</b> ${ph===2?"Même en colosse, le Faux Père Noël est K.O.":"Le Faux Père Noël est K.O."} Merci à tout le club.</p>`
     :!active()?`<p class="nmsg">Il a tenu jusqu'au bout… il reste ${fmt(left)} PV. Les cadeaux sont dans sa hotte. Rendez-vous l'an prochain !</p>`
+    :ph===2?`<p class="nmsg">Mis au tapis, il s'est fait piquer par une aiguille du sapin : le voilà <b>colosse</b> ! Chaque combat qu'il gagne lui rend ses points. Achevez-le avant le <b>24 au soir</b>.</p>`
     :`<p class="nmsg">Un imposteur a volé le costume. Faites-lui perdre tous ses PV avant le <b>24 au soir</b> pour sauver Noël !</p>`;
   const hl=hoursLeft(),j=Math.floor(hl/24);
   const pre=TEST()?`<p class="npre">Aperçu avant l'ouverture : tes coups compteront pour de vrai à partir du 1er décembre.</p>`:"";
-  return`<div class="noelbox${dead?" dead":""}" id="noelBox">${pre}
-    <img class="nsprite" src="${SPRITE}" alt="" aria-hidden="true">
-    <small>Saison de Noël · boss du club</small><h2>Le Faux Père Noël</h2>${st}
-    <div class="nhp" id="noelHp" role="img" aria-label="Points de vie : ${fmt(left)} sur ${fmt(PV)}"><i style="width:${pct.toFixed(2)}%"></i><b>${fmt(left)} <small>/ ${fmt(PV)} PV</small></b></div>
+  return`<div class="noelbox${dead?" dead":""}${ph===2?" rage":""}" id="noelBox">${pre}
+    <img class="nsprite" src="${ph===2?SPRITE2:SPRITE}" alt="" aria-hidden="true">
+    <small>Saison de Noël · ${ph===2?(preview()?"aperçu de la phase 2":"phase 2"):"boss du club"}</small><h2>${ph===2?"Le Père Noël colosse":"Le Faux Père Noël"}</h2>${st}
+    <div class="nhp" id="noelHp" role="img" aria-label="Points de vie : ${fmt(left)} sur ${fmt(MX)}"><i style="width:${pct.toFixed(2)}%"></i><b>${fmt(left)} <small>/ ${fmt(MX)} PV</small></b></div>
     <div class="nmeta">${active()?`<span>${j?`J-${j}`:`Plus que ${Math.ceil(hl)} h`}</span>`:""}<span>Tes dégâts : <b>${fmt(myRow()>=0?RK[myRow()].d:m.t)}</b></span>${shareOn()?`<span class="nsh">Partage x${shareX()} actif</span>`:""}</div>
     ${active()&&b?`<button class="ncal" id="noelCal" type="button"><span class="nd">${d}</span><span><small>Calendrier de l'Avent</small><b>${E(b.titre)}${b.t==="boost"?` x${b.x}`:""}</b></span><span class="arr" aria-hidden="true">→</span></button>`:""}
     ${active()&&!dead?`<div class="nbtns"><button class="nfight" id="noelFight" type="button">L'affronter</button><button class="nshare" id="noelShare" type="button">${shareLabel()}</button></div>
     <p class="nhint">Chaque partie compte : vos vraies parties entre potes (les points de chaque joueur, ${CAP_JOUEUR} max) et les combats contre lui ici.</p>`:""}
+    ${ph===2?`<button class="nreplay" id="noelRage" type="button">Revoir sa transformation</button>`:""}
     ${rankBox()}
   </div>`}
+/* 5 taps sur le Père Noël : aperçu du colosse sur ce téléphone (5 taps de plus pour revenir) */
+let taps=[];
+function tapSanta(){const t=Date.now();taps=taps.filter(x=>t-x<2500);taps.push(t);if(taps.length<5||real2())return;taps=[];
+  const on=!rd(K_APERCU,0);wr(K_APERCU,on?1:0);paint();ga("noel_colosse_apercu",{on:on?"oui":"non"});
+  if(on){if(window.showRage)window.showRage()}else if(typeof toast==="function")toast("Aperçu du colosse terminé")}
 function paint(){const el=document.getElementById("noelBox");if(!el)return;el.outerHTML=boxHTML();bindBox()}
 function bindBox(){const f=document.getElementById("noelFight");if(f)f.onclick=()=>{ga("noel_combat_ouvert");if(window.storyGo)storyGo(3)};
   const s=document.getElementById("noelShare");if(s)s.onclick=()=>shareApp(s);
   const c=document.getElementById("noelCal");if(c)c.onclick=openCal;
+  const rg=document.getElementById("noelRage");if(rg)rg.onclick=()=>{if(window.showRage)window.showRage()};
+  const sp=document.querySelector("#noelBox .nsprite");if(sp)sp.onclick=tapSanta;
   const r=document.getElementById("noelRank");if(r){r.onclick=()=>{ga("noel_classement_ouvert");openRank();loadRank(true)};r.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();r.click()}}}
   marks()}
 /* partage : page /noel/ (aperçu « Aide-nous à sauver Noël » dans les messageries), texte avec les PV restants et tes dégâts.
@@ -264,6 +295,8 @@ const shareLabel=long=>shareOn()?"Partager encore":`Partager · dégâts x${day(
 async function shareApp(btn,ctx){const url=location.origin+location.pathname.replace(/[^/]*$/,"")+"noel/";
   const left=pvLeft(),me=myRow(),my=me>=0?RK[me].d:mine().t,deg=ctx&&ctx.deg|0;
   const text=left<=0?"On a sauvé Noël au Yam's Club 🎄 Le Faux Père Noël est K.O. ! Viens jouer avec nous 🎲"
+    :phase()===2?(deg?`Je viens de coller ${fmt(deg)} dégâts au Père Noël colosse 💪🎅 Il s'est transformé et il lui reste ${fmt(left)} PV : viens m'aider à l'achever au Yam's Club avant le 24 !`
+      :`Le Faux Père Noël s'est transformé en colosse 💪🎅 Il lui reste ${fmt(left)} PV${my?` (je lui en ai déjà mis ${fmt(my)})`:""}. Viens m'aider à l'achever au Yam's Club : chaque partie compte 🎲`)
     :deg?`Je viens de coller ${fmt(deg)} dégâts au Faux Père Noël 🎅💥 Il lui reste ${fmt(left)} PV : viens m'aider à sauver Noël au Yam's Club avant le 24 !`
     :`Un imposteur a volé le costume du Père Noël 🎅 Il lui reste ${fmt(left)} PV${my?` (je lui en ai déjà mis ${fmt(my)})`:""}. Viens m'aider à le mettre K.O. au Yam's Club : chaque partie compte 🎲`;
   const ok=how=>{const was=shareOn();wr(K_SHARE,Date.now()+864e5);ga("noel_partage",{methode:how,depuis:deg?"combat":"accueil"});

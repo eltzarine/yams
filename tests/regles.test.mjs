@@ -168,6 +168,11 @@ await t("noël : coup d'une partie en ligne (400 max)",(open?assertSucceeds:asse
 await t("noël : partie en ligne au-delà de 400 refusée",assertFails(coup(tom,"o_AB12CE_uT",{degats:401,type:"enligne"})));
 await t("noël : coup avec la part de chaque joueur",(open?assertSucceeds:assertFails)(coup(tom,"p_gpartsabc12",{j:[{n:"Tom",d:600,m:true},{n:"Léa",d:634,m:false}]})));
 await t("noël : 12 joueurs max dans le détail",assertFails(coup(tom,"p_gpartsabc13",{j:Array.from({length:13},(_,i)=>({n:"J"+i,d:1,m:false}))})));
+await t("noël : soin du colosse accepté (coup négatif, 400 max)",(open?assertSucceeds:assertFails)(coup(tom,"s_uTsoin0001aa",{type:"soin",degats:-312})));
+await t("noël : soin de plus de 400 refusé",assertFails(coup(tom,"s_uTsoin0002aa",{type:"soin",degats:-401})));
+await t("noël : soin avec détail par joueur refusé",assertFails(coup(tom,"s_uTsoin0003aa",{type:"soin",degats:-100,j:[{n:"Tom",d:1,m:true}]})));
+await t("noël : dégâts négatifs hors soin refusés",assertFails(coup(tom,"c_uTneg00001aa",{type:"combat",degats:-50})));
+await t("noël : soin positif refusé",assertFails(coup(tom,"s_uTsoin0004aa",{type:"soin",degats:50})));
 await t("noël : coup jamais modifié",assertFails(updateDoc(doc(tom,"noel_coups/p_gabc123xyz"),{degats:99999})));
 await t("noël : coup jamais effacé",assertFails(deleteDoc(doc(tom,"noel_coups/p_gabc123xyz"))));}
 await env.cleanup();
