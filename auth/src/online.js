@@ -28,7 +28,7 @@ export const MAX_P = 4, ROUNDS = 13;
 export const MS_NEXT = 2600;    // mort subite : le temps de voir le total d'un lancer avant le joueur suivant
 export const MS_INTRO = 2500;   // mort subite : bandeau « Égalité ! Mort subite » avant le premier lancer
 export const PRIME0 = 5, PRIME_MIN = 3; // prime de départ ; à moins de 3, elle remonte de 1 par jour jusqu'à 3
-const STAGES = ["parvis", "eglise", "noel"];
+const STAGES = ["parvis", "eglise", "noel"]; // + "western" pour les salles Wanted (saison western)
 const KEEP_END = 3600000;       // une partie finie est effacée au bout d'une heure
 /* tests : NET_SCALE=0.1 fait tout passer 10 fois plus vite */
 let K = 1; const ms = x => Math.round(x * K); const scale = env => { K = Number(env.NET_SCALE || 1) || 1; };
@@ -240,6 +240,7 @@ export class Room extends DurableObject {
     const s = this.s;
     s.ph = "play"; s.stage = STAGES[crypto.getRandomValues(new Uint8Array(1))[0] % STAGES.length];
     if (wantedLive(Date.now(), this.env)) s.w = true;
+    if (s.w) s.stage = "western"; // salle Wanted : décor Far West pour tous
     s.h0 = s.p.filter(x => !x.bot).length; // joueurs humains au départ (le classement ne compte que les parties à 2 humains ou plus)
     s.t0 = Date.now(); // début de la partie (fiche parties_enligne)
     /* qui commence : tiré au sort à chaque partie. L'ordre de la salle tourne pour que le gagnant joue en premier
