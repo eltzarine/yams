@@ -854,7 +854,9 @@ function end2(a,b,won){if(uid())record(a,b,"bruno");loadRank(true,"bruno");ga("h
 const NKEY_ON="yams_enligne",NKEY_ROOM="yams_net_room";
 const netOn=()=>{try{return localStorage.getItem(NKEY_ON)!=="0"}catch(e){return true}}; /* ouvert à tous ; ?enligne=0 le masque sur ce téléphone */
 const WSB=()=>(typeof AUTH_API==="string"?AUTH_API:"https://yams-auth.cesar-poirrier.workers.dev").replace(/^http/,"ws");
-const STAGE={parvis:"story/parvis.png",eglise:"story/eglise.webp",noel:"story/noel_stage.png"};
+const STAGE={parvis:"story/parvis.png",eglise:"story/eglise.webp",noel:"story/noel_stage.png",western:"story/western_stage.png"};
+/* saison western (salle Wanted, ou saison/aperçu ouvert sur ce téléphone, comme la musique) : rue du Far West au crépuscule */
+const netStage=s=>s.w||window.Wanted&&Wanted.on()?"western":s.stage;
 let iEl=null;
 const NET={out:[],outKey:"",wantBack:false,rx:0,ping:0,lob:null,lobT:0,lobN:null,lobTry:0,room:null,ws:null,wsTry:0,s:null,me:-1,off:0,turnKey:"",open:false,timer:0,inv:null,want:null,pend:null,flat:false,vsAt:0,rollGen:0,nAnim:0,mood:{},reactAt:0,rsayT:0,log:[]};
 const myUid=()=>{try{return Acc.user&&meName()?Acc.user.uid:null}catch(e){return null}};
@@ -1003,7 +1005,7 @@ function waitWrite(on){const wr=wEl.querySelector(".nw-write");wr.hidden=!on;wEl
   if(on){logPaint();wr.querySelector(".rtxt").focus({preventScroll:true})}else{wr.querySelector(".rtxt").blur();wr.style.bottom=""}kbLift()}
 function waitUI(searching){if(!wEl)waitBuild();
   const s=NET.s&&(NET.s.ph==="wait"||NET.s.ph==="seul")?NET.s:null,ps=s?s.p:[],me=s&&ps[NET.me],here=ps.filter(p=>p.on),seul=!!s&&here.length<2,nR=here.filter(p=>p.rdy).length;
-  wEl.classList.toggle("seul",seul);
+  wEl.classList.toggle("seul",seul);wEl.classList.toggle("west",netStage(s||{})==="western"); /* salle Wanted : la rue du Far West derrière la salle d'attente */
   wEl.querySelector(".nw-msg").textContent=!s?"Recherche d'une partie…":seul?"En attente d'adversaires. Invite tes potes, ou joue contre le robot en attendant."
     :me&&me.rdy?`Tu es prêt. On lance dès que tout le monde l'est (${nR}/${here.length}).`:mw(`Touche « Prêt » quand tu veux lancer la partie (${nR}/${here.length} prêts).`);
   wEl.querySelector(".nw-seats").innerHTML=[0,1,2,3].map(i=>{const p=ps[i];return p?`<div class="nw-seat on${i===NET.me?" me":""}${p.rdy&&p.on?" rdy":""}${p.on?"":" off"}" data-i="${i}">${avSvg(p.av,56,p.ps,moodOf(i))}<b>${E(i===NET.me?"Toi":p.ps)}</b><em>${!p.on?"hors ligne":p.rdy?"✓ prêt":"…"}</em></div>`:`<div class="nw-seat"><span class="nav q">?</span><b>…</b></div>`}).join("");
@@ -1047,7 +1049,7 @@ const NP=()=>NET.s?NET.s.p:[];
 const opp=()=>{const p=NP();return p.length===2?p[1-NET.me]:null};
 const iAct=s=>s&&s.ph==="play"&&s.cur===NET.me&&!s.p[NET.me].ab;
 function openNet(s){if(!root)build();loadSeed();CH=4;NET.open=true;NET.turnKey="";NET.flat=false;
-  root.style.setProperty("--stage",`url("${new URL(STAGE[s.stage]||STAGE.parvis,location.href).href}")`);
+  root.style.setProperty("--stage",`url("${new URL(STAGE[netStage(s)]||STAGE.parvis,location.href).href}")`);
   $("#sPowMe").hidden=$("#sPowB").hidden=true;fxOff();
   root.classList.add("net");root.classList.toggle("multi",s.p.length>2);
   names();const o=opp();if(o){$("#sNmB").textContent=o.ps;$("#sPfB").innerHTML=avSvg(o.av,34,o.ps)}

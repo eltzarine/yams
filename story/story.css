@@ -326,6 +326,7 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .nwait{position:fixed;inset:0;z-index:65;display:grid;place-items:center;padding:20px;color:#fff;font-family:"Barlow",system-ui,sans-serif;
   background:linear-gradient(rgba(10,6,4,.78),rgba(10,6,4,.9)),url(parvis.png) 30% center/cover;image-rendering:pixelated}
 .nwait[hidden]{display:none}
+.nwait.west{background-image:linear-gradient(rgba(28,10,20,.72),rgba(18,8,12,.88)),url(western_stage.png)}
 .nwait .nw-box{width:100%;max-width:360px;text-align:center;image-rendering:auto}
 .nwait small{display:block;font:600 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#E9B949}
 .nwait h2{margin:6px 0 8px;font-size:28px;transform:skewX(-10deg);font-family:"Bungee","Barlow Condensed",sans-serif;font-weight:400;color:var(--gold);-webkit-text-stroke:1px #4A1404;text-shadow:0 2px 0 #C4320A,0 3px 0 #4A1404}

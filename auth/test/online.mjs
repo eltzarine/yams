@@ -85,7 +85,7 @@ ok(await until(() => rb.s.p[0].rdy === true), "Alice est prête (vu par Bruno)")
 await wait(300); ok(ra.s.ph === "wait", "un seul joueur prêt : on attend");
 rb.send({ t: "ready", b: true });
 ok(await until(() => ra.s.ph === "play", 1500), "tout le monde est prêt : la partie se lance à 2");
-ok(["parvis", "eglise", "noel"].includes(ra.s.stage), "décor tiré au hasard");
+ok(["parvis", "eglise", "noel", "western"].includes(ra.s.stage), "décor tiré au hasard");
 ok(ra.s.cur === 0 && ra.s.rd === 1 && ra.s.th === 0, "Alice commence, round 1");
 ok(ra.s.dw === 0 && rb.s.dw === 0 && ra.s.p[0].ps === rb.s.p[0].ps, "tirage « Qui commence ? » transmis à tous (NET_ORDER=fixe : le premier arrivé)");
 ok(await until(() => lb.msgs.some(m => m.t === "inv-off" && m.room === room)), "invitation retirée quand la partie démarre");
@@ -282,6 +282,7 @@ ok(!!fiR && fiR.update.fields.classee.booleanValue === false && fiR.update.field
   ok(await until(() => rf.s && rf.s.p.length === 2 && rf.s.w === true), "Wanted : salle marquée (téléphone avec la saison)");
   rf.send({ t: "ready", b: true }); rg.send({ t: "ready", b: true });
   ok(await until(() => rf.s.ph === "play"), "Wanted : la partie démarre");
+  ok(rf.s.stage === "western", "Wanted : décor Far West pour toute la salle");
   const CASES = ["un", "deux", "trois", "quatre", "cinq", "six", "brelan", "carre", "full", "petite", "grande", "yams", "chance"];
   for (let r = 0; r < 13; r++) for (const [c, me] of [[rf, 0], [rg, 1]]) {
     await until(() => c.s.cur === me && c.s.rd === r + 1 && c.s.th === 0 && !c.s.nx, 8000);
@@ -331,6 +332,7 @@ ok(!!fiR && fiR.update.fields.classee.booleanValue === false && fiR.update.field
   const x1 = await client("/ws/room?id=" + id, h1.token), x2 = await client("/ws/room?id=" + id, h2.token);
   await until(() => x1.s && x1.s.p.length === 2); ok(x1.s.w === false, "sans la saison : salle normale");
   x1.send({ t: "ready", b: true }); x2.send({ t: "ready", b: true }); await until(() => x1.s.ph === "play");
+  ok(x1.s.stage !== "western", "sans la saison : décor habituel");
   const CASES = ["un", "deux", "trois", "quatre", "cinq", "six", "brelan", "carre", "full", "petite", "grande", "yams", "chance"];
   for (let r = 0; r < 13; r++) for (const [c, me] of [[x1, 0], [x2, 1]]) {
     await until(() => c.s.cur === me && c.s.rd === r + 1 && c.s.th === 0, 8000);
