@@ -883,7 +883,35 @@ thead th .gtag{display:block;font-size:12px;line-height:1.1;margin:1px 0 0}
 .sov.xmas .tip{margin-top:12px;padding:8px 12px;font-size:15px;line-height:1.3}
 .sov.xmas .grow{min-height:12px}
 .sov.xmas .again{margin-top:2px}
-@media (prefers-reduced-motion:reduce){.xs-vrai,.xs-vol,.xs-pan,.xs-cost,.xs-puff,.xs-bonk,.xs-stars{display:none}.xs-ko{opacity:1;transform:rotate(90deg)}.xs-faux,.xs-ho{opacity:1}}
+/* phase 2 : K.O., une aiguille du sapin le pique, il gonfle en colosse vert (≈ 5,5 s), puis le texte */
+.sov.xmas.rage .xscene{height:200px}
+.xscene.rg{animation:rgQuake .5s 4.3s linear}
+@keyframes rgQuake{0%,100%{transform:none}20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,4px)}}
+.rg-bar{position:absolute;left:20%;right:20%;top:6px;height:12px;border-radius:6px;background:rgba(0,0,0,.45);border:2px solid #f4f1e8;overflow:hidden;animation:xOut .3s 1.6s forwards}
+.rg-bar i{position:absolute;left:0;top:0;bottom:0;width:9%;background:#e8544f;animation:rgDrain 1.1s .2s ease-in forwards}
+@keyframes rgDrain{to{width:0}}
+.xscene .rg-faux{left:calc(50% - 39px);transform-origin:50% 92%;animation:xWob .5s steps(2) 3,rgFall .45s 1.5s cubic-bezier(.5,0,.8,.6) forwards,rgShake .09s 3.1s linear 12,rgGreen .8s 3.1s ease-out forwards,xOut .01s 4.3s forwards}
+@keyframes rgFall{to{transform:translate(0,-4px) rotate(90deg)}}
+@keyframes rgShake{0%{translate:-3px 0}50%{translate:3px 0}100%{translate:0 0}}
+@keyframes rgGreen{to{filter:sepia(1) hue-rotate(60deg) saturate(3) brightness(1.1) drop-shadow(0 0 14px #8ef05a)}}
+.rg-ko{position:absolute;left:0;right:0;top:40px;text-align:center;font:400 40px/1 "Bungee","Barlow Condensed",sans-serif;color:var(--gold);text-shadow:3px 3px 0 var(--red),0 0 12px rgba(0,0,0,.5);opacity:0;animation:xBonk .9s 1.55s cubic-bezier(.2,1.6,.4,1) forwards}
+.rg-stars{position:absolute;left:calc(50% + 30px);bottom:44px;color:var(--gold);font-size:20px;letter-spacing:2px;opacity:0;animation:xStars .6s 1.9s linear 2,xOut .01s 3.1s forwards}
+.rg-needle{position:absolute;left:12%;top:-40px;width:5px;height:34px;border-radius:3px;background:linear-gradient(#d8ff9a,#4fd23a);box-shadow:0 0 10px 3px rgba(130,255,90,.8);transform:rotate(-38deg);opacity:0;
+  animation:rgNeedle .55s 2.35s cubic-bezier(.6,0,1,.6) forwards,xOut .2s 3.2s forwards}
+@keyframes rgNeedle{0%{opacity:1;transform:translate(0,0) rotate(-38deg)}100%{opacity:1;transform:translate(calc(38vw - 10px),140px) rotate(-38deg)}}
+.rg-pic{position:absolute;left:calc(50% + 6px);top:70px;font:400 26px/1 "Bungee","Barlow Condensed",sans-serif;color:#9cff6a;text-shadow:3px 3px 0 #1d4d14;opacity:0;transform:rotate(10deg);animation:xBonk .7s 2.88s cubic-bezier(.2,1.6,.4,1) forwards}
+.rg-flash{position:absolute;inset:0;background:#eaffd8;opacity:0;animation:rgFlash .5s 4.15s ease-out}
+@keyframes rgFlash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+.xscene .rg-big{left:calc(50% - 65px);height:170px;opacity:0;transform-origin:50% 100%;animation:rgBig .6s 4.3s cubic-bezier(.2,1.6,.4,1) forwards,rgBreath 1.2s 5s steps(2) infinite}
+@keyframes rgBig{0%{opacity:1;transform:scale(.55)}100%{opacity:1;transform:none}}
+@keyframes rgBreath{0%,100%{opacity:1;transform:none}50%{opacity:1;transform:scale(1.03,1.02)}}
+.rg-grr{position:absolute;right:3%;top:22px;padding:6px 10px;border-radius:var(--r-m);background:#f4f1e8;color:#1d4d14;font:400 17px/1 "Bungee","Barlow Condensed",sans-serif;opacity:0;animation:xHo .35s 4.9s ease-out forwards}
+.rg-grr::after{content:"";position:absolute;left:14px;bottom:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#f4f1e8}
+.r-u1{animation:s-up .5s 5.3s both}.r-u2{animation:s-up .5s 5.5s both}.r-u3{animation:s-up .5s 5.8s both}.r-u4{animation:s-up .5s 6s both}
+.sov.xmas.rage .nhp{width:100%;margin:14px 0 4px}.sov.xmas.rage .nhp i{width:0;background:#6fd04a;animation:rgFill 1.4s 5.6s ease-out forwards}
+@keyframes rgFill{to{width:100%}}
+.sov.xmas.rage .go{background:#3f9a2e}
+@media (prefers-reduced-motion:reduce){.xs-vrai,.xs-vol,.xs-pan,.xs-cost,.xs-puff,.xs-bonk,.xs-stars,.rg-bar,.rg-faux,.rg-ko,.rg-stars,.rg-needle,.rg-pic,.rg-flash{display:none}.xscene .rg-big,.rg-grr{opacity:1;animation:none}.xs-ko{opacity:1;transform:rotate(90deg)}.xs-faux,.xs-ho{opacity:1}}
 
 /* entrée : ciel de nuit étoilé de Noël avec neige fine qui tombe, sous le tapis */
 html.noeldeco .splash{background:
@@ -976,6 +1004,9 @@ html.noel .sbar .j{background:var(--red);color:#fff}
 .nfight{background:var(--red);color:#fff}
 .nshare{background:var(--wood);border-color:var(--brass)!important;color:var(--cream)}
 .nhint{margin:9px 0 0;font-size:12px;line-height:1.35;color:#aab3cc}
+.noelbox.rage .nsprite{width:112px;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35)) drop-shadow(0 0 10px rgba(130,240,90,.45))}
+.noelbox.rage .nhp i{background:linear-gradient(#b8f58c,#4fae35 50%,#2d7020)}
+.nreplay{display:block;margin:8px 0 0 auto;padding:4px 0;border:0;background:none;color:#cfe9b8;font:600 13px/1.2 "Barlow Condensed",sans-serif;text-decoration:underline;cursor:pointer}
 .noelbox.dead .nsprite{filter:grayscale(1) drop-shadow(0 6px 0 rgba(0,0,0,.35));transform:rotate(-80deg) translate(-30px,10px);animation:none}
 /* repère du bonus du jour : entouré en rouge + petit « x2 » */
 .nx2{outline:2.5px solid var(--red)!important;outline-offset:2px;position:relative}
@@ -1258,7 +1289,7 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
       p.innerHTML=on?"<small>Saison western</small><b>Aperçu fermé</b>":"<small>Saison western</small><b>Débloquée !</b> 🤠";setTimeout(function(){location.reload()},900)})})()</script>
   <script>/* saison western (Wanted, ou son aperçu) : étiquette de cuir épinglée sur le post-it */
   if(window.YAMS_WANTED){var pw=document.createElement("span");pw.className="postwest";pw.setAttribute("aria-hidden","true");pw.textContent="Saison western";document.getElementById("postit").before(pw)}</script>
-  <script>if(window.YAMS_NOEL&&!window.YAMS_WANTED){var pn=document.createElement("img");pn.className="postnoel";pn.src="story/noel_head_sprite.png";pn.alt="";pn.setAttribute("aria-hidden","true");document.getElementById("postit").after(pn)}</script>
+  <script>if(window.YAMS_NOEL&&!window.YAMS_WANTED){var pn=document.createElement("img");pn.className="postnoel";var rg=0;try{rg=localStorage.getItem("yams_noel_colosse")}catch(e){}pn.src=rg?"story/noel_colosse_head.png":"story/noel_head_sprite.png";pn.alt="";pn.setAttribute("aria-hidden","true");document.getElementById("postit").after(pn)}</script>
   <button class="dsound" id="dSound" type="button" aria-label="Couper le son des dés" aria-pressed="false"><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg></button>
   </div>
   <button class="play enter locked" id="btnPlay">Entrer au Yam’s Club<span class="arr" aria-hidden="true">→</span></button>
@@ -2035,6 +2066,31 @@ function showXmas(s,preview){return new Promise(done=>{
   o.querySelector("#introGo").focus({preventScroll:true});
   if(window.gtag)gtag("event","saison_presentation",{saison:s.key,apercu:preview?"oui":"non"});
 })}
+/* phase 2 de Noël : ses 250 000 PV sont tombés, une aiguille du sapin le pique et il devient un colosse (500 000 PV de plus) */
+function showRage(){return new Promise(done=>{
+  const PV2=window.Noel?Noel.PV2.toLocaleString("fr-FR"):"500 000";
+  const o=overlay(`<div class="in"><p class="kick s-u0">Saison de Noël · phase 2</p>
+    <div class="xscene rg" aria-hidden="true">
+      <div class="rg-bar"><i></i></div>
+      <img class="xs rg-faux" src="story/noel_sprite.png" alt=""><b class="rg-ko">K.O. !</b><span class="rg-stars">✦ ✧ ✦</span>
+      <span class="rg-needle"></span><b class="rg-pic">PIC !</b>
+      <span class="rg-flash"></span>
+      <img class="xs rg-big" src="story/noel_colosse.png" alt=""><span class="rg-grr">GRRRAAAH !</span>
+    </div>
+    <h1 class="r-u1">Il n'est pas K.O.&nbsp;!</h1>
+    <p class="lead r-u2">Le club a mis le Faux Père Noël au tapis… mais une aiguille du sapin l'a piqué au nombril. Le voilà <b>colosse</b>, avec <b>${PV2}&nbsp;PV</b> tout neufs.</p>
+    <div class="nhp r-u3" role="img" aria-label="${PV2} points de vie"><i></i><b>${PV2} <small>PV</small></b></div>
+    <div class="tip r-u3"><span class="emo" aria-hidden="true">💪</span><span>Attention&nbsp;: chaque combat qu'il gagne dans l'appli lui <b>rend les points qu'il a marqués</b>. Les vraies parties entre potes, elles, ne le soignent jamais.</span></div>
+    <div class="grow"></div>
+    <button class="go r-u4" id="rageGo">Le remettre au tapis</button>
+    <button class="again r-u4" id="rageAgain">Revoir l’animation</button></div>`);
+  o.classList.add("xmas","rage");
+  o.querySelector("#rageGo").onclick=()=>{closeOverlay(o);done()};
+  o.querySelector("#rageAgain").onclick=()=>{o.remove();unlockPage();showRage().then(done)};
+  o.querySelector("#rageGo").focus({preventScroll:true});
+  if(window.gtag)gtag("event","noel_colosse_presentation");
+})}
+window.showRage=showRage;
 /* podium de fin de saison */
 const CONF_COLORS=["#E9B949","#FFFFFF","#C2362F","#8EA8FF","#E9B949","#7ED1A6"];
 function showPodium(s,r){return new Promise(done=>{

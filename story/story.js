@@ -9,6 +9,9 @@ const BOSSES=[{id:"nico",nom:"Nico",court:"Nico",titre:"Le patron",lieu:"Le Parv
   {id:"bruno",nom:"Père Bruno",court:"Bruno",titre:"Le prêtre",lieu:"L'église · le Yam's des dieux",sprite:"story/bruno_sprite.png",head:"story/bruno_head_sprite.png",stage:"story/eglise.webp"},
   /* saison de Noël (décembre) : boss commun à tout le club, chaque point marqué contre lui lui enlève des PV (noel.js) */
   {id:"noel",nom:"Faux Père Noël",court:"Faux Noël",titre:"L'imposteur",lieu:"La nuit de Noël · sous le sapin",sprite:"story/noel_sprite.png",head:"story/noel_head_sprite.png",stage:"story/noel_stage.png"}];
+/* phase 2 de Noël (ses 250 000 PV tombés) : le même boss en colosse vert, qui récupère ses points quand il gagne */
+const NOEL1={...BOSSES[2]},NOEL2={...BOSSES[2],nom:"Père Noël colosse",court:"Colosse",titre:"Le colosse",sprite:"story/noel_colosse.png",head:"story/noel_colosse_head.png"};
+const rage=()=>!!(window.Noel&&Noel.phase&&Noel.phase()===2);
 /* chapitre en cours : 1 = Nico (tuto), 2 = Père Bruno (débloqué quand on a battu Nico) */
 let CH=1;let NB={id:"net",nom:"",court:"",titre:"",lieu:"",sprite:"",head:""};const B=()=>CH===4?NB:BOSSES[CH-1]; /* CH 4 = jeu en ligne */
 const C2KEY="yams_chapitre2";
@@ -199,7 +202,7 @@ function build(){
 function open(ch){
   if(!root)build();
   if(NET.open)netClose();root.classList.remove("net","multi");$("#sVs").className="svs off";$("#sdice").style.visibility="";
-  if(ch)CH=ch;const b=B();
+  if(ch)CH=ch;if(CH===3)Object.assign(BOSSES[2],rage()?NOEL2:NOEL1);const b=B();
   if(b.stage)root.style.setProperty("--stage",`url("${new URL(b.stage,location.href).href}")`);else root.style.removeProperty("--stage");
   $("#sNmB").textContent=b.court;$("#sPfB").innerHTML=`<img src="${b.head}" alt="${b.nom}">`; /* tête du boss reposée à chaque combat : une partie en ligne à 2 l'avait remplacée par l'avatar de l'adversaire */
   $("#sPowMe").hidden=$("#sPowB").hidden=CH!==2;fxOff();
@@ -510,8 +513,8 @@ function startMyTurn(msIntro){G.phase="me";G.throws=0;G.vals=[];G.locked.clear()
     if(G.turn===1)setTimeout(()=>newDice(()=>say("Bienvenue dans la maison du Seigneur ! Ici on joue au <b>Yam's des dieux</b> : un full, une suite ou un Yam's te donnent un <b>pouvoir</b>.",4200,true)),900);return}
   hint("Tape 2 fois pour lancer");
   if(CH===3){ko("Round "+G.turn,"À toi !");
-    if(G.turn===1)setTimeout(()=>say("Ho ho ho ! Cette année, les cadeaux c'est pour <b>moi</b>. Chaque point que tu marques me fait mal… enfin, un peu.",4200,true),900);
-    else if(G.turn===7)say("Arrête, mon costume craque déjà assez comme ça !",3000,true);
+    if(G.turn===1)setTimeout(()=>say(rage()?"GRRR ! Une aiguille du sapin… et me voilà <b>colosse</b> ! Si je gagne, tes points, je les <b>mange</b> !":"Ho ho ho ! Cette année, les cadeaux c'est pour <b>moi</b>. Chaque point que tu marques me fait mal… enfin, un peu.",4200,true),900);
+    else if(G.turn===7)say(rage()?"Mon costume a déjà craqué de partout, alors fais attention à toi !":"Arrête, mon costume craque déjà assez comme ça !",3000,true);
     else say("");return}
   if(G.turn===1){ko("Tuto · Round 1","À toi !");setTimeout(()=>newDice(()=>{if(G.phase==="me"&&G.turn===1&&!G.throws)say("Bienvenue au <b>Parvis</b>, le bleu ! Tape 2 fois sur le tapis pour lancer les dés.")}),900)}
   else{ko("Round "+G.turn,"À toi !");
@@ -674,15 +677,15 @@ function end(){G.phase="end";fxOff();paintHud();hud();hint("");say("");paintPow(
     m=>{m.querySelector("#sShare").onclick=e=>share(e.currentTarget,a,b,won);m.querySelector("#sAgain").onclick=()=>{ga("histoire_revanche",{resultat:issue(a,b)});$("#sModal").hidden=true;open(1)};m.querySelector("#sBack").onclick=()=>{ga("histoire_retour_club",{resultat:issue(a,b)});close()}})},1800)}
 /* combat de Noël : ton score part en dégâts sur le Faux Père Noël (avec les bonus du jour) */
 function end3(a,b,won){
-  const h=window.Noel?Noel.fightHit(a,G.me,primeOf(G.me)):null,left=window.Noel?Noel.pvLeft():0;
+  const big=rage(),h=window.Noel?Noel.fightHit(a,G.me,primeOf(G.me)):null,soin=big&&b>a&&window.Noel?Noel.fightHeal(b):0,left=window.Noel?Noel.pvLeft():0;
   ga("noel_combat_fin",{gagne:won?"oui":"non",score:a,boss_score:b,degats:h?h.degats:0});
   ko(h?"−"+h.degats.toLocaleString("fr-FR")+" PV":"Fin du combat",won?"K.O. !":"Touché !");if(won)sfx.ko();else sfx.heavy();
   mus.stop(.8);setTimeout(()=>{if(G.phase==="end")mus.play(won?"victoire":"defaite")},700);
   setTimeout(()=>{modal(`<h3 class="sark">${won?"Victoire !":a===b?"Égalité":"Perdu…"}</h3>
-    <p>${h?`Tu as infligé <b>${h.degats.toLocaleString("fr-FR")} dégâts</b> au Faux Père Noël${h.mult.length?` (${h.mult.map(E).join(", ")})`:""}.`:"La saison de Noël est terminée : ce combat ne compte plus."}</p>
-    <div class="sres"><div><small>${E(me())}</small>${a}</div><div><small>Faux Noël</small>${b}</div></div>
+    <p>${h?`Tu as infligé <b>${h.degats.toLocaleString("fr-FR")} dégâts</b> au ${big?"Père Noël colosse":"Faux Père Noël"}${h.mult.length?` (${h.mult.map(E).join(", ")})`:""}.`:"La saison de Noël est terminée : ce combat ne compte plus."}${soin?` Mais il a gagné : il <b>récupère ${soin} PV</b>.`:""}</p>
+    <div class="sres"><div><small>${E(me())}</small>${a}</div><div><small>${big?"Colosse":"Faux Noël"}</small>${b}</div></div>
     ${window.Noel?`<p class="srank1">Il lui reste <b>${left.toLocaleString("fr-FR")} PV</b>. ${left>0?"Tout le club tape, continue !":"Noël est sauvé !"}</p>`:""}
-    <div class="snico"><img src="${BOSSES[2].head}" alt=""><p>${won?"« Aïe ! Mon nombril… Tu vas me le payer. »":"« Ho ho ho ! Les cadeaux restent dans ma hotte ! »"}</p></div>
+    <div class="snico"><img src="${BOSSES[2].head}" alt=""><p>${big?(won?"« GRRR… Même en colosse ?! Mon nombril… »":"« HO HO HOOO ! Tes points, je les mange ! »"):won?"« Aïe ! Mon nombril… Tu vas me le payer. »":"« Ho ho ho ! Les cadeaux restent dans ma hotte ! »"}</p></div>
     ${window.Noel&&left>0?`<button class="sbtn gold" id="sShare" type="button">${E(Noel.shareLabel())}</button>`:""}
     <button class="sbtn" id="sAgain" type="button">Retaper</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
     m=>{const sb=m.querySelector("#sShare");if(sb)sb.onclick=e=>{if(window.Noel)Noel.share(e.currentTarget,{deg:h?h.degats:0})};m.querySelector("#sAgain").onclick=()=>{$("#sModal").hidden=true;open(3)};m.querySelector("#sBack").onclick=()=>close()})},1800)}
