@@ -1004,7 +1004,7 @@ html.noel .sbar .j{background:var(--red);color:#fff}
 .nfight{background:var(--red);color:#fff}
 .nshare{background:var(--wood);border-color:var(--brass)!important;color:var(--cream)}
 .nhint{margin:9px 0 0;font-size:12px;line-height:1.35;color:#aab3cc}
-.noelbox.rage .nsprite{width:112px;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35)) drop-shadow(0 0 10px rgba(130,240,90,.45))}
+.noelbox .nsprite{cursor:pointer}.noelbox.rage .nsprite{width:112px;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35)) drop-shadow(0 0 10px rgba(130,240,90,.45))}
 .noelbox.rage .nhp i{background:linear-gradient(#b8f58c,#4fae35 50%,#2d7020)}
 .nreplay{display:block;margin:8px 0 0 auto;padding:4px 0;border:0;background:none;color:#cfe9b8;font:600 13px/1.2 "Barlow Condensed",sans-serif;text-decoration:underline;cursor:pointer}
 .noelbox.dead .nsprite{filter:grayscale(1) drop-shadow(0 6px 0 rgba(0,0,0,.35));transform:rotate(-80deg) translate(-30px,10px);animation:none}
@@ -1289,7 +1289,7 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
       p.innerHTML=on?"<small>Saison western</small><b>Aperçu fermé</b>":"<small>Saison western</small><b>Débloquée !</b> 🤠";setTimeout(function(){location.reload()},900)})})()</script>
   <script>/* saison western (Wanted, ou son aperçu) : étiquette de cuir épinglée sur le post-it */
   if(window.YAMS_WANTED){var pw=document.createElement("span");pw.className="postwest";pw.setAttribute("aria-hidden","true");pw.textContent="Saison western";document.getElementById("postit").before(pw)}</script>
-  <script>if(window.YAMS_NOEL&&!window.YAMS_WANTED){var pn=document.createElement("img");pn.className="postnoel";var rg=0;try{rg=localStorage.getItem("yams_noel_colosse")}catch(e){}pn.src=rg?"story/noel_colosse_head.png":"story/noel_head_sprite.png";pn.alt="";pn.setAttribute("aria-hidden","true");document.getElementById("postit").after(pn)}</script>
+  <script>if(window.YAMS_NOEL&&!window.YAMS_WANTED){var pn=document.createElement("img");pn.className="postnoel";var rg=0;try{rg=localStorage.getItem("yams_noel_colosse")||localStorage.getItem("yams_noel_colosse_apercu")==="1"}catch(e){}pn.src=rg?"story/noel_colosse_head.png":"story/noel_head_sprite.png";pn.alt="";pn.setAttribute("aria-hidden","true");document.getElementById("postit").after(pn)}</script>
   <button class="dsound" id="dSound" type="button" aria-label="Couper le son des dés" aria-pressed="false"><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg></button>
   </div>
   <button class="play enter locked" id="btnPlay">Entrer au Yam’s Club<span class="arr" aria-hidden="true">→</span></button>
