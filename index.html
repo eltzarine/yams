@@ -907,6 +907,7 @@ thead th .gtag{display:block;font-size:12px;line-height:1.1;margin:1px 0 0}
 @keyframes rgBreath{0%,100%{opacity:1;transform:none}50%{opacity:1;transform:scale(1.03,1.02)}}
 .rg-grr{position:absolute;right:3%;top:22px;padding:6px 10px;border-radius:var(--r-m);background:#f4f1e8;color:#1d4d14;font:400 17px/1 "Bungee","Barlow Condensed",sans-serif;opacity:0;animation:xHo .35s 4.9s ease-out forwards}
 .rg-grr::after{content:"";position:absolute;left:14px;bottom:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#f4f1e8}
+.rg-snd{display:block;margin:2px auto 0;padding:5px 12px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(0,0,0,.35);color:#fff;font:600 14px/1.2 "Barlow Condensed",sans-serif}
 .r-u1{animation:s-up .5s 5.3s both}.r-u2{animation:s-up .5s 5.5s both}.r-u3{animation:s-up .5s 5.8s both}.r-u4{animation:s-up .5s 6s both}
 .sov.xmas.rage .nhp{width:100%;margin:14px 0 4px}.sov.xmas.rage .nhp i{width:0;background:#6fd04a;animation:rgFill 1.4s 5.6s ease-out forwards}
 @keyframes rgFill{to{width:100%}}
@@ -2076,7 +2077,7 @@ function showRage(){return new Promise(done=>{
       <span class="rg-needle"></span><b class="rg-pic">PIC !</b>
       <span class="rg-flash"></span>
       <img class="xs rg-big" src="story/noel_colosse.png" alt=""><span class="rg-grr">GRRRAAAH !</span>
-    </div>
+    </div><button class="rg-snd" id="rageSnd" type="button" hidden>🔊 Touche pour le son</button>
     <h1 class="r-u1">Il n'est pas K.O.&nbsp;!</h1>
     <p class="lead r-u2">Le club a mis le Faux Père Noël au tapis… mais une aiguille du sapin l'a piqué au nombril. Le voilà <b>colosse</b>, avec <b>${PV2}&nbsp;PV</b> tout neufs.</p>
     <div class="nhp r-u3" role="img" aria-label="${PV2} points de vie"><i></i><b>${PV2} <small>PV</small></b></div>
@@ -2084,13 +2085,31 @@ function showRage(){return new Promise(done=>{
     <div class="grow"></div>
     <button class="go r-u4" id="rageGo">Le remettre au tapis</button>
     <button class="again r-u4" id="rageAgain">Revoir l’animation</button></div>`);
-  o.classList.add("xmas","rage");
-  o.querySelector("#rageGo").onclick=()=>{closeOverlay(o);done()};
-  o.querySelector("#rageAgain").onclick=()=>{o.remove();unlockPage();showRage().then(done)};
+  o.classList.add("xmas","rage");rageMus.start(o);
+  o.querySelector("#rageGo").onclick=()=>{rageMus.stop();closeOverlay(o);done()};
+  o.querySelector("#rageAgain").onclick=()=>{rageMus.stop();o.remove();unlockPage();showRage().then(done)};
   o.querySelector("#rageGo").focus({preventScroll:true});
   if(window.gtag)gtag("event","noel_colosse_presentation");
 })}
 window.showRage=showRage;
+/* musique de la transformation (story/musique/noel-horreur/rage.mp3, calée sur l'animation : 8-bit joyeux, la bande ralentit au K.O.,
+   piqûre, cœur qui s'emballe, impact à 4,3 s, Jingle Bells en mineur), puis la boucle du Noël d'horreur jusqu'à la fermeture.
+   Son coupé ou musique coupée dans les réglages : rien. Pas encore de son autorisé (ouverture de l'appli sans toucher l'écran) :
+   « Touche pour le son » relance l'animation avec la musique. */
+const rageMus={buf:{},src:[],
+  get(n){if(this.buf[n])return Promise.resolve(this.buf[n]);const a=audioCtx();if(!a)return Promise.reject();
+    return fetch("story/musique/noel-horreur/"+n+".mp3").then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>a.decodeAudioData(b,ok,ko))).then(x=>this.buf[n]=x)},
+  play(n,vol,loop,fade){const a=audioCtx();if(!a||!this.buf[n])return null;const s=a.createBufferSource(),g=a.createGain(),t=a.currentTime;s.buffer=this.buf[n];
+    if(loop){s.loop=true;s.loopStart=1;s.loopEnd=31}g.gain.setValueAtTime(fade?.0001:vol,t);if(fade)g.gain.exponentialRampToValueAtTime(vol,t+fade);
+    s.connect(g).connect(a.destination);s.start(t,loop?1:0);const h={s,g};this.src.push(h);return h},
+  stop(){const a=AC;this.src.forEach(({s,g})=>{try{const t=a.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.4);s.stop(t+.45)}catch(e){}});this.src=[]},
+  start(o){let on=true;try{on=localStorage.getItem("yamsMusique")!=="0"}catch(e){}if(!on||!soundOn())return;
+    const go=()=>this.get("rage").then(()=>{if(!o.isConnected||o.classList.contains("hide"))return;
+        o.getAnimations({subtree:true}).forEach(x=>{try{x.currentTime=0}catch(e){}});const d=this.play("rage",.9);if(!d)return;
+        this.get("match").catch(()=>{});d.s.onended=()=>{if(o.isConnected&&!o.classList.contains("hide")&&this.src.includes(d))this.play("match",.4,true,1.2)}}).catch(()=>{});
+    const a=audioCtx();if(a&&a.state==="running"){go();return}
+    const b=o.querySelector("#rageSnd");if(!b)return;b.hidden=false;
+    b.onclick=()=>{b.hidden=true;const c=audioCtx();if(!c)return;(c.state==="running"?Promise.resolve():c.resume()).then(go).catch(()=>{})}}};
 /* podium de fin de saison */
 const CONF_COLORS=["#E9B949","#FFFFFF","#C2362F","#8EA8FF","#E9B949","#7ED1A6"];
 function showPodium(s,r){return new Promise(done=>{
