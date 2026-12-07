@@ -3465,6 +3465,7 @@ function setPkHere(on){try{on?localStorage.setItem(PK_KEY,"1"):localStorage.remo
 /* profil public (pseudo) dans Firestore : joueurs/{uid} */
 function saveProfile(){if(!DB||!Acc.user||!Acc.pseudo)return;
   const d={pseudo:Acc.pseudo,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};if(Acc.avatar)d.avatar=Acc.avatar;
+  if(/^v\d+$/.test(PAGE_VERSION)){d.version=PAGE_VERSION;d.appli=isInstalled()} /* pour l'audit : version de l'appli sur le téléphone du compte */
   DB.collection("joueurs").doc(Acc.user.uid).set(d,{merge:true}).catch(()=>{})}
 
 /* ---------- avatar : un « habitué du club » (avatars.js), gardé sur le téléphone et sur le compte (joueurs/{uid}.avatar) ---------- */
@@ -3475,7 +3476,7 @@ function avLocal(){try{const c=Acc.user&&localStorage.getItem(AV_KEY(Acc.user.ui
 function loadAvatar(){Acc.avatar=avLocal();if(!DB||!Acc.user)return;const u=Acc.user.uid;
   DB.collection("joueurs").doc(u).get().then(d=>{if(!Acc.user||Acc.user.uid!==u)return;const c=d.exists&&d.data().avatar;
     if(avOk(c)&&c!==Acc.avatar){Acc.avatar=c;try{localStorage.setItem(AV_KEY(u),c)}catch(e){}acctUI()}
-    else if(!c&&Acc.avatar)saveProfile()}).catch(()=>{})}
+    else if(!c&&Acc.avatar||/^v\d+$/.test(PAGE_VERSION)&&(!d.exists||d.data().version!==PAGE_VERSION||d.data().appli!==isInstalled()))saveProfile()}).catch(()=>{})}
 function setAvatar(c){if(!Acc.user||!avOk(c))return;Acc.avatar=c;try{localStorage.setItem(AV_KEY(Acc.user.uid),c)}catch(e){}saveProfile();acctUI()}
 /* avatar du joueur connecté, en SVG (vide s'il n'en a pas choisi) */
 function myAvatarSVG(size){return Acc.user&&Acc.avatar&&window.YamsAvatar?YamsAvatar.svg(Acc.avatar,size):""}
