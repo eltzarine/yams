@@ -1,21 +1,12 @@
-# Outils communs aux tests de bout en bout accueil.py et histoire.py : le site servi en local, le vrai SDK Firebase
-# (même version que le site) branché sur les émulateurs Firestore + Auth, un téléphone (iPhone-like) par contexte Playwright.
-import re,json,os,sys,threading,functools,urllib.request
-from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
-ICI=os.path.dirname(os.path.abspath(__file__));RACINE=os.path.dirname(ICI)
-FB=os.path.join(ICI,"node_modules","firebase")+"/"
-# un projet Firebase de test par fichier (demo-accueil, demo-histoire) : les tests peuvent tourner en même temps sans se gêner
-P="demo-"+os.path.splitext(os.path.basename(sys.argv[0]))[0]
-class Silencieux(SimpleHTTPRequestHandler):
-    def log_message(self,*a):pass
-srv=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Silencieux,directory=RACINE))
-threading.Thread(target=srv.serve_forever,daemon=True).start()
-APP=f"http://127.0.0.1:{srv.server_address[1]}/"
-FS=f"http://127.0.0.1:8085/v1/projects/{P}/databases/(default)/documents/"
-# connexion d'un compte de test sans le mini-serveur : jeton signé « none », accepté par l'émulateur Auth
-patch='''(function(){const oi=firebase.initializeApp.bind(firebase);firebase.initializeApp=function(c){const a=oi(c);firebase.firestore().useEmulator("127.0.0.1",8085);firebase.auth().useEmulator("http://127.0.0.1:9099",{disableWarnings:true});return a};
-const b=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/,"").replace(/\\+/g,"-").replace(/\\//g,"_");
-window.__login=async(uid,pseudo)=>{const t=Math.floor(Date.now()/1000);const tok=b({alg:"none",typ:"JWT"})+"."+b({iss:"x@x",sub:"x@x",aud:"https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit",iat:t,exp:t+3600,uid,claims:{pseudo}})+".";await firebase.auth().signInWithCustomToken(tok)};})();'''
+# Outils communs aux tests de bout en bout accueil.py, histoire.py, ordinateur.py : le serveur du club (Node, serveur/) lancé avec une base
+# neuve pour chaque fichier de test, qui sert aussi le site ; un téléphone (iPhone-like) par contexte Playwright.
+import re,json,os,sys,urllib.request
+from serveur_test import lancer,RACINE
+ICI=os.path.dirname(os.path.abspath(__file__))
+APP=lancer()
+FS=APP+"v1/projects/yams-club/databases/(default)/documents/"
+# connexion d'un compte de test sans code par e-mail : le serveur (mode test) signe le jeton de connexion
+patch="window.__login=async(uid,pseudo)=>{const r=await fetch(%s+'test/login',{method:'POST',body:JSON.stringify({uid,pseudo})});await firebase.auth().signInWithCustomToken((await r.json()).token)};"%json.dumps(APP)
 # saison et podium déjà vus (sinon leurs écrans animés passent devant)
 # défi de l'accueil déjà réussi cette semaine : « Entrer au Yam's Club » est affiché d'office
 DEFI="(()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));localStorage.setItem('yamsDefiSemaine',d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))})();"
@@ -44,7 +35,7 @@ def navigateur(p):
               "--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults"])
 IPHONE="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
 def telephone(br,nom,avant="",ua=None,ordinateur=False,dezoome=False,brave=False):
-    """Un téléphone : 390×844 tactile, service worker bloqué, Firebase sur les émulateurs, erreurs JS relevées dans pg.errs.
+    """Un téléphone : 390×844 tactile, service worker bloqué, l'appli sur le serveur de test, erreurs JS relevées dans pg.errs.
     avant : script lancé avant ceux de la page (faux partage, etc.) ; ua : navigateur annoncé (IPHONE pour Safari sur iPhone) ;
     ordinateur : un écran d'ordinateur 1440×900 à la souris à la place du téléphone (version ordinateur, ordinateur.py) ;
     dezoome : le téléphone affiche la page en 980 px de large (« version ordinateur » du navigateur) : l'appli la remet à sa taille par un zoom ;
@@ -54,19 +45,15 @@ def telephone(br,nom,avant="",ua=None,ordinateur=False,dezoome=False,brave=False
         service_workers="block",locale="fr-FR",permissions=["clipboard-read","clipboard-write"],**({"user_agent":ua} if ua else {}))
     def route(r):
         u=r.request.url
-        m=re.search(r"firebasejs/10\.12\.2/(firebase-[a-z]+-compat\.js)$",u)
-        if m:
-            body=open(FB+m.group(1)).read()
-            if "auth-compat" in u:body+="\n"+patch
-            return r.fulfill(body=body,content_type="application/javascript")
         if u.startswith(APP):
             if u.split("?")[0] in (APP,APP+"index.html"):
-                resp=r.fetch();h=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',resp.text()).replace('projectId: "yams-gaillon"','projectId: "%s"'%P)
+                resp=r.fetch();h=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',resp.text()).replace('window.YAMS_API="https://api.yamsclub.fr"','window.YAMS_API=%s'%json.dumps(APP.rstrip("/")))
                 if brave:h=re.sub(r'<meta name="viewport"[^>]*>','',h)
                 return r.fulfill(response=resp,body=h)
             return r.continue_()
         return r.abort() # rien vers l'extérieur (Google Analytics, polices…)
-    ctx.route(lambda url: not (url.startswith("http://127.0.0.1:8085") or url.startswith("http://127.0.0.1:9099")),route)
+    ctx.route("**/*",route)
+    ctx.add_init_script(patch)
     # décor animé de Noël figé pendant les tests : sur les machines sans carte graphique (GitHub), le ciel qui scintille et la neige
     # redessinent tout l'écran en continu, les dés 3D ralentissent (dés cassés, 2 taps trop espacés). Le jeu, lui, n'est pas modifié.
     ctx.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='html.noeldeco .splash{background-image:none!important}html.noeldeco .splash::before,html.noeldeco .splash::after{animation:none!important;background-image:none!important}';document.head.appendChild(s)})")
@@ -76,7 +63,6 @@ def telephone(br,nom,avant="",ua=None,ordinateur=False,dezoome=False,brave=False
     pg.on("pageerror",lambda e:(pg.errs.append(str(e)),print(nom,"ERREUR JS",e,flush=True)))
     return pg
 def fin(nom):
-    srv.shutdown()
     if fails:print(nom+" : ÉCHEC",fails);sys.exit(1)
     print(nom+" : OK")
 
