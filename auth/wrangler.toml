@@ -5,8 +5,8 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
 [vars]
-ORIGINS = "https://eltzarine.github.io"
-RP_ID = "eltzarine.github.io"
+ORIGINS = "https://yamsclub.fr,https://www.yamsclub.fr,https://eltzarine.github.io"
+RP_ID = "yamsclub.fr"
 FIREBASE_PROJECT = "yams-gaillon"
 MAIL_FROM_NAME = "Yams Club"
 
