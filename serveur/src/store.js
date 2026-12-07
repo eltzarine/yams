@@ -83,6 +83,8 @@ CREATE INDEX IF NOT EXISTS docs_coll ON docs(coll);`);
   /* écritures : [{type:"set", path, data, merge?, mergeFields?}, {type:"update", path, data (champs à points)}, {type:"delete", path},
      {type:"create", path, data}]. check(op, path, before, after) lève une erreur si refusé. Tout ou rien. */
   commit(writes, check, now = Date.now()) {
+    /* heure de l'écriture toujours croissante (comme request.time de Firestore) : deux écritures de la même milliseconde ne partagent pas la même date */
+    now = this.lastNow = Math.max(now, (this.lastNow || 0) + 1);
     const touched = new Map(), state = new Map();
     const cur = p => state.has(p) ? state.get(p) : (() => { const d = this.get(p); return d.exists ? d.data : null; })();
     const plan = [];

@@ -12,7 +12,7 @@ def lancer(pg):
     """double tap sur un coin libre du tapis, attend la fin du lancer (un dé cassé est relancé) ; renvoie le texte affiché.
     On suit les lancers terminés (événements lancer_accueil / lancer_casse du jeu) plutôt que le texte à l'écran :
     après un dé cassé le texte ne change pas, et retaper trop tôt ou trop tard lançait un lancer de trop sur les machines lentes."""
-    EV="(()=>{const l=(window.dataLayer||[]).filter(e=>e[0]==='event'&&(e[1]==='lancer_accueil'||e[1]==='lancer_casse'));return[l.length,l.length?l[l.length-1][1]:'']})()"
+    EV="(()=>{const l=(window._paq||[]).filter(e=>e[0]==='trackEvent'&&(e[2]==='lancer_accueil'||e[2]==='lancer_casse'));return[l.length,l.length?l[l.length-1][2]:'']})()"
     t=""
     for _ in range(12): # CI lente : les dés cassés y sont plus fréquents, et les 2 taps peuvent arriver trop espacés
         n0=pg.evaluate(EV)[0]

@@ -21,7 +21,7 @@ with sync_playwright() as p:
     ok(abs((z["l"]+z["r"])/2-720)<3 and .6<z["w"]/z["h"]<.76,f"piste centrée, aux proportions du téléphone ({z['w']:.0f}×{z['h']:.0f})")
     ok(po["r"]<=z["l"] and en["l"]>=z["r"],"post-it à gauche de la piste, « Entrer au Yam's Club » à droite")
     ok(pg.evaluate("/Double-clique/.test(document.getElementById('feltMsg').textContent)"),"consigne à la souris : « Double-clique ou Espace »")
-    EV="(window.dataLayer||[]).filter(e=>e[0]==='event'&&(e[1]==='lancer_accueil'||e[1]==='lancer_casse')).length"
+    EV="(window._paq||[]).filter(e=>e[0]==='trackEvent'&&(e[2]==='lancer_accueil'||e[2]==='lancer_casse')).length"
     pg.keyboard.press("Space")
     ok(attend(pg,EV+">0",20000),"Espace lance les dés de l'accueil")
     # ---------- menu ----------
