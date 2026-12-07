@@ -171,6 +171,9 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .sgrid.bot .sc.hot::after{box-shadow:0 0 14px rgba(255,110,40,.8)}
 .story .sgrid.bot .sc.done{background:rgba(0,0,0,.35)}
 .story .sgrid.bot .sc.hot b{color:#3a0e00}
+/* appui long sur une tête : la grille de ce joueur, en lecture seule, tant qu'on reste appuyé */
+.story .spf{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none;cursor:pointer}
+.story .spf.pk{box-shadow:0 0 0 2px #fff;transform:scale(1.08)}
 .story .shudl.ko i{background:#ff5a4a;border-color:#ff5a4a;box-shadow:0 0 6px rgba(255,90,74,.8)}
 .story .snico{display:flex;align-items:center;gap:10px;text-align:left;background:#F4EFE3;color:#3a2a1a;border-radius:var(--r-s);padding:8px 10px;margin:0 0 6px}
 .story .snico img{width:40px;height:40px;image-rendering:pixelated;border-radius:var(--r-s);flex:none;background:#3b2216}
