@@ -119,8 +119,11 @@ service cloud.firestore {
       allow read: if true;
       // avatar (facultatif) : un « habitué du bar » écrit « perso:n° de tenue », ex. « routier:0 »
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['pseudo', 'updatedAt', 'avatar'])
+        && request.resource.data.keys().hasOnly(['pseudo', 'updatedAt', 'avatar', 'version', 'appli'])
         && (!('avatar' in request.resource.data) || (request.resource.data.avatar is string && request.resource.data.avatar.matches('^[a-z]{2,12}:[0-5]$')))
+        // version de l'appli sur le téléphone (« v167 ») et appli installée ou non : pour l'audit
+        && (!('version' in request.resource.data) || (request.resource.data.version is string && request.resource.data.version.matches('^v[0-9]{1,4}$')))
+        && (!('appli' in request.resource.data) || request.resource.data.appli is bool)
         && request.resource.data.pseudo is string
         && request.resource.data.pseudo == request.auth.token.pseudo
         && request.resource.data.updatedAt == request.time;
