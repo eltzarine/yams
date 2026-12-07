@@ -276,10 +276,10 @@ try:
         ok(attend(Bp, f"document.querySelector('#sGrid .sc[data-k={k}]')&&document.querySelector('#sGrid .sc[data-k={k}]').classList.contains('hot')", 5000) or attend(Bp, "/"+us[0]["ps"]+"/.test(document.getElementById('sScore').textContent)", 3000), "le coup d'Alice s'affiche chez Bruno")
         # appui long sur la tête d'Alice chez Chloé : la grille d'Alice (sa case du round 1) tant qu'on reste appuyé
         attend(C, "/Bruno/.test(document.getElementById('sInfo').textContent)", 8000)  # grille de Bruno affichée (la case d'Alice reste montrée 1,3 s)
-        h = C.locator("#sChips .su", has_text=us[0]["ps"]).locator(".spf").bounding_box()
+        h = C.locator("#sChips .su", has_text=us[0]["ps"]).locator(".snm").bounding_box()  # appui sur le pseudo : toute la carte se presse
         C.mouse.move(h["x"] + h["width"] / 2, h["y"] + h["height"] / 2); C.mouse.down(); C.wait_for_timeout(700)
         inf = C.inner_text("#sInfo").lower(); nd = C.locator(f"#sGrid.peek .sc.done[data-k={k}]").count()
-        ok(us[0]["ps"].lower() in inf and nd == 1 and C.locator("#sGrid.peek .sc.done").count() == 1, f"appui long chez Chloé sur la tête d'Alice : sa grille (« {inf.splitlines()[0] if inf else ''} »)")
+        ok(us[0]["ps"].lower() in inf and nd == 1 and C.locator("#sGrid.peek .sc.done").count() == 1, f"appui long chez Chloé sur le pseudo d'Alice : sa grille (« {inf.splitlines()[0] if inf else ''} »)")
         foc = C.evaluate("(()=>{const c=document.querySelector('#story .pkcard'),u=document.querySelector('#sChips .su.pkon');if(!c||!u)return false;const r=c.getBoundingClientRect(),a=u.getBoundingClientRect();return r.left<=a.left&&r.right>=a.right&&r.top<=a.top&&r.bottom>=a.bottom&&document.getElementById('sInfo').getBoundingClientRect().height<40&&[...document.querySelectorAll('#sChips .su:not(.pkon)')].every(x=>getComputedStyle(x).opacity<.5)})()")
         ok(foc, "à 3 : cadre or sur toute la carte d'Alice, les autres grisées, bandeau sur une ligne")
         C.screenshot(path=SHOT + "/04c-appui-long.png")
