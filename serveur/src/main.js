@@ -38,7 +38,8 @@ const { default: worker, Lobby, Room } = await import(path.join(ROOT, "auth/src/
 const self = `http://127.0.0.1:${PORT}`;
 const env = {
   DB: d1(db), FIREBASE_SERVICE_ACCOUNT: keys.serviceAccount, FIREBASE_PROJECT: PROJECT,
-  ID_JWKS_URL: `${self}/auth/jwks`, ID_ISSUER: ISSUER, FS_BASE: `${self}/v1`, FS_TOKEN_URL: `${self}/oauth2/token`,
+  ID_JWKS_URL: `${self}/auth/jwks`, ID_ISSUER: ISSUER,
+  FS_BASE: E.FS_BASE || `${self}/v1`, FS_TOKEN_URL: E.FS_TOKEN_URL || `${self}/oauth2/token`, // remplaçables pour les tests (faux Firestore)
   ORIGINS: ORIGINS.join(","), RP_ID: E.RP_ID || "yamsclub.fr",
   BREVO_API_KEY: E.BREVO_API_KEY || "", MAIL_FROM: E.MAIL_FROM || "", MAIL_FROM_NAME: E.MAIL_FROM_NAME || "Yam's Club",
   ...(E.DEV_ECHO_CODE ? { DEV_ECHO_CODE: E.DEV_ECHO_CODE } : {}), ...(E.NET_SCALE ? { NET_SCALE: E.NET_SCALE } : {}),

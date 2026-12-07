@@ -2,10 +2,11 @@
 // Lancement : node test/online-run.mjs (démarre les clés, le serveur local, puis ce fichier)
 import { SignJWT, importPKCS8, jwtVerify, importJWK } from "jose";
 import fs from "fs";
-const B = "http://127.0.0.1:8787", W = "ws://127.0.0.1:8787", O = "http://localhost:8765";
-const sa = JSON.parse(fs.readFileSync("test/keys/sa.json"));
-const saPub = await importJWK(JSON.parse(fs.readFileSync("test/keys/sa_pub.jwk")), "RS256");
-const idKey = await importPKCS8(fs.readFileSync("test/keys/id_priv.pem", "utf8"), "RS256");
+const B = process.env.YAMS_B || "http://127.0.0.1:8787", W = B.replace(/^http/, "ws"), O = "http://localhost:8765";
+const NODE = !!process.env.YAMS_B; // serveur du VPS (serveur/) : la session s'obtient en échangeant le jeton auprès du serveur
+const sa = NODE ? null : JSON.parse(fs.readFileSync("test/keys/sa.json"));
+const saPub = NODE ? null : await importJWK(JSON.parse(fs.readFileSync("test/keys/sa_pub.jwk")), "RS256");
+const idKey = NODE ? null : await importPKCS8(fs.readFileSync("test/keys/id_priv.pem", "utf8"), "RS256");
 let fails = 0; const ok = (c, m) => { console.log((c ? "✓ " : "✗ ") + m); if (!c) fails++; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const call = async (method, path, body, token) => {
@@ -13,6 +14,7 @@ const call = async (method, path, body, token) => {
   return { status: r.status, ...(await r.json()) };
 };
 async function idTokenFrom(custom) {
+  if (NODE) return (await call("POST", "/auth/token", { token: custom })).idToken;
   const { payload } = await jwtVerify(custom, saPub, { issuer: sa.client_email, audience: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit" });
   return new SignJWT({ ...(payload.claims || {}) }).setProtectedHeader({ alg: "RS256", kid: "idk1" }).setIssuer("test-issuer").setAudience("yams-gaillon").setSubject(payload.uid).setIssuedAt().setExpirationTime("1h").sign(idKey);
 }
@@ -178,7 +180,7 @@ ra.send({ t: "leave" });
 ok(await until(() => rb2.s.p[0].ab && rb2.s.p[0].left), "Alice a quitté : le robot joue pour elle");
 rb2.send({ t: "leave" });
 ok(await until(() => rb2.s.ph === "end" || ra.closed), "tout le monde est parti : partie close");
-const fw = async () => (await (await fetch("http://127.0.0.1:8797/writes")).json());
+const fw = async () => (await (await fetch((process.env.YAMS_FAKE || "http://127.0.0.1:8797") + "/writes")).json());
 ok(await until(() => true) && (await (async () => { for (let i = 0; i < 40; i++) { if ((await fw()).length) return true; await wait(100) } return false })()), "fin de partie à 2 joueurs : classement écrit par le serveur");
 const w1 = (await fw())[0], ws1 = w1.body.writes;
 const rk1 = ws1.filter(x => /classement_enligne/.test(x.update.name)), fi1 = ws1.find(x => /parties_enligne/.test(x.update.name));
