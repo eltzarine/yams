@@ -284,12 +284,25 @@ function peekSame(k){const s=NET.s,bot=G.phase==="bot";
   if(k==="me"||CH===4&&s&&k===NET.me)return!bot;if(k==="b")return bot;return bot&&s&&s.cur===k}
 function peekOn(e){const pf=e.target.closest&&e.target.closest(".spf");if(!pf||!root.contains(pf)||e.button>0)return;
   const k=pf.id==="sPfMe"?"me":pf.id==="sPfB"?"b":pf.dataset.i!=null?+pf.dataset.i:null;if(k==null||G.phase==="off")return;
-  clearTimeout(peekT);peekT=setTimeout(()=>{if(peekSame(k))return;PEEK=k;pf.classList.add("pk");grid();try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}},380)}
-function peekOff(){clearTimeout(peekT);if(PEEK==null)return;PEEK=null;root.querySelectorAll(".spf.pk").forEach(x=>x.classList.remove("pk"));grid()}
+  clearTimeout(peekT);peekT=setTimeout(()=>{if(peekSame(k))return;PEEK=k;grid();try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}},380)}
+function peekOff(){clearTimeout(peekT);if(PEEK==null)return;PEEK=null;grid()}
+/* la tête appuyée et toute sa carte (tête, jauge, pseudo) : cadre or posé par-dessus, le reste de la barre grisé */
+function peekPf(){return PEEK==null?null:typeof PEEK==="number"?root.querySelector(`#sChips .spf[data-i="${PEEK}"]`):$(PEEK==="me"?"#sPfMe":"#sPfB")}
+function peekCard(){root.querySelectorAll(".pkon").forEach(x=>x.classList.remove("pkon"));let c=root.querySelector(".pkcard");const pf=peekPf();root.classList.toggle("pking",!!pf);
+  if(!pf){if(c)c.remove();return}
+  const els=pf.closest(".su")?[pf.closest(".su")]:[pf,pf.id==="sPfB"?root.querySelector(".shud:not(.m)>.sside.r"):root.querySelector(".shud:not(.m)>.sside:not(.r)")];
+  els.forEach(x=>x&&x.classList.add("pkon"));pf.classList.add("pkon");
+  if(!c){c=document.createElement("div");c.className="pkcard";c.setAttribute("aria-hidden","true");root.appendChild(c)}
+  const R=root.getBoundingClientRect(),rs=els.filter(Boolean).map(x=>x.getBoundingClientRect()),d=6,
+    l=Math.min(...rs.map(r=>r.left))-d,t=Math.min(...rs.map(r=>r.top))-d,r=Math.max(...rs.map(r=>r.right))+d,b=Math.max(...rs.map(r=>r.bottom))+d;
+  Object.assign(c.style,{left:(l-R.left)+"px",top:(t-R.top)+"px",width:(r-l)+"px",height:(b-t)+"px"})}
+const peekHead=()=>{const pf=peekPf(),h=pf&&pf.querySelector("img,svg,.av,.ini,.nav");return h?`<i class="pkh" aria-hidden="true">${h.outerHTML}</i>`:""};
 function grid(){const pk=peekOf(),isBot=pk?pk.bot:G.phase==="bot",sc=pk?pk.sc:isBot?G.bot:G.me,v=G.vals,can=!pk&&!isBot&&G.phase==="me"&&G.throws>0&&!G.pending&&v.length===5,hot=can?best(G.me,v):null;
   const h=upper(sc),left=Math.max(0,+ST.seuil-h),upDone=UPPER.every(u=>sc[u[0]]!=null);
-  $("#sGrid").classList.toggle("peek",!!pk);
-  $("#sInfo").innerHTML=`<span class="${isBot?"bot":""}">${pk?pk.lbl:isBot?"Grille de "+B().court:"Ta grille"}</span><span>${h>=+ST.seuil?`<b>${window.Wanted?Wanted.word():"Prime"} +${ST.prime} ✓</b>`:upDone?`${window.Wanted?Wanted.word():"Prime"} ratée (${h}/${ST.seuil})`:`1 à 6 : <b>${h}</b>/${ST.seuil} · encore <b>${left}</b> pour +${ST.prime}`}</span>`;
+  $("#sGrid").classList.toggle("peek",!!pk);$("#sInfo").classList.toggle("peek",!!pk);peekCard();
+  /* appui long : bandeau sur une ligne (tête, « Grille de X » coupé par « … » si trop long, prime en court) */
+  if(pk)$("#sInfo").innerHTML=`<span>${peekHead()}<em>${E(pk.lbl)}</em></span><span>${h>=+ST.seuil?`${window.Wanted?Wanted.word():"Prime"} +${ST.prime} ✓`:upDone?`${window.Wanted?Wanted.word():"Prime"} ratée`:`1 à 6 : <b>${h}</b>/${ST.seuil}`}</span>`;
+  else $("#sInfo").innerHTML=`<span class="${isBot?"bot":""}">${pk?pk.lbl:isBot?"Grille de "+B().court:"Ta grille"}</span><span>${h>=+ST.seuil?`<b>${window.Wanted?Wanted.word():"Prime"} +${ST.prime} ✓</b>`:upDone?`${window.Wanted?Wanted.word():"Prime"} ratée (${h}/${ST.seuil})`:`1 à 6 : <b>${h}</b>/${ST.seuil} · encore <b>${left}</b> pour +${ST.prime}`}</span>`;
   $("#sGrid").classList.toggle("bot",isBot);
   $("#sGrid").innerHTML=ROWS.map(r=>`<div class="srow" style="grid-template-columns:repeat(${r.length},minmax(0,1fr))">${r.map(k=>{
     const done=sc[k]!=null,val=done?sc[k]:can?pts(k,v):"·";
@@ -1242,10 +1255,10 @@ function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;oppAb();react
   const n=s.p.length,ord=s.p.map((_,k)=>(NET.me+k)%n),nl=n>3?2:1; /* de gauche à droite dans l'ordre des tours, en partant de moi */
   const unit=(i,r)=>{const p=s.p[i],m=moodOf(i),gone=!p.bot&&(p.ab||!p.on),
       side=`<div class="sside${r?" r":""}"><div class="shp"><i style="${gaugeCss(p.tot)}"></i><b>${p.tot}</b></div><div class="snm sark">${E(p.ps)}</div></div>`,
-      pf=`<div class="spf${i===s.cur&&s.ph==="play"?" on":""}${PEEK===i?" pk":""}${gone?" ab":""}${m?" rx":""}${m==="cache"?" dip":""}" data-i="${i}">${avSvg(p.av,34,p.ps,m)}${gone?`<small>${p.ab?"robot":"hors ligne"}</small>`:""}</div>`;
+      pf=`<div class="spf${i===s.cur&&s.ph==="play"?" on":""}${gone?" ab":""}${m?" rx":""}${m==="cache"?" dip":""}" data-i="${i}">${avSvg(p.av,34,p.ps,m)}${gone?`<small>${p.ab?"robot":"hors ligne"}</small>`:""}</div>`;
     return`<div class="su${i===NET.me?" me":""}">${r?side+pf:pf+side}</div>`};
   el.innerHTML=`<div class="sgrp${nl>1?" s":""}">${ord.slice(0,nl).map(i=>unit(i)).join("")}</div><div class="stimer"><small>${s.ms?"Mort subite":"Tour"}</small><b class="sark">${s.ms?"":Math.min(13,s.rd)}</b></div><div class="sgrp s">${ord.slice(nl).map(i=>unit(i,1)).join("")}</div>`;
-  netTick()}
+  netTick();if(PEEK!=null)peekCard()}
 /* à 2 joueurs : l'adversaire remplacé par le robot (ou hors ligne) a son avatar grisé, avec « robot » dessous */
 function oppAb(){const pf=$("#sPfB");if(!pf||!root||!root.classList.contains("net"))return;const o=NET.s&&opp(),ab=!!(o&&!o.bot&&o.ab),off=!!(o&&!o.bot&&!o.ab&&!o.on);
   pf.classList.toggle("ab",ab||off);let t=pf.querySelector("small");

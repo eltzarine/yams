@@ -280,6 +280,9 @@ try:
         C.mouse.move(h["x"] + h["width"] / 2, h["y"] + h["height"] / 2); C.mouse.down(); C.wait_for_timeout(700)
         inf = C.inner_text("#sInfo").lower(); nd = C.locator(f"#sGrid.peek .sc.done[data-k={k}]").count()
         ok(us[0]["ps"].lower() in inf and nd == 1 and C.locator("#sGrid.peek .sc.done").count() == 1, f"appui long chez Chloé sur la tête d'Alice : sa grille (« {inf.splitlines()[0] if inf else ''} »)")
+        foc = C.evaluate("(()=>{const c=document.querySelector('#story .pkcard'),u=document.querySelector('#sChips .su.pkon');if(!c||!u)return false;const r=c.getBoundingClientRect(),a=u.getBoundingClientRect();return r.left<=a.left&&r.right>=a.right&&r.top<=a.top&&r.bottom>=a.bottom&&document.getElementById('sInfo').getBoundingClientRect().height<40&&[...document.querySelectorAll('#sChips .su:not(.pkon)')].every(x=>getComputedStyle(x).opacity<.5)})()")
+        ok(foc, "à 3 : cadre or sur toute la carte d'Alice, les autres grisées, bandeau sur une ligne")
+        C.screenshot(path=SHOT + "/04c-appui-long.png")
         C.mouse.up(); C.wait_for_timeout(200)
         ok(C.locator("#sGrid.peek").count() == 0 and us[0]["ps"].lower() not in C.inner_text("#sInfo").lower(), "relâché : la grille de celui qui joue revient")
         # Bruno ne joue pas : absent au bout de 15 s, le robot joue

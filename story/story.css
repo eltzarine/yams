@@ -173,7 +173,20 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .sgrid.bot .sc.hot b{color:#3a0e00}
 /* appui long sur une tête : la grille de ce joueur, en lecture seule, tant qu'on reste appuyé */
 .story .spf{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none;cursor:pointer}
-.story .spf.pk{box-shadow:0 0 0 2px #fff;transform:scale(1.08)}
+.story .pkcard{position:absolute;z-index:5;pointer-events:none;border-radius:10px;border:2px solid #fff3a0;background:rgba(255,210,31,.10);
+  box-shadow:0 0 0 2px #2a1608,0 0 18px rgba(255,210,31,.75),inset 0 0 12px rgba(255,210,31,.25)}
+.story.pking .shud>.spf:not(.pkon),.story.pking .shud>.sside:not(.pkon),.story.pking .shud .stimer,.story.pking .su:not(.pkon){opacity:.35;filter:grayscale(.6);transition:opacity .15s}
+.story .spf.pkon{box-shadow:0 0 0 2px #fff3a0}
+.story.pking .ssay{visibility:hidden}
+.story .sgrid.peek{position:relative;padding:8px 6px 6px;border-radius:0 0 10px 10px;border:2px solid #fff3a0;background:rgba(255,210,31,.08);box-shadow:0 0 0 2px #2a1608,0 0 18px rgba(255,210,31,.55)}
+.story .sinfo.peek{margin-bottom:0;padding:4px 8px;border-radius:8px 8px 0 0;background:linear-gradient(90deg,#ffd21f,#e09b00);color:#3a1500;white-space:nowrap}
+.story .sinfo.peek span{color:#3a1500!important;min-width:0}.story .sinfo.peek b{color:#3a1500}
+.story .sinfo.peek span:first-child{display:flex;align-items:center;gap:6px;overflow:hidden}
+.story .sinfo.peek em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+.story .sinfo.peek span:last-child{flex:none}
+.story .sinfo.peek .pkh{flex:none;width:20px;height:20px;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1.5px #3a1500;line-height:0}
+.story .sinfo.peek .pkh>*{width:100%;height:100%;display:block;image-rendering:pixelated}.story .sinfo.peek .pkh svg{width:100%;height:100%}
+.story .sinfo.peek .pkh .ini{display:grid;place-items:center;font:400 12px/1 "Bungee",sans-serif;color:#F4EFE3;background:linear-gradient(160deg,#2f6b4a,#123d28)}
 .story .shudl.ko i{background:#ff5a4a;border-color:#ff5a4a;box-shadow:0 0 6px rgba(255,90,74,.8)}
 .story .snico{display:flex;align-items:center;gap:10px;text-align:left;background:#F4EFE3;color:#3a2a1a;border-radius:var(--r-s);padding:8px 10px;margin:0 0 6px}
 .story .snico img{width:40px;height:40px;image-rendering:pixelated;border-radius:var(--r-s);flex:none;background:#3b2216}
