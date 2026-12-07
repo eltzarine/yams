@@ -194,7 +194,10 @@ function build(){
   /* volet Réagir (téléphone) : un toucher hors des boutons, du champ et de la conversation le referme, sans rien jouer sur le tapis */
   $("#sModal").addEventListener("click",e=>{if($("#sModal").classList.contains("rx")&&!e.target.closest("button,input,label,form,.rlog"))reactShut()});
   if(window.visualViewport)visualViewport.addEventListener("resize",kbLift);["pointerdown","touchend","click"].forEach(ev=>root.addEventListener(ev,()=>{revive();audio();if(musicOn())ctx()},{passive:true}));
-  $("#sGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(c&&G.phase==="me")choose(c.dataset.k)});
+  $("#sGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(c&&G.phase==="me"&&PEEK==null)choose(c.dataset.k)});
+  /* appui long sur une tête : voir la grille de ce joueur tant qu'on reste appuyé (relâcher n'importe où la referme) */
+  root.addEventListener("pointerdown",peekOn);["pointerup","pointercancel","blur"].forEach(ev=>window.addEventListener(ev,peekOff));
+  root.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest(".spf"))e.preventDefault()});
   $("#sVs").addEventListener("click",()=>{if(G.phase==="vs"&&mus.want==="entree")mus.play("match",.6);skipVs()});
   document.addEventListener("keydown",keys);
 }
@@ -223,7 +226,7 @@ function names(){const n=me(),av=myAv(34);$("#sAcct .an").textContent=n;$("#sAcc
   $("#sPfMe").innerHTML=av?`<div class="av">${av}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`;$("#sNmMe").textContent=n}
 function close(){document.querySelectorAll(".sov.arc.onl").forEach(x=>x.remove()); /* tirage en ligne encore affiché */
   if(NET.open)netClose();
-  G.phase="off";fxOff();unfreeze();skinOff();if(G.reactGo)G.reactGo();mus.stop(.4);root.hidden=true;
+  G.phase="off";clearTimeout(peekT);PEEK=null;fxOff();unfreeze();skinOff();if(G.reactGo)G.reactGo();mus.stop(.4);root.hidden=true;
   if(shared){const f=inflight;shareQ=shareQ.then(()=>f).then(()=>window.yamsDice.give());shared=false;box=null;boxP=null} /* rend le tapis à l'accueil une fois le lancer en cours fini */
 document.documentElement.classList.remove("story-on");$("#sModal").hidden=true;
   if(typeof render==="function")render(); /* rafraîchit le bloc histoire de l'accueil */
@@ -269,13 +272,28 @@ function paintHud(){const a=total(G.me),b=total(G.bot);
   $("#sPfMe").classList.toggle("on",G.phase==="me");$("#sPfB").classList.toggle("on",G.phase==="bot")}
 function best(sc,v){let k=null,p=0;ALL.forEach(c=>{if(sc[c]!=null)return;const x=pts(c,v);if(x>p){p=x;k=c}});return k?{k,p}:null}
 const upper=sc=>UPPER.reduce((a,u)=>a+(sc[u[0]]||0),0);
-function grid(){const isBot=G.phase==="bot",sc=isBot?G.bot:G.me,v=G.vals,can=!isBot&&G.phase==="me"&&G.throws>0&&!G.pending&&v.length===5,hot=can?best(G.me,v):null;
+/* appui long sur la tête d'un joueur : sa grille remplace la grille affichée tant qu'on reste appuyé (lecture seule, rien n'est lu en base).
+   PEEK = "me" (ma tête), "b" (le boss ou l'adversaire à 2) ou le numéro du joueur dans la partie en ligne (têtes à 3 ou 4). */
+let PEEK=null,peekT=0;
+function peekOf(){if(PEEK==null)return null;const s=NET.s,net=CH===4&&s&&s.p;
+  if(PEEK==="me"||net&&PEEK===NET.me)return{sc:G.me,lbl:"Ta grille",bot:false};
+  if(PEEK==="b")return{sc:G.bot,lbl:"Grille de "+(CH===4&&opp()?opp().ps:B().court),bot:true};
+  const p=net&&s.p[PEEK];return p?{sc:p.sc||{},lbl:"Grille de "+p.ps,bot:true}:null}
+/* la tête montre-t-elle déjà la grille affichée ? (ma grille hors du tour adverse, ou la grille de celui qui joue) */
+function peekSame(k){const s=NET.s,bot=G.phase==="bot";
+  if(k==="me"||CH===4&&s&&k===NET.me)return!bot;if(k==="b")return bot;return bot&&s&&s.cur===k}
+function peekOn(e){const pf=e.target.closest&&e.target.closest(".spf");if(!pf||!root.contains(pf)||e.button>0)return;
+  const k=pf.id==="sPfMe"?"me":pf.id==="sPfB"?"b":pf.dataset.i!=null?+pf.dataset.i:null;if(k==null||G.phase==="off")return;
+  clearTimeout(peekT);peekT=setTimeout(()=>{if(peekSame(k))return;PEEK=k;pf.classList.add("pk");grid();try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}},380)}
+function peekOff(){clearTimeout(peekT);if(PEEK==null)return;PEEK=null;root.querySelectorAll(".spf.pk").forEach(x=>x.classList.remove("pk"));grid()}
+function grid(){const pk=peekOf(),isBot=pk?pk.bot:G.phase==="bot",sc=pk?pk.sc:isBot?G.bot:G.me,v=G.vals,can=!pk&&!isBot&&G.phase==="me"&&G.throws>0&&!G.pending&&v.length===5,hot=can?best(G.me,v):null;
   const h=upper(sc),left=Math.max(0,+ST.seuil-h),upDone=UPPER.every(u=>sc[u[0]]!=null);
-  $("#sInfo").innerHTML=`<span class="${isBot?"bot":""}">${isBot?"Grille de "+B().court:"Ta grille"}</span><span>${h>=+ST.seuil?`<b>${window.Wanted?Wanted.word():"Prime"} +${ST.prime} ✓</b>`:upDone?`${window.Wanted?Wanted.word():"Prime"} ratée (${h}/${ST.seuil})`:`1 à 6 : <b>${h}</b>/${ST.seuil} · encore <b>${left}</b> pour +${ST.prime}`}</span>`;
+  $("#sGrid").classList.toggle("peek",!!pk);
+  $("#sInfo").innerHTML=`<span class="${isBot?"bot":""}">${pk?pk.lbl:isBot?"Grille de "+B().court:"Ta grille"}</span><span>${h>=+ST.seuil?`<b>${window.Wanted?Wanted.word():"Prime"} +${ST.prime} ✓</b>`:upDone?`${window.Wanted?Wanted.word():"Prime"} ratée (${h}/${ST.seuil})`:`1 à 6 : <b>${h}</b>/${ST.seuil} · encore <b>${left}</b> pour +${ST.prime}`}</span>`;
   $("#sGrid").classList.toggle("bot",isBot);
   $("#sGrid").innerHTML=ROWS.map(r=>`<div class="srow" style="grid-template-columns:repeat(${r.length},minmax(0,1fr))">${r.map(k=>{
     const done=sc[k]!=null,val=done?sc[k]:can?pts(k,v):"·";
-    const cl=isBot&&G.botLast===k?"hot":done?"done":hot&&hot.k===k?"hot":!can?"wait":val===0?"z":"";
+    const cl=pk?(done?"done":"wait"):isBot&&G.botLast===k?"hot":done?"done":hot&&hot.k===k?"hot":!can?"wait":val===0?"z":"";
     return`<button type="button" class="sc ${cl}" data-k="${k}" aria-label="${SAY[k]} : ${val}"><span>${SHORT[k]}</span><b>${val}</b></button>`}).join("")}</div>`).join("")}
 
 /* ---------- dés 3D (même moteur et mêmes réglages que l'accueil) ---------- */
@@ -1224,7 +1242,7 @@ function chips(){const el=$("#sChips");if(!el)return;const s=NET.s;oppAb();react
   const n=s.p.length,ord=s.p.map((_,k)=>(NET.me+k)%n),nl=n>3?2:1; /* de gauche à droite dans l'ordre des tours, en partant de moi */
   const unit=(i,r)=>{const p=s.p[i],m=moodOf(i),gone=!p.bot&&(p.ab||!p.on),
       side=`<div class="sside${r?" r":""}"><div class="shp"><i style="${gaugeCss(p.tot)}"></i><b>${p.tot}</b></div><div class="snm sark">${E(p.ps)}</div></div>`,
-      pf=`<div class="spf${i===s.cur&&s.ph==="play"?" on":""}${gone?" ab":""}${m?" rx":""}${m==="cache"?" dip":""}" data-i="${i}">${avSvg(p.av,34,p.ps,m)}${gone?`<small>${p.ab?"robot":"hors ligne"}</small>`:""}</div>`;
+      pf=`<div class="spf${i===s.cur&&s.ph==="play"?" on":""}${PEEK===i?" pk":""}${gone?" ab":""}${m?" rx":""}${m==="cache"?" dip":""}" data-i="${i}">${avSvg(p.av,34,p.ps,m)}${gone?`<small>${p.ab?"robot":"hors ligne"}</small>`:""}</div>`;
     return`<div class="su${i===NET.me?" me":""}">${r?side+pf:pf+side}</div>`};
   el.innerHTML=`<div class="sgrp${nl>1?" s":""}">${ord.slice(0,nl).map(i=>unit(i)).join("")}</div><div class="stimer"><small>${s.ms?"Mort subite":"Tour"}</small><b class="sark">${s.ms?"":Math.min(13,s.rd)}</b></div><div class="sgrp s">${ord.slice(nl).map(i=>unit(i,1)).join("")}</div>`;
   netTick()}

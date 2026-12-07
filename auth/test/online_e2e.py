@@ -274,6 +274,14 @@ try:
         if not c.count(): c = A.locator("#sGrid .sc:not(.done)")
         k = c.first.get_attribute("data-k"); c.first.click()
         ok(attend(Bp, f"document.querySelector('#sGrid .sc[data-k={k}]')&&document.querySelector('#sGrid .sc[data-k={k}]').classList.contains('hot')", 5000) or attend(Bp, "/"+us[0]["ps"]+"/.test(document.getElementById('sScore').textContent)", 3000), "le coup d'Alice s'affiche chez Bruno")
+        # appui long sur la tête d'Alice chez Chloé : la grille d'Alice (sa case du round 1) tant qu'on reste appuyé
+        attend(C, "/Bruno/.test(document.getElementById('sInfo').textContent)", 8000)  # grille de Bruno affichée (la case d'Alice reste montrée 1,3 s)
+        h = C.locator("#sChips .su", has_text=us[0]["ps"]).locator(".spf").bounding_box()
+        C.mouse.move(h["x"] + h["width"] / 2, h["y"] + h["height"] / 2); C.mouse.down(); C.wait_for_timeout(700)
+        inf = C.inner_text("#sInfo").lower(); nd = C.locator(f"#sGrid.peek .sc.done[data-k={k}]").count()
+        ok(us[0]["ps"].lower() in inf and nd == 1 and C.locator("#sGrid.peek .sc.done").count() == 1, f"appui long chez Chloé sur la tête d'Alice : sa grille (« {inf.splitlines()[0] if inf else ''} »)")
+        C.mouse.up(); C.wait_for_timeout(200)
+        ok(C.locator("#sGrid.peek").count() == 0 and us[0]["ps"].lower() not in C.inner_text("#sInfo").lower(), "relâché : la grille de celui qui joue revient")
         # Bruno ne joue pas : absent au bout de 15 s, le robot joue
         ok(attend(Bp, "/Bruno/.test(document.querySelector('#sChips .spf.on').parentNode.textContent)||document.querySelector('#sChips .su.me .spf.on')", 8000), "au tour de Bruno")
         Bp.wait_for_timeout(2500); Bp.screenshot(path=SHOT + "/06-tour-bruno-chrono.png")
