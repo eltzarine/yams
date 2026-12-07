@@ -31,8 +31,8 @@ with sync_playwright() as p:
     for tour in range(1,14):
         ok_tour=attend(pg,f"document.getElementById('sTour').textContent==='{tour}'&&!document.getElementById('sGrid').classList.contains('bot')&&/Tape 2 fois pour lancer/.test(document.getElementById('sHint').textContent)",60000)
         if not ok_tour:ok(False,f"tour {tour} : à moi de jouer");break
-        if tour==2:  # appui long sur la tête de Nico : sa grille (sa case du tour 1) tant qu'on reste appuyé, puis retour à la mienne
-            b=pg.locator("#sPfB").bounding_box();pg.mouse.move(b["x"]+b["width"]/2,b["y"]+b["height"]/2);pg.mouse.down();pg.wait_for_timeout(700)
+        if tour==2:  # appui long sur la carte de Nico (sa jauge, pas sa tête) : sa grille (sa case du tour 1) tant qu'on reste appuyé, puis retour à la mienne
+            b=pg.locator(".shud:not(.m)>.sside.r .shp").bounding_box();pg.mouse.move(b["x"]+b["width"]/2,b["y"]+b["height"]/2);pg.mouse.down();pg.wait_for_timeout(700)
             info=pg.inner_text("#sInfo");nd=pg.locator("#sGrid.peek .sc.done").count()
             pg.locator("#sGrid .sc:not(.done)").first.dispatch_event("click");pg.wait_for_timeout(200)
             attend(pg,"getComputedStyle(document.getElementById('sPfMe')).opacity<.5",3000)  # grisé en fondu (0,15 s), lent sur la CI

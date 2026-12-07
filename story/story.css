@@ -172,7 +172,7 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .story .sgrid.bot .sc.done{background:rgba(0,0,0,.35)}
 .story .sgrid.bot .sc.hot b{color:#3a0e00}
 /* appui long sur une tête : la grille de ce joueur, en lecture seule, tant qu'on reste appuyé */
-.story .spf{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none;cursor:pointer}
+.story .spf,.story .shud>.sside,.story .su{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none;cursor:pointer}
 .story .pkcard{position:absolute;z-index:5;pointer-events:none;border-radius:10px;border:2px solid #fff3a0;background:rgba(255,210,31,.10);
   box-shadow:0 0 0 2px #2a1608,0 0 18px rgba(255,210,31,.75),inset 0 0 12px rgba(255,210,31,.25)}
 .story.pking .shud>.spf:not(.pkon),.story.pking .shud>.sside:not(.pkon),.story.pking .shud .stimer,.story.pking .su:not(.pkon){opacity:.35;filter:grayscale(.6);transition:opacity .15s}

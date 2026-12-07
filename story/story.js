@@ -197,7 +197,7 @@ function build(){
   $("#sGrid").addEventListener("click",e=>{const c=e.target.closest(".sc");if(c&&G.phase==="me"&&PEEK==null)choose(c.dataset.k)});
   /* appui long sur une tête : voir la grille de ce joueur tant qu'on reste appuyé (relâcher n'importe où la referme) */
   root.addEventListener("pointerdown",peekOn);["pointerup","pointercancel","blur"].forEach(ev=>window.addEventListener(ev,peekOff));
-  root.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest(".spf"))e.preventDefault()});
+  root.addEventListener("contextmenu",e=>{if(cardPf(e.target))e.preventDefault()});
   $("#sVs").addEventListener("click",()=>{if(G.phase==="vs"&&mus.want==="entree")mus.play("match",.6);skipVs()});
   document.addEventListener("keydown",keys);
 }
@@ -282,7 +282,10 @@ function peekOf(){if(PEEK==null)return null;const s=NET.s,net=CH===4&&s&&s.p;
 /* la tête montre-t-elle déjà la grille affichée ? (ma grille hors du tour adverse, ou la grille de celui qui joue) */
 function peekSame(k){const s=NET.s,bot=G.phase==="bot";
   if(k==="me"||CH===4&&s&&k===NET.me)return!bot;if(k==="b")return bot;return bot&&s&&s.cur===k}
-function peekOn(e){const pf=e.target.closest&&e.target.closest(".spf");if(!pf||!root.contains(pf)||e.button>0)return;
+/* toute la carte se presse, pas seulement la tête : tête + jauge + pseudo (le rectangle du cadre or) */
+function cardPf(t){if(!t||!t.closest||!root.contains(t))return null;const su=t.closest(".su");if(su)return su.querySelector(".spf");
+  const sd=t.closest(".shud:not(.m)>.sside");if(sd)return $(sd.classList.contains("r")?"#sPfB":"#sPfMe");return t.closest(".spf")}
+function peekOn(e){const pf=cardPf(e.target);if(!pf||e.button>0)return;
   const k=pf.id==="sPfMe"?"me":pf.id==="sPfB"?"b":pf.dataset.i!=null?+pf.dataset.i:null;if(k==null||G.phase==="off")return;
   clearTimeout(peekT);peekT=setTimeout(()=>{if(peekSame(k))return;PEEK=k;grid();try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}},380)}
 function peekOff(){clearTimeout(peekT);if(PEEK==null)return;PEEK=null;grid()}
