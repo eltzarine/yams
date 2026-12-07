@@ -47,7 +47,7 @@ CREATE INDEX IF NOT EXISTS sessions_uid ON sessions(uid);`);
     let p;
     try { ({ payload: p } = await jwtVerify(String(custom || ""), this.keys.pub, { audience: CUSTOM_AUD, issuer: "serveur@" + PROJECT })); }
     catch (e) { throw Object.assign(new Error("jeton"), { status: 401, code: "jeton" }); }
-    const uid = String(p.uid || ""); if (!/^[A-Za-z0-9]{6,40}$/.test(uid)) throw Object.assign(new Error("jeton"), { status: 401, code: "jeton" });
+    const uid = String(p.uid || ""); if (!/^[A-Za-z0-9]{1,40}$/.test(uid)) throw Object.assign(new Error("jeton"), { status: 401, code: "jeton" });
     const user = this.pseudoOf(uid);
     if (!user) throw Object.assign(new Error("compte"), { status: 401, code: "compte" });
     const pseudo = (p.claims && p.claims.pseudo) || null;

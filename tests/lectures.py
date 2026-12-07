@@ -1,6 +1,6 @@
 # Budget de lectures Firestore : l'offre gratuite donne 50 000 lectures par jour pour tout le club.
 # Le 1er déc. 2026, le classement des dégâts de Noël relisait tous les coups toutes les 2 min sur chaque téléphone : quota épuisé à 19h40.
-# Ce test compte les documents lus par un téléphone (SDK Firebase et requêtes REST) et échoue si une nouveauté :
+# Ce test compte les documents lus par un téléphone (couche fb.js qui imite le SDK Firebase, et requêtes REST) et échoue si une nouveauté :
 #   - relit en fond pendant que l'accueil reste ouvert (minuterie qui relit la base),
 #   - relit en entier une collection qui grandit à chaque ouverture de l'appli.
 # Les seuils sont volontairement larges : ils laissent passer les petites lectures, pas les relectures complètes.
@@ -12,10 +12,10 @@ N_COUPS=400            # coups de Noël déjà en base (une fin de saison charg�
 BUDGET_FOND=60         # lectures max en 30 min d'accueil ouvert, sans rien toucher
 BUDGET_REOUVERTURE=80  # lectures max à la 2e ouverture de l'appli (la 1re peut tout lire une fois)
 
-# compteur de lectures, branché sur le SDK Firebase (get, onSnapshot) et sur les requêtes REST vers Firestore
+# compteur de lectures, branché sur fb.js (get, onSnapshot) et sur les requêtes REST vers le serveur (API de Firestore)
 COMPTEUR="""(()=>{const L=window.__lect={total:0,par:{}};const add=(k,n)=>{n=Math.max(1,n|0);L.total+=n;L.par[k]=(L.par[k]||0)+n};
   const of=fetch;window.fetch=async function(u,o){const r=await of.apply(this,arguments);try{const s=String(u&&u.url||u);
-    if(/firestore\\.googleapis\\.com/.test(s)){const j=await r.clone().json();
+    if(/\\/v1\\/projects\\/yams-club\\/databases\\//.test(s)){const j=await r.clone().json();
       if(/runAggregationQuery/.test(s))add('rest:somme',1);
       else if(/:runQuery/.test(s))add('rest:requete',(Array.isArray(j)?j:[]).filter(x=>x&&x.document).length);
       else add('rest:liste:'+s.split('/documents/')[1].split('?')[0],(j.documents||[]).length)}}catch(e){}return r};
@@ -37,7 +37,7 @@ def lect(pg):return pg.evaluate("window.__lect?{total:__lect.total,par:__lect.pa
 def J(n,d):return {"arrayValue":{"values":[{"mapValue":{"fields":{"n":sval(n),"d":{"integerValue":str(d)},"m":{"booleanValue":True}}}}]}}
 w=[]
 for i in range(N_COUPS):
-    w.append({"update":{"name":f"projects/{P}/databases/(default)/documents/noel_coups/c_test{i:04d}abcdef",
+    w.append({"update":{"name":f"projects/yams-club/databases/(default)/documents/noel_coups/c_test{i:04d}abcdef",
         "fields":{"degats":{"integerValue":"100"},"type":sval("combat"),"jour":{"integerValue":"1"},"owner":sval("u"+str(i%9)),
                   "at":{"timestampValue":f"2026-12-01T{8+i//60:02d}:{i%60:02d}:00Z"},"j":J("Joueur"+str(i%9),100)}}})
 for k in range(0,len(w),200):
@@ -48,12 +48,6 @@ for k in range(0,len(w),200):
 
 with sync_playwright() as p:
     br=navigateur(p);pg=telephone(br,"Lectures",avant=DEFI+COMPTEUR)
-    # Noël lit Firestore en REST (adresse de production) : on la renvoie vers l'émulateur pour compter de vraies réponses
-    def vers_emulateur(r):
-        u=r.request.url.replace("https://firestore.googleapis.com/v1/projects/yams-gaillon/","http://127.0.0.1:8085/v1/projects/%s/"%P)
-        try:resp=r.fetch(url=u);r.fulfill(response=resp,headers={**resp.headers,"access-control-allow-origin":"*"})
-        except Exception:r.abort()
-    pg.route(re.compile(r"https://firestore\.googleapis\.com/"),vers_emulateur)
     pg.clock.install()
     pg.goto(APP);pg.evaluate(SEEN);pg.reload()
     pg.wait_for_timeout(4000)

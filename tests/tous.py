@@ -1,4 +1,4 @@
-# Lance les tests qui ont besoin des émulateurs Firebase, en quatre files en même temps pour aller plus vite :
+# Lance les tests de bout en bout (chacun avec son serveur du club et une base neuve), en quatre files en même temps pour aller plus vite :
 # les anciens tests (règles, parcours, classement, budget de lectures, ménage) d'un côté, l'accueil, le mode histoire (dés 3D, plus lents) et la version ordinateur de l'autre.
 # Appelé par « npm test » ; chaque ligne affichée est préfixée par sa file. Échoue si un seul test échoue.
 import subprocess,sys,threading,time

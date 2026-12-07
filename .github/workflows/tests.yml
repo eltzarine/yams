@@ -1,7 +1,7 @@
 name: Tests
 
-# Unitaires (points, boss, pouvoirs), règles Firestore, parcours complet, classement contre Nico, budget de lectures Firestore, accueil et mode histoire avec les dés 3D
-# (vrai SDK Firebase sur émulateurs), ménage.
+# Serveur du club (API, jeu en ligne), unitaires (points, boss, pouvoirs), règles de la base, parcours complet, classement contre Nico, budget de lectures,
+# accueil, mode histoire et version ordinateur avec les dés 3D, ménage — tout tourne sur le serveur Node (serveur/) lancé avec une base neuve.
 # Lancés à chaque push et pull request, et avant chaque mise en ligne (appelés par pages.yml et deploy-auth.yml).
 on:
   push:
@@ -22,17 +22,18 @@ jobs:
           cache: npm
           cache-dependency-path: |
             auth/package-lock.json
-            tests/package-lock.json
-      - uses: actions/setup-java@v4 # émulateurs Firebase
-        with: { distribution: temurin, java-version: 21 }
+            serveur/package-lock.json
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Dépendances
         run: |
           npm ci --omit=dev --prefix auth
-          npm ci --prefix tests
+          npm ci --omit=dev --prefix serveur
           pip install playwright==1.63.0
           python -m playwright install --with-deps chromium
-      - name: Tests
+      - name: Serveur (API, jeu en ligne)
+        working-directory: serveur
+        run: npm test && node test/online-run.mjs
+      - name: Appli
         working-directory: tests
         run: npm test

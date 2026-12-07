@@ -4,6 +4,7 @@
    - jeu en ligne : salon et salles (auth/src/online.js, repris tel quel sur src/cf.js)
    - API REST Firestore minimale pour online.js et noel.js (src/fsrest.js)
    Configuration par variables d'environnement (voir serveur/README.md). */
+import { menage, texte } from "./menage.js";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -189,6 +190,7 @@ server.on("upgrade", async (req, sock, head) => {
 
 /* ---------- ménage régulier ---------- */
 setInterval(() => { try { store.sweep(); env.ROOM.sweep(); } catch (e) { console.error("ménage", e); } }, 10 * 60e3).unref();
+setInterval(() => { try { const b = menage(db, { notify: c => store.notify(c) }); if (Object.values(b).some(Boolean)) console.log(texte(b)); } catch (e) { console.error("ménage", e); } }, 3600e3).unref();
 setInterval(() => { try { sessions.cleanup(); } catch (e) { } }, 6 * 3600e3).unref();
 /* liens morts : un ping toutes les 30 s */
 setInterval(() => { for (const ws of wss.clients) { if (ws.dead) { ws.terminate(); continue; } ws.dead = true; try { ws.ping(); } catch (e) { } } }, 30e3).unref();
