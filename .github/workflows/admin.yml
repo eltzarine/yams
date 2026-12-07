@@ -40,10 +40,10 @@ jobs:
           MODE: ${{ inputs.essai && 'essai' || 'ecrire' }}
         run: |
           q() { printf '%q' "$1"; }
-          N="cd /srv/yams/app/serveur && sudo -u yams DATA_DIR=/srv/yams/donnees MODE=$MODE MENAGE_ESSAI=$([ "$MODE" = essai ] && echo 1 || echo 0) /usr/bin/node --disable-warning=ExperimentalWarning"
+          X="cd /srv/yams/app/deploy && docker compose exec -T -e MODE=$MODE -e MENAGE_ESSAI=$([ "$MODE" = essai ] && echo 1 || echo 0) serveur node --disable-warning=ExperimentalWarning"
           case "$ACTION" in
-            "renommer un compte") ssh vps "$N --import ./src/register.js scripts/admin.mjs renommer $(q "$CIBLE") $(q "$VALEUR")" ;;
-            "changer un avatar")  ssh vps "$N --import ./src/register.js scripts/admin.mjs avatar $(q "$CIBLE") $(q "$VALEUR")" ;;
-            "ménage de la base")  ssh vps "$N scripts/menage.mjs" ;;
-            "sauvegarde maintenant") ssh vps "cd /srv/yams/app/serveur && sudo -u yams DATA_DIR=/srv/yams/donnees SAUVEGARDES=/srv/yams/sauvegardes /usr/bin/node --disable-warning=ExperimentalWarning scripts/sauvegarde.mjs" ;;
+            "renommer un compte") ssh vps "$X --import ./src/register.js scripts/admin.mjs renommer $(q "$CIBLE") $(q "$VALEUR")" ;;
+            "changer un avatar")  ssh vps "$X --import ./src/register.js scripts/admin.mjs avatar $(q "$CIBLE") $(q "$VALEUR")" ;;
+            "ménage de la base")  ssh vps "$X scripts/menage.mjs" ;;
+            "sauvegarde maintenant") ssh vps "cd /srv/yams/app/deploy && docker compose exec -T sauvegarde node --disable-warning=ExperimentalWarning scripts/sauvegarde.mjs" ;;
           esac

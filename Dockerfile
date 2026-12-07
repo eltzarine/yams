@@ -1,0 +1,29 @@
+# Images du Yam's Club (construites sur le VPS par « docker compose up --build », voir deploy/compose.yml) :
+#   serveur  le serveur du club (Node) : comptes, base SQLite, jeu en ligne
+#   caddy    https automatique + le site (fichiers publics seulement) + renvois vers le serveur et Matomo
+
+# ---- fichiers publics du site ----
+FROM alpine:3.22 AS site
+WORKDIR /src
+COPY . .
+RUN sh outils/construire-site.sh /site
+
+# ---- serveur du club ----
+FROM node:22-alpine AS serveur
+WORKDIR /app/serveur
+COPY serveur/package.json serveur/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+COPY serveur/ ./
+COPY auth/src/ /app/auth/src/
+COPY auth/migrations/ /app/auth/migrations/
+RUN mkdir -p /donnees /sauvegardes && chown node:node /donnees /sauvegardes
+USER node
+ENV NODE_ENV=production DATA_DIR=/donnees SAUVEGARDES=/sauvegardes PORT=8080 HOST=0.0.0.0 TRUST_PROXY=1
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD wget -qO- http://127.0.0.1:8080/sante >/dev/null || exit 1
+CMD ["node", "--import", "./src/register.js", "--disable-warning=ExperimentalWarning", "src/main.js"]
+
+# ---- Caddy + site ----
+FROM caddy:2-alpine AS caddy
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=site /site /srv/site

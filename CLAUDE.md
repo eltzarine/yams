@@ -2,7 +2,8 @@
 
 ## Serveur du club (VPS OVH)
 
-L'appli, les comptes, la base et le jeu en ligne tournent sur un seul serveur Node (`serveur/`) sur le VPS OVH, derrière Caddy :
+L'appli, les comptes, la base et le jeu en ligne tournent sur un seul serveur Node (`serveur/`) sur le VPS OVH, en conteneurs Docker
+(`Dockerfile`, `deploy/compose.yml` : serveur, Caddy, Matomo + MariaDB, sauvegarde) :
 `yamsclub.fr` (site), `api.yamsclub.fr` (serveur), `stats.yamsclub.fr` (Matomo). Mode d'emploi : `serveur/README.md`.
 
 - **Base** : SQLite (`serveur/src/store.js`), documents rangés comme dans Firestore. Les règles d'accès sont dans `serveur/src/rules.js`
@@ -12,7 +13,7 @@ L'appli, les comptes, la base et le jeu en ligne tournent sur un seul serveur No
 - **Comptes et jeu en ligne** : `auth/src/` (ancien Worker Cloudflare) est repris tel quel par le serveur (`serveur/src/cf.js` imite les
   Durable Objects, `serveur/src/d1.js` la base D1).
 - **Statistiques** : Matomo sans cookie ; `gtag("event", nom, infos)` reste la façon d'envoyer un événement.
-- **Mise en ligne** : chaque push sur `main` lance les tests puis `deploy.yml` (serveur relancé, puis site). Administration : workflow « Administration (VPS) ».
+- **Mise en ligne** : chaque push sur `main` lance les tests puis `deploy.yml` (code envoyé, `docker compose up -d --build`). Administration : workflow « Administration (VPS) ».
 
 ## Charge du serveur (à lire avant toute nouveauté qui lit la base)
 

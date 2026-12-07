@@ -1,12 +1,17 @@
 # Serveur du Yam's Club (VPS OVH)
 
 Un seul serveur Node remplace Firebase (Auth + Firestore), le Worker Cloudflare (comptes, D1, jeu en ligne) et GitHub Pages.
+Sur le VPS, tout tourne en conteneurs Docker (`Dockerfile` à la racine, `deploy/compose.yml`) :
 
 ```
-yamsclub.fr        Caddy → fichiers du site (/srv/yams/site)
-api.yamsclub.fr    Caddy → Node 127.0.0.1:8080 (ce dossier) : comptes, base, jeu en ligne (WebSocket)
-stats.yamsclub.fr  Caddy → Matomo (PHP + MariaDB)
+caddy       https (Let's Encrypt) + le site    yamsclub.fr, renvois vers api. et stats.
+serveur     ce dossier (Node)                  api.yamsclub.fr : comptes, base SQLite, jeu en ligne (WebSocket)
+sauvegarde  même image que serveur             copie de la base chaque nuit dans /srv/yams/sauvegardes (14 jours)
+matomo      + mariadb                          stats.yamsclub.fr : statistiques de visite sans cookie
 ```
+
+Données dans des volumes Docker (`yams_donnees` pour la base et les clés, `yams_caddy_data` pour les certificats, `yams_matomo`, `yams_mariadb`) :
+une mise à jour reconstruit les conteneurs sans y toucher. Changer de serveur : installer Docker, recopier `/srv/yams` et les volumes, `docker compose up -d`.
 
 | Fichier | Rôle |
 | --- | --- |
@@ -20,9 +25,12 @@ stats.yamsclub.fr  Caddy → Matomo (PHP + MariaDB)
 | `src/menage.js` | ménage de la base (parties en cours abandonnées, invitations expirées), chaque heure |
 | `scripts/` | `importer.mjs` (bascule), `admin.mjs` (renommer, avatar), `menage.mjs`, `sauvegarde.mjs` |
 
-Données : `donnees/yams.db` (+ `keys.json`, à ne jamais perdre ni publier). Sauvegarde chaque nuit à 4 h 30 dans `/srv/yams/sauvegardes` (14 jours).
+Données : `yams.db` + `keys.json` (à ne jamais perdre ni publier), dans le volume `yams_donnees`.
 
-Lancer en local : `npm ci && STATIC_DIR=.. ORIGINS=http://127.0.0.1:8080 DEV_ECHO_CODE=1 npm start` puis http://127.0.0.1:8080
+Lancer tout le club en local avec Docker : dans `deploy/`, un `.env` avec `DOMAINE=localhost`, `ACME_EMAIL=…`, `MATOMO_DB_PASSWORD=…`,
+puis `docker compose up -d --build` (https://localhost, certificat local).
+
+Lancer seulement le serveur en local : `npm ci && STATIC_DIR=.. ORIGINS=http://127.0.0.1:8080 DEV_ECHO_CODE=1 npm start` puis http://127.0.0.1:8080
 (`DEV_ECHO_CODE` renvoie le code de connexion dans la réponse au lieu de l'envoyer par e-mail : jamais en production).
 
 ## Préparer (sans toucher à l'appli actuelle)
@@ -32,13 +40,14 @@ Lancer en local : `npm ci && STATIC_DIR=.. ORIGINS=http://127.0.0.1:8080 DEV_ECH
 3. **VPS** (une fois, en SSH) :
    ```
    git clone https://github.com/eltzarine/yams /tmp/yams
-   sudo ACME_EMAIL=ton@adresse.fr bash /tmp/yams/deploy/installer.sh "$(cat yams-deploy.pub)"
+   sudo bash /tmp/yams/deploy/installer.sh "$(cat yams-deploy.pub)"
    ```
+   (installe Docker, le pare-feu, l'utilisateur `deploy`, et prépare `/srv/yams/app/deploy/.env`)
 4. **Secrets GitHub** (Settings > Secrets and variables > Actions) : `VPS_HOST`, `VPS_SSH_KEY` (contenu de `yams-deploy`),
    `VPS_KNOWN_HOSTS` (`ssh-keyscan -t ed25519 <adresse du VPS>`).
-5. **E-mails** : chez Brevo, authentifier le domaine `yamsclub.fr` (enregistrements DNS donnés par Brevo), puis remplir
-   `/etc/yams/yams.env` (`BREVO_API_KEY`, `MAIL_FROM=club@yamsclub.fr`).
-6. **Matomo** : terminer l'installation sur https://stats.yamsclub.fr (base : `/etc/yams/matomo-db.txt`), site n° 1 « Yam's Club »,
+5. **Réglages** : dans `/srv/yams/app/deploy/.env`, l'adresse pour Let's Encrypt (`ACME_EMAIL`), et pour les e-mails : chez Brevo,
+   authentifier le domaine `yamsclub.fr` (enregistrements DNS donnés par Brevo), puis `BREVO_API_KEY` et `MAIL_FROM=club@yamsclub.fr`.
+6. **Matomo** : terminer l'installation sur https://stats.yamsclub.fr (serveur de base `mariadb`, utilisateur `matomo`, mot de passe `MATOMO_DB_PASSWORD` du `.env`), site n° 1 « Yam's Club »,
    anonymisation des IP (2 octets), dimensions de visite n° 1 `mode_appli` et n° 2 `role`.
 7. **Essai** : Actions > « Mise en ligne (VPS) » > Run workflow sur la branche : le site part sur yamsclub.fr avec une base vide,
    pour essayer sans rien changer à l'appli actuelle.
@@ -52,10 +61,10 @@ Lancer en local : `npm ci && STATIC_DIR=.. ORIGINS=http://127.0.0.1:8080 DEV_ECH
    npx wrangler d1 execute yams-auth --remote --json --command "SELECT uid,email,pseudo,pseudo_norm,created FROM users" > comptes.json
    scp comptes.json deploy@<vps>:/tmp/
    ssh deploy@<vps>
-   sudo systemctl stop yams
-   cd /srv/yams/app/serveur && sudo -u yams FIREBASE_SERVICE_ACCOUNT='…' COMPTES=/tmp/comptes.json DATA_DIR=/srv/yams/donnees \
-     node --disable-warning=ExperimentalWarning scripts/importer.mjs        # ESSAI=1 d'abord pour compter
-   sudo systemctl start yams && rm /tmp/comptes.json
+   cd /srv/yams/app/deploy && docker compose stop serveur
+   docker compose run --rm -v /tmp/comptes.json:/tmp/comptes.json:ro -e COMPTES=/tmp/comptes.json -e FIREBASE_SERVICE_ACCOUNT='…' \
+     serveur node --disable-warning=ExperimentalWarning scripts/importer.mjs      # -e ESSAI=1 d'abord pour compter
+   docker compose start serveur && rm /tmp/comptes.json
    ```
 4. Fusionner la pull request : tests, serveur, site, puis redirection de l'ancienne adresse.
 5. Vérifier : https://yamsclub.fr, connexion par code, une partie classique par QR code, une partie en ligne, le classement de Noël.
@@ -70,4 +79,7 @@ retirer les secrets `CLOUDFLARE_*`, `FIREBASE_SERVICE_ACCOUNT`, `BREVO_API_KEY`,
 ## Administration
 
 Actions > « Administration (VPS) » : renommer un compte, changer un avatar, ménage, sauvegarde immédiate (essai coché par défaut).
-Journal du serveur : `journalctl -u yams -f`. Restaurer une sauvegarde : arrêter `yams`, copier `yams-AAAA-MM-JJ.db` en `donnees/yams.db`, relancer.
+Sur le VPS (`cd /srv/yams/app/deploy`) : état `docker compose ps`, journal `docker compose logs -f serveur`.
+Restaurer une sauvegarde : `docker compose stop serveur`, puis
+`docker compose run --rm -v /srv/yams/sauvegardes:/s serveur sh -c 'cp /s/yams-AAAA-MM-JJ.db /donnees/yams.db && rm -f /donnees/yams.db-wal /donnees/yams.db-shm'`,
+puis `docker compose start serveur`.

@@ -59,7 +59,9 @@ const ctx = { waitUntil: p => { Promise.resolve(p).catch(e => console.error("tâ
 /* ---------- utilitaires HTTP ---------- */
 const clientIp = req => {
   const xf = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim(); // posé par Caddy
-  return (req.socket.remoteAddress === "127.0.0.1" || req.socket.remoteAddress === "::1") && xf ? xf : req.socket.remoteAddress || "local";
+  /* adresse du joueur posée par Caddy : crue seulement si la requête vient de Caddy (même machine, ou réseau Docker avec TRUST_PROXY=1) */
+  const proxy = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress) || E.TRUST_PROXY === "1";
+  return proxy && xf ? xf : req.socket.remoteAddress || "local";
 };
 const isLocal = req => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress) && !req.headers["x-forwarded-for"];
 function cors(req) {

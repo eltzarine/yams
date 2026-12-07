@@ -1,0 +1,9 @@
+**/node_modules
+**/donnees
+**/__pycache__
+.git
+.github
+tests
+_site
+deploy/.env
+deploy/sauvegardes

@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Rassemble les fichiers publics du site dans un dossier (par défaut _site) : seulement ce que les téléphones téléchargent,
 # jamais serveur/, auth/, tests/. Utilisé par la mise en ligne (deploy.yml). Vérifie que tout ce que le service worker
 # met en cache est bien publié (un seul fichier manquant bloque les téléphones sur l'ancienne version).

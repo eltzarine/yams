@@ -1,6 +1,6 @@
 name: Mise en ligne (VPS)
 
-# Après les tests, publie le site et le serveur du club sur le VPS OVH, puis relance le serveur et vérifie qu'il répond.
+# Après les tests, envoie le code sur le VPS OVH, reconstruit les conteneurs (docker compose up --build) et vérifie que le club répond.
 # Secrets nécessaires (Settings > Secrets and variables > Actions) :
 #   VPS_HOST         adresse du VPS (ex. vps-81a17c7e.vps.ovh.net)
 #   VPS_SSH_KEY      clé privée de déploiement (sa clé publique est donnée à deploy/installer.sh)
@@ -27,9 +27,6 @@ jobs:
         id: vps
         run: |
           if [ -n "$VPS_HOST" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::VPS_HOST vide : rien n'est mis en ligne."; fi
-      - name: Fichiers du site
-        if: steps.vps.outputs.ok
-        run: bash outils/construire-site.sh _site
       - name: Clé SSH
         if: steps.vps.outputs.ok
         run: |
@@ -37,22 +34,17 @@ jobs:
           printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
           printf 'Host vps\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$VPS_HOST" > ~/.ssh/config
-      - name: Serveur (code + dépendances)
+      - name: Code
+        if: steps.vps.outputs.ok
+        # deploy/.env (secrets du VPS) et les données ne sont jamais touchés
+        run: rsync -az --delete --exclude .git --exclude node_modules --exclude tests --exclude donnees --exclude deploy/.env ./ vps:/srv/yams/app/
+      - name: Conteneurs
+        if: steps.vps.outputs.ok
+        run: ssh vps 'set -e; cd /srv/yams/app/deploy && docker compose up -d --build --remove-orphans && docker image prune -f >/dev/null'
+      - name: Vérification
         if: steps.vps.outputs.ok
         run: |
-          rsync -az --delete --relative --exclude node_modules --exclude donnees serveur auth/src auth/migrations vps:/srv/yams/app/
-          ssh vps 'set -e; cd /srv/yams/app/serveur && npm ci --omit=dev --no-audit --no-fund --silent'
-      - name: Relance du serveur
-        if: steps.vps.outputs.ok
-        run: |
-          ssh vps 'sudo /usr/bin/systemctl restart yams'
-          for i in $(seq 1 20); do
-            if curl -fsS https://api.yamsclub.fr/sante; then echo; ok=1; break; fi; sleep 2
+          for i in $(seq 1 30); do
+            if curl -fsS https://api.yamsclub.fr/sante && curl -fsS -o /dev/null https://yamsclub.fr/; then echo; ok=1; break; fi; sleep 3
           done
-          [ -n "${ok:-}" ] || { echo "::error::le serveur ne répond pas après la relance"; exit 1; }
-      # le site part après le serveur : la nouvelle page ne parle jamais à un ancien serveur
-      - name: Site
-        if: steps.vps.outputs.ok
-        run: |
-          rsync -az --delete-after _site/ vps:/srv/yams/site/
-          curl -fsS -o /dev/null https://yamsclub.fr/ && echo "site en ligne"
+          [ -n "${ok:-}" ] || { echo "::error::le club ne répond pas après la mise en ligne"; ssh vps 'cd /srv/yams/app/deploy && docker compose ps && docker compose logs --tail 40 serveur caddy'; exit 1; }

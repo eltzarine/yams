@@ -39,10 +39,18 @@ jobs:
         run: npm test
 
   vps:
-    # fichiers d'installation du VPS : syntaxe des scripts, configuration de Caddy, liste des fichiers du site
+    # conteneurs du VPS : les images se construisent, Caddy accepte sa configuration, le club démarre et répond
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: bash -n deploy/installer.sh && bash -n outils/construire-site.sh
-      - run: docker run --rm -e ACME_EMAIL=test@exemple.fr -v "$PWD/deploy:/d:ro" caddy:2 caddy validate --config /d/Caddyfile --adapter caddyfile
-      - run: bash outils/construire-site.sh _site
+      - run: bash -n deploy/installer.sh && sh -n outils/construire-site.sh
+      - name: Images et démarrage (essai en localhost)
+        working-directory: deploy
+        run: |
+          printf 'DOMAINE=localhost\nACME_EMAIL=essai@exemple.fr\nMATOMO_DB_PASSWORD=essai\n' > .env
+          sudo mkdir -p /srv/yams/sauvegardes && sudo chown 1000:1000 /srv/yams/sauvegardes
+          docker compose up -d --build --wait --wait-timeout 180 serveur caddy
+          docker compose exec -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          curl -fsSk --resolve api.localhost:443:127.0.0.1 https://api.localhost/sante
+          curl -fsSk --resolve localhost:443:127.0.0.1 -o /dev/null https://localhost/
+          docker compose down -v
