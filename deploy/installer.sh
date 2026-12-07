@@ -17,6 +17,22 @@ if ! command -v docker >/dev/null; then
   apt-get update -q && apt-get install -yq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 fi
 apt-get install -yq rsync ufw unattended-upgrades >/dev/null
+
+echo "== mises à jour automatiques du système"
+# correctifs de sécurité d'Ubuntu et de Docker installés chaque nuit ; redémarrage à 4 h si un correctif l'exige
+# (les conteneurs repartent seuls : restart: unless-stopped). Les images des conteneurs, elles, sont rafraîchies chaque lundi par deploy.yml.
+cat > /etc/apt/apt.conf.d/20auto-upgrades <<'U'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+U
+cat > /etc/apt/apt.conf.d/52yams-upgrades <<'U'
+Unattended-Upgrade::Origins-Pattern { "origin=Docker"; };
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+U
+timedatectl set-timezone Europe/Paris
 # journaux des conteneurs limités (sinon ils remplissent le disque de 40 Go)
 [ -f /etc/docker/daemon.json ] || { echo '{"log-driver":"local","log-opts":{"max-size":"20m","max-file":"5"}}' > /etc/docker/daemon.json; systemctl restart docker; }
 

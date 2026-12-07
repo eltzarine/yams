@@ -76,6 +76,13 @@ la réinstaller depuis yamsclub.fr pour avoir la nouvelle icône.
 Après une semaine sans souci : supprimer le Worker Cloudflare et la base D1, passer Firebase en lecture seule puis le supprimer,
 retirer les secrets `CLOUDFLARE_*`, `FIREBASE_SERVICE_ACCOUNT`, `BREVO_API_KEY`, `MAIL_FROM` de GitHub.
 
+## Mises à jour automatiques
+
+- **Système du VPS** (Ubuntu, Docker) : correctifs de sécurité installés chaque nuit, redémarrage à 4 h si besoin (réglé par `installer.sh`).
+- **Images des conteneurs** (Node, Caddy, Matomo, MariaDB) : retéléchargées chaque lundi à 4 h 30 par `deploy.yml`, tests compris.
+  Les versions majeures restent fixées (`node:22`, `caddy:2`, `matomo:5`, `mariadb:11`) : on les change à la main, après essai.
+- **Le code du club** : à chaque push sur `main`, après les tests.
+
 ## Administration
 
 Actions > « Administration (VPS) » : renommer un compte, changer un avatar, ménage, sauvegarde immédiate (essai coché par défaut).
