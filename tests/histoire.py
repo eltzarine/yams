@@ -35,6 +35,7 @@ with sync_playwright() as p:
             b=pg.locator("#sPfB").bounding_box();pg.mouse.move(b["x"]+b["width"]/2,b["y"]+b["height"]/2);pg.mouse.down();pg.wait_for_timeout(700)
             info=pg.inner_text("#sInfo");nd=pg.locator("#sGrid.peek .sc.done").count()
             pg.locator("#sGrid .sc:not(.done)").first.dispatch_event("click");pg.wait_for_timeout(200)
+            attend(pg,"getComputedStyle(document.getElementById('sPfMe')).opacity<.5",3000)  # grisé en fondu (0,15 s), lent sur la CI
             foc=pg.evaluate("(()=>{const c=document.querySelector('#story .pkcard'),a=document.getElementById('sPfB').getBoundingClientRect(),b=document.querySelector('.shud>.sside.r').getBoundingClientRect(),i=document.getElementById('sInfo');if(!c)return'pas de cadre';const r=c.getBoundingClientRect();return[r.left<=Math.min(a.left,b.left),r.right>=Math.max(a.right,b.right),r.top<=a.top,r.bottom>=a.bottom,i.classList.contains('peek'),i.getBoundingClientRect().height<40,getComputedStyle(document.getElementById('sPfMe')).opacity<.5,!!i.querySelector('.pkh img')].join()})()")
             ok(foc=="true,true,true,true,true,true,true,true","focus : cadre or sur toute la carte de Nico, ma carte grisée, bandeau sur une ligne avec sa tête ("+foc+")")
             pg.screenshot(path="/tmp/appui-long-telephone.png")
