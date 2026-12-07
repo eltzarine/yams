@@ -83,7 +83,7 @@ if(window.YAMS_WANTED)document.documentElement.classList.add("wanted");
   window.__yamsBande=function(){return{manque:manque(),reparations:n}};
 })();
 </script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://yams-auth.cesar-poirrier.workers.dev wss://yams-auth.cesar-poirrier.workers.dev https://*.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://api.yamsclub.fr wss://api.yamsclub.fr https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0E5A36">
@@ -100,15 +100,15 @@ if(window.YAMS_WANTED)document.documentElement.classList.add("wanted");
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="Yam’s Club">
 <meta property="og:description" content="Lance les dés, rejoins le club et viens affronter les boss du Yam’s avec tes potes. Yam’s Club, avec la feuille de score qui compte pour toi.">
-<meta property="og:url" content="https://eltzarine.github.io/yams/">
-<meta property="og:image" content="https://eltzarine.github.io/yams/og-club.jpg">
+<meta property="og:url" content="https://yamsclub.fr/">
+<meta property="og:image" content="https://yamsclub.fr/og-club.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Yam’s Club : rejoins le club et viens affronter les boss du Yam’s avec tes potes">
 <meta name="twitter:card" content="summary_large_image">
 <script>/* appli installée ouvrant un lien partagé (« J'ai battu Nico », « Bruno m'a mis une raclée »…) : on revient à l'accueil */{const m=location.pathname.match(/\/(nico|bruno)(-gagne)?\/(index\.html)?$/);if(m)location.replace("../?utm_source=partage&utm_medium=social&utm_campaign="+(m[2]?"defaite_":"battu_")+m[1])}</script>
 <meta name="color-scheme" content="light dark">
-<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://api.yamsclub.fr" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@500;600;700&family=Bungee&display=swap" onload="this.onload=null;this.rel='stylesheet'">
@@ -125,10 +125,9 @@ function gtag(){if(arguments[0]==='event'){var p=arguments[2]||{},o={},k;for(k i
 gtag('js',new Date());
 gtag('config','G-WQ8CDEPL7G',GA_BASE);
 </script>
-<!-- Firebase (historique partagé) -->
-<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<!-- base de données et sessions (serveur Yam's Club) : même forme que l'ancien SDK Firebase -->
+<script>window.YAMS_API="https://api.yamsclub.fr";</script>
+<script defer src="fb.js"></script>
 <script defer src="qrcode.js"></script>
 <link rel="stylesheet" href="story/story.css">
 <script defer src="avatars.js"></script>
@@ -136,15 +135,8 @@ gtag('config','G-WQ8CDEPL7G',GA_BASE);
 <script defer src="noel.js"></script>
 <script defer src="wanted.js"></script>
 <script>
-/* ⬇️ Colle ici la config de TON projet Firebase (Console Firebase > Paramètres du projet > Tes applis > Web) */
-window.FIREBASE_CONFIG = {
-  apiKey: "AIzaSyBKYUhAgBY_wsp1k7f8blpb69PNrRTXYjo",
-  authDomain: "yams-gaillon.firebaseapp.com",
-  projectId: "yams-gaillon",
-  storageBucket: "yams-gaillon.firebasestorage.app",
-  messagingSenderId: "546087822915",
-  appId: "1:546087822915:web:6ea244a4ae5b8991ef56f6"
-};
+/* base du club (serveur Yam's Club, fb.js) */
+window.FIREBASE_CONFIG = { projectId: "yams-club" };
 </script>
 <style>
 :root{
@@ -3381,8 +3373,8 @@ Pwa.init();
 <script>
 /* ================= Comptes joueurs =================
    Code à 6 chiffres par e-mail (valable 15 min) ou Face ID / empreinte (passkey).
-   Le mini-serveur (Cloudflare) garde e-mails, codes et clés ; Firestore ne reçoit que le pseudo public. */
-const AUTH_API="https://yams-auth.cesar-poirrier.workers.dev";
+   Le serveur garde e-mails, codes et clés à part ; la base partagée ne reçoit que le pseudo public. */
+const AUTH_API=window.YAMS_API;
 const Acc={user:null,pseudo:null,email:null,passkeys:0,ready:false,avatar:null};
 /* comptes ouverts à tout le monde */
 const ACC_ON=true;try{localStorage.removeItem("yams_comptes")}catch(e){}

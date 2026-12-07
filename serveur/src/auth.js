@@ -34,7 +34,7 @@ const sha = s => createHash("sha256").update(s).digest("base64url");
 export class Sessions {
   constructor(db, keys) {
     this.db = db; this.keys = keys;
-    db.exec(`CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL);
+    db.exec(`CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, anon INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS sessions_uid ON sessions(uid);`);
   }
   async idToken(uid, pseudo) {
@@ -55,10 +55,18 @@ CREATE INDEX IF NOT EXISTS sessions_uid ON sessions(uid);`);
     this.db.prepare("INSERT INTO sessions(hash,uid,created,expires) VALUES(?,?,?,?)").run(sha(refresh), uid, t, t + REFRESH_TTL);
     return { uid, claims: pseudo ? { pseudo } : {}, idToken: await this.idToken(uid, pseudo), refreshToken: refresh, expiresIn: ID_TTL };
   }
+  /* identité anonyme (joueur sans compte) : prouve quel téléphone a créé une partie, pour qu'il puisse la corriger */
+  async anon() {
+    const uid = "a" + randomBytes(15).toString("base64url").replace(/[-_]/g, "x").slice(0, 20);
+    const refresh = randomBytes(32).toString("base64url"), t = Math.floor(Date.now() / 1000);
+    this.db.prepare("INSERT INTO sessions(hash,uid,created,expires,anon) VALUES(?,?,?,?,1)").run(sha(refresh), uid, t, t + REFRESH_TTL);
+    return { uid, claims: {}, idToken: await this.idToken(uid, null), refreshToken: refresh, expiresIn: ID_TTL };
+  }
   /* renouvellement : le pseudo est relu dans la base (un renommage passe tout seul) */
   async refresh(token) {
-    const r = this.db.prepare("SELECT uid,expires FROM sessions WHERE hash=?").get(sha(String(token || "")));
+    const r = this.db.prepare("SELECT uid,expires,anon FROM sessions WHERE hash=?").get(sha(String(token || "")));
     if (!r || r.expires < Date.now() / 1000) throw Object.assign(new Error("session"), { status: 401, code: "session" });
+    if (r.anon) return { uid: r.uid, claims: {}, idToken: await this.idToken(r.uid, null), expiresIn: ID_TTL };
     const user = this.pseudoOf(r.uid);
     if (!user) { this.db.prepare("DELETE FROM sessions WHERE uid=?").run(r.uid); throw Object.assign(new Error("compte"), { status: 401, code: "compte" }); }
     return { uid: r.uid, claims: user.pseudo ? { pseudo: user.pseudo } : {}, idToken: await this.idToken(r.uid, user.pseudo), expiresIn: ID_TTL };

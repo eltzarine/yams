@@ -8,6 +8,7 @@ const SHELL = [
   "./avatars.js",
   "./noel.js",
   "./wanted.js",
+  "./fb.js",
   "./logo-noel.webp",
   "./jsqr.js",
   "./webauthn.js",
@@ -66,7 +67,7 @@ const SHELL = [
   "./icons/apple-touch-icon.png"
 ];
 // Fichiers externes gardés en cache pour jouer sans réseau
-const CDN = ["https://www.gstatic.com/firebasejs/", "https://fonts.googleapis.com/", "https://fonts.gstatic.com/"];
+const CDN = ["https://fonts.googleapis.com/", "https://fonts.gstatic.com/"];
 
 self.addEventListener("install", event => {
   // pas de skipWaiting ici : la nouvelle version attend qu'on touche « Mettre à jour »

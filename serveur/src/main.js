@@ -31,7 +31,12 @@ doTables(db);
 const store = new Store(db);
 const keys = await loadKeys(DATA);
 const sessions = new Sessions(db, keys);
-const rest = fsRest({ store, sessions }), api = dbApi({ store });
+/* mode test (TEST_ADMIN=1, jamais en production) : « Bearer owner » = administrateur, connexion d'un compte de test, compteur de lectures */
+const TEST = E.TEST_ADMIN === "1";
+if (TEST) { const isSvc = sessions.isService.bind(sessions); sessions.isService = async t => t === "owner" || isSvc(t); }
+const lectures = { total: 0, par: {} };
+const compte = (k, n) => { if (!TEST) return; n = Math.max(1, n | 0); lectures.total += n; lectures.par[k] = (lectures.par[k] || 0) + n; };
+const rest = fsRest({ store, sessions }), api = dbApi({ store, compte });
 
 /* ---------- code des comptes et du jeu en ligne (Cloudflare) ---------- */
 const { default: worker, Lobby, Room } = await import(path.join(ROOT, "auth/src/index.js"));
@@ -58,7 +63,7 @@ const clientIp = req => {
 const isLocal = req => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress) && !req.headers["x-forwarded-for"];
 function cors(req) {
   const o = req.headers.origin || "";
-  return ORIGINS.includes(o) ? { "access-control-allow-origin": o, vary: "origin", "access-control-allow-methods": "GET,POST,OPTIONS",
+  return ORIGINS.includes(o) ? { "access-control-allow-origin": o, vary: "origin", "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS",
     "access-control-allow-headers": "content-type,authorization", "access-control-max-age": "86400" } : {};
 }
 function sendJson(res, status, data, h = {}) {
@@ -97,6 +102,10 @@ function serveStatic(req, res, url) {
   fs.createReadStream(f).pipe(res); return true;
 }
 
+/* identités anonymes : 30 par adresse IP et par heure au plus */
+const anonHits = new Map();
+function anonOk(ip) { const h = Math.floor(Date.now() / 3600e3), k = ip + "|" + h, n = (anonHits.get(k) || 0) + 1; anonHits.set(k, n); if (anonHits.size > 5000) anonHits.clear(); return n <= 30; }
+
 /* ---------- requêtes ---------- */
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost"), c = cors(req);
@@ -105,6 +114,16 @@ const server = http.createServer(async (req, res) => {
       { res.writeHead(c["access-control-allow-origin"] ? 204 : 403, c); return res.end(); }
     if (url.pathname === "/sante") return sendJson(res, 200, { ok: true, service: "yams", ws: wss.clients.size });
     if (url.pathname === "/auth/jwks") return sendJson(res, 200, { keys: [keys.jwk] });
+    if (TEST && url.pathname === "/test/login" && req.method === "POST") {
+      const b = JSON.parse(String(await readBody(req)) || "{}"), uid = String(b.uid), pseudo = b.pseudo ? String(b.pseudo) : null;
+      db.prepare("INSERT INTO users(uid,email,created) VALUES(?,?,?) ON CONFLICT(uid) DO NOTHING").run(uid, uid.toLowerCase() + "@test.local", Math.floor(Date.now() / 1000));
+      if (pseudo) db.prepare("UPDATE users SET pseudo=?,pseudo_norm=? WHERE uid=?").run(pseudo, pseudo.toLowerCase() + "#" + uid, uid);
+      const { SignJWT, importPKCS8 } = await import("jose"), sa = JSON.parse(keys.serviceAccount);
+      const token = await new SignJWT({ uid, claims: pseudo ? { pseudo } : {} }).setProtectedHeader({ alg: "RS256" }).setIssuer(sa.client_email).setSubject(sa.client_email)
+        .setAudience("https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit").setIssuedAt().setExpirationTime("1h").sign(await importPKCS8(sa.private_key, "RS256"));
+      return sendJson(res, 200, { token }, c);
+    }
+    if (TEST && url.pathname === "/test/lectures") { if (req.method === "POST") { lectures.total = 0; lectures.par = {}; } return sendJson(res, 200, lectures, c); }
     if (url.pathname === "/oauth2/token" && req.method === "POST") {
       if (!isLocal(req)) return sendJson(res, 403, { error: "local" });
       const form = new URLSearchParams(String(await readBody(req, 20000)));
@@ -114,10 +133,11 @@ const server = http.createServer(async (req, res) => {
       if (req.headers.origin && !c["access-control-allow-origin"]) return sendJson(res, 403, { ok: false, error: "origine" });
       const body = JSON.parse(String(await readBody(req, 20000)) || "{}");
       if (url.pathname === "/auth/token") return sendJson(res, 200, await sessions.exchange(body.token), c);
+      if (url.pathname === "/auth/anon") { if (!anonOk(clientIp(req))) return sendJson(res, 429, { ok: false, error: "trop" }, c); return sendJson(res, 200, await sessions.anon(), c); }
       if (url.pathname === "/auth/refresh") return sendJson(res, 200, await sessions.refresh(body.refreshToken), c);
       if (url.pathname === "/auth/logout") { sessions.logout(body.refreshToken); return sendJson(res, 200, { ok: true }, c); }
       if (url.pathname === "/auth/forget") { const u = await sessions.verify(bearer(req)); if (!u) return sendJson(res, 401, { error: "session" }, c);
-        if (!sessions.pseudoOf(u.uid)) sessions.dropUser(u.uid); return sendJson(res, 200, { ok: true }, c); }
+        if (u.uid.startsWith("a") || !sessions.pseudoOf(u.uid)) sessions.dropUser(u.uid); return sendJson(res, 200, { ok: true }, c); }
       return sendJson(res, 404, { error: "introuvable" }, c);
     }
     if (url.pathname === "/db" && req.method === "POST") {
@@ -127,9 +147,13 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, api.http(user, body), c);
     }
     if (url.pathname.startsWith("/v1/")) {
-      const body = req.method === "POST" ? JSON.parse(String(await readBody(req)) || "{}") : {};
+      const body = req.method === "POST" || req.method === "PATCH" ? JSON.parse(String(await readBody(req)) || "{}") : {};
       const out = await rest(req, url, body);
-      if (out) return sendJson(res, 200, out, c);
+      if (out) {
+        if (TEST && req.method !== "PATCH" && req.method !== "DELETE") { const v = /:(\w+)$/.exec(url.pathname); const k = "rest:" + (v ? v[1] : "liste");
+          compte(k, Array.isArray(out) ? out.filter(x => x && (x.document || x.found || x.result)).length : out.documents ? out.documents.length : 1); }
+        return sendJson(res, 200, out, c);
+      }
     }
     if (STATIC && req.method === "GET" && !["/", "/me", "/pseudo/check"].includes(url.pathname) && serveStatic(req, res, url)) return;
     if (STATIC && req.method === "GET" && url.pathname === "/" && !req.headers.origin && serveStatic(req, res, url)) return;

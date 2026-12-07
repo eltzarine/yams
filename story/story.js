@@ -853,7 +853,7 @@ function end2(a,b,won){if(uid())record(a,b,"bruno");loadRank(true,"bruno");ga("h
    Pendant la phase de test : visible seulement avec ?enligne=1 (ou un lien d'invitation ?salle=…). */
 const NKEY_ON="yams_enligne",NKEY_ROOM="yams_net_room";
 const netOn=()=>{try{return localStorage.getItem(NKEY_ON)!=="0"}catch(e){return true}}; /* ouvert à tous ; ?enligne=0 le masque sur ce téléphone */
-const WSB=()=>(typeof AUTH_API==="string"?AUTH_API:"https://yams-auth.cesar-poirrier.workers.dev").replace(/^http/,"ws");
+const WSB=()=>(typeof AUTH_API==="string"?AUTH_API:String(window.YAMS_API||"")).replace(/^http/,"ws");
 const STAGE={parvis:"story/parvis.png",eglise:"story/eglise.webp",noel:"story/noel_stage.png",western:"story/western_stage.png"};
 /* saison western (salle Wanted, ou saison/aperçu ouvert sur ce téléphone, comme la musique) : rue du Far West au crépuscule */
 const netStage=s=>s.w||window.Wanted&&Wanted.on()?"western":s.stage;

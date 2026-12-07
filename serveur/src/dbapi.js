@@ -18,17 +18,19 @@ function cleanQuery(q) {
 }
 const out = d => ({ id: idOf(d.path), path: d.path, data: d.data });
 
-export function dbApi({ store }) {
+export function dbApi({ store, compte = () => { } }) {
   function get(user, path) {
     if (!validDocPath(path)) throw err(400, "invalid-argument");
     const d = store.get(path);
     if (!canRead(user, path, d.data, false)) throw err(403, "permission-denied");
+    compte("get:" + path.split("/")[0], 1);
     return { id: idOf(path), path, exists: d.exists, data: d.data };
   }
   function query(user, q) {
     q = cleanQuery(q);
     if (!canList(user, q.coll)) throw err(403, "permission-denied");
-    return { docs: store.query(q.coll, q).map(out) };
+    const docs = store.query(q.coll, q).map(out); compte("requete:" + q.coll.split("/")[0], docs.length);
+    return { docs };
   }
   function commit(user, writes) {
     if (!Array.isArray(writes) || !writes.length || writes.length > 500) throw err(400, "invalid-argument");

@@ -4,7 +4,7 @@
      et la liste paginée d'une collection.
    Même format de requête et de réponse que Google, sur notre base. Les lectures publiques passent par les règles. */
 import { isTs, isMap, idOf, validCollPath } from "./store.js";
-import { canList, canRead } from "./rules.js";
+import { canList, canRead, canWrite } from "./rules.js";
 
 export function fromRest(v) {
   if (!v || typeof v !== "object") return null;
@@ -111,6 +111,17 @@ export function fsRest({ store, sessions }) {
       const all = store.query(parent, {}).filter(d => !after || idOf(d.path) > after);
       const page = all.slice(0, size);
       return { documents: page.map(d => docOut(`${base}/${d.path}`, { ...d, data: pick(d.data, mask.length ? mask : null) })), ...(all.length > size ? { nextPageToken: idOf(page.at(-1).path) } : {}) };
+    }
+    /* écriture d'un document (PATCH : création ou mise à jour, avec updateMask.fieldPaths pour ne toucher que ces champs ; DELETE) */
+    if ((req.method === "PATCH" || req.method === "DELETE") && !verb) {
+      const p = parent, mask = url.searchParams.getAll("updateMask.fieldPaths");
+      let w;
+      if (req.method === "DELETE") w = { type: "delete", path: p };
+      else { const data = fields(body.fields); if (mask.length) { const part = {}; for (const f of mask) { const k = f.split(".")[0]; part[k] = k in data ? data[k] : { __sv: "del" }; } w = { type: "set", path: p, merge: true, data: part }; } else w = { type: "set", path: p, data }; }
+      try { store.commit([w], svc ? null : (op, path, before, after, t) => { if (!canWrite(user, op, path, before, after, t)) throw Object.assign(new Error("permission"), { status: 403 }); }); }
+      catch (e) { if (e.status) throw e; throw Object.assign(new Error(e.code || "erreur"), { status: e.code === "not-found" ? 404 : 400 }); }
+      if (req.method === "DELETE") return {};
+      return docOut(`${base}/${p}`, store.get(p));
     }
     if (req.method === "GET" && !verb) {
       const p = parent, d = store.get(p);
