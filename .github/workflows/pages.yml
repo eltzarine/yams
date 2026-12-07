@@ -1,67 +1,28 @@
-name: Site (tests puis mise en ligne)
+name: Ancienne adresse (GitHub Pages)
 
-# Publie le site seulement si les tests passent.
-# Nécessite Settings > Pages > Source : « GitHub Actions ». Tant que la source reste la branche,
-# ce workflow lance les tests puis laisse GitHub publier comme avant (aucune erreur).
+# Depuis le passage sur le VPS, eltzarine.github.io/yams ne sert plus l'appli : chaque lien (partage, invitation, appli installée)
+# est renvoyé vers la même page sur yamsclub.fr, et l'appli installée à l'ancienne adresse se remplace d'elle-même.
 on:
   push:
     branches: [main]
+    paths: ["outils/ancienne-adresse/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 concurrency: { group: pages, cancel-in-progress: false }
 
 jobs:
-  tests:
-    uses: ./.github/workflows/tests.yml
-
   deploy:
-    needs: tests
     runs-on: ubuntu-latest
     permissions: { contents: read, pages: write, id-token: write }
     environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:
-      - name: Source de publication
-        id: source
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          t=$(gh api "repos/${{ github.repository }}/pages" -q .build_type 2>/dev/null || echo inconnu)
-          echo "build_type=$t" >> "$GITHUB_OUTPUT"
-          [ "$t" = workflow ] || echo "::notice::Source Pages = « $t » : GitHub publie depuis la branche. Passe-la sur « GitHub Actions » pour que le site ne parte qu'après les tests."
       - uses: actions/checkout@v4
-        if: steps.source.outputs.build_type == 'workflow'
-      - name: Fichiers du site
-        if: steps.source.outputs.build_type == 'workflow'
+      - name: Fichiers
         run: |
-          mkdir _site
-          cp -r index.html manifest.json sw.js qrcode.js jsqr.js webauthn.js avatars.js noel.js wanted.js icons dice logo-yams-club.webp logo-noel.webp piste.webp ciel-etoiles.svg neige-fine.svg neige.svg des-chargement.webp story nico og-club.jpg og-nico.jpg nico-gagne og-nico-gagne.jpg bruno og-bruno.jpg bruno-gagne og-bruno-gagne.jpg noel og-noel.jpg _site/
-          # version du service worker gravée dans la page (diagnostic « Version affichée »)
-          v=$(sed -n 's/^const VERSION = "yams-\(v[0-9]*\)";.*/\1/p' sw.js)
-          [ -n "$v" ] || { echo "::error::VERSION introuvable dans sw.js"; exit 1; }
-          sed -i "s/__YAMS_PAGE_VERSION__/$v/" _site/index.html
-      - name: Tous les fichiers du service worker sont publiés
-        if: steps.source.outputs.build_type == 'workflow'
-        # un seul fichier manquant fait échouer l'installation de la nouvelle version sur les téléphones (bloqués sur l'ancienne, sans « Mettre à jour »)
-        run: |
-          manque=0
-          for f in $(sed -n '/^const SHELL/,/^];/p' sw.js | grep -o '"\./[^"]*"' | tr -d '"'); do
-            [ "$f" = "./" ] && continue
-            [ -e "_site/${f#./}" ] || { echo "::error::$f est dans sw.js mais n'est pas publié (ajoute-le à « Fichiers du site »)"; manque=1; }
-          done
-          exit $manque
+          mkdir _site && cp outils/ancienne-adresse/* _site/
+          # les pages de partage et le manifeste de l'ancienne adresse renvoient aussi vers yamsclub.fr
+          for d in nico nico-gagne bruno bruno-gagne noel; do mkdir -p _site/$d && cp outils/ancienne-adresse/index.html _site/$d/; done
       - uses: actions/upload-pages-artifact@v3
-        if: steps.source.outputs.build_type == 'workflow'
         with: { path: _site }
-      # GitHub met parfois quelques secondes à voir l'archive envoyée : petite pause, puis un second essai si besoin
-      - name: Pause
-        if: steps.source.outputs.build_type == 'workflow'
-        run: sleep 15
       - id: deploy
-        if: steps.source.outputs.build_type == 'workflow'
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
-      - name: Pause avant nouvel essai
-        if: steps.source.outputs.build_type == 'workflow' && steps.deploy.outcome == 'failure'
-        run: sleep 45
-      - id: deploy2
-        if: steps.source.outputs.build_type == 'workflow' && steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4

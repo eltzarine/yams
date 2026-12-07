@@ -83,7 +83,7 @@ if(window.YAMS_WANTED)document.documentElement.classList.add("wanted");
   window.__yamsBande=function(){return{manque:manque(),reparations:n}};
 })();
 </script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://api.yamsclub.fr wss://api.yamsclub.fr https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://stats.yamsclub.fr; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://stats.yamsclub.fr; connect-src 'self' https://api.yamsclub.fr wss://api.yamsclub.fr https://stats.yamsclub.fr; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0E5A36">
@@ -113,17 +113,20 @@ if(window.YAMS_WANTED)document.documentElement.classList.add("wanted");
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@500;600;700&family=Bungee&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@500;600;700&family=Bungee&display=swap"></noscript>
-<!-- Google Analytics -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-WQ8CDEPL7G"></script>
+<!-- Statistiques de visite : Matomo sur le serveur du club (stats.yamsclub.fr), sans cookie ni donnée envoyée à un tiers :
+     exempté de bandeau de consentement (recommandations de la CNIL). gtag("event", nom, infos) reste la façon d'envoyer un événement. -->
 <script>
-/* infos jointes à tous les événements : appli installée ou navigateur, joueur ou spectateur
-   (gtag('set') ne les transmettait pas : on les ajoute nous-mêmes à chaque événement, et au page_view via config) */
+/* infos jointes à toutes les visites : appli installée ou navigateur, joueur ou spectateur (dimensions personnalisées 1 et 2 de Matomo) */
 window.GA_BASE={mode_appli:'navigateur',role:'joueur'};
 try{GA_BASE.mode_appli=(matchMedia('(display-mode: standalone)').matches||navigator.standalone)?'appli':'navigateur';GA_BASE.role=/[?&]partie=/.test(location.search)?'spectateur':'joueur'}catch(e){}
-window.dataLayer=window.dataLayer||[];
-function gtag(){if(arguments[0]==='event'){var p=arguments[2]||{},o={},k;for(k in GA_BASE)o[k]=GA_BASE[k];for(k in p)o[k]=p[k];arguments[2]=o;if(arguments.length<3)arguments.length=3}dataLayer.push(arguments);}
-gtag('js',new Date());
-gtag('config','G-WQ8CDEPL7G',GA_BASE);
+var _paq=window._paq=window._paq||[];
+_paq.push(['disableCookies']);_paq.push(['setCustomDimension',1,GA_BASE.mode_appli]);_paq.push(['setCustomDimension',2,GA_BASE.role]);
+_paq.push(['trackPageView']);_paq.push(['enableLinkTracking']);
+(function(){var u='https://stats.yamsclub.fr/';_paq.push(['setTrackerUrl',u+'matomo.php']);_paq.push(['setSiteId','1']);
+  var g=document.createElement('script');g.async=true;g.src=u+'matomo.js';document.head.appendChild(g)})();
+/* événement : catégorie « appli », action = nom de l'événement, libellé = ses infos (« joueurs=3 · compte=oui »), valeur = 1re info chiffrée */
+function gtag(t,n,p){if(t!=='event')return;p=p||{};var v,l=[],k;for(k in p)if(p[k]!==undefined){l.push(k+'='+p[k]);if(typeof p[k]==='number'&&v===undefined)v=p[k]}
+  _paq.push(v===undefined?['trackEvent','appli',n,l.join(' · ')||undefined]:['trackEvent','appli',n,l.join(' · '),v])}
 </script>
 <!-- base de données et sessions (serveur Yam's Club) : même forme que l'ancien SDK Firebase -->
 <script>window.YAMS_API="https://api.yamsclub.fr";</script>

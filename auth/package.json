@@ -1,9 +1,8 @@
 {
   "name": "yams-auth",
   "version": "1.0.0",
-  "description": "Mini-serveur de comptes Yam’s (Cloudflare Worker + D1)",
+  "description": "Code des comptes et du jeu en ligne (repris tel quel par le serveur du club, serveur/)",
   "scripts": {
-    "dev": "wrangler dev --local",
     "test": "node test/api.mjs"
   },
   "dependencies": {
@@ -11,8 +10,7 @@
     "jose": "^6.2.18"
   },
   "devDependencies": {
-    "@simplewebauthn/browser": "^13.3.0",
-    "wrangler": "^4.168.0"
+    "@simplewebauthn/browser": "^13.3.0"
   },
   "private": true
 }

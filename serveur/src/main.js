@@ -97,7 +97,9 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
   ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".woff2": "font/woff2", ".ico": "image/x-icon" };
 function serveStatic(req, res, url) {
   let p = decodeURIComponent(url.pathname); if (p.endsWith("/")) p += "index.html";
-  const f = path.join(STATIC, p); if (!f.startsWith(STATIC)) return false;
+  const f = path.join(STATIC, p); if (!f.startsWith(STATIC + path.sep) || f.startsWith(DATA)) return false;
+  /* jamais le code du serveur, les tests ni les fichiers cachés (STATIC_DIR = racine du dépôt en local et en test) */
+  if (/^\/(serveur|auth|tests|deploy|outils|node_modules)(\/|$)|\/\./.test(p)) return false;
   if (!fs.existsSync(f) || !fs.statSync(f).isFile()) return false;
   res.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": "no-cache" });
   fs.createReadStream(f).pipe(res); return true;

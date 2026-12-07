@@ -1,0 +1,9 @@
+[Unit]
+Description=Yam's Club : sauvegarde chaque nuit à 4 h 30
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

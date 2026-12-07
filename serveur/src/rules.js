@@ -1,4 +1,4 @@
-/* Règles d'accès à la base, reprises une à une de auth/firestore.rules (mêmes conditions, même sens).
+/* Règles d'accès à la base, reprises une à une des anciennes règles Firestore (mêmes conditions, même sens). Testées par tests/regles.test.mjs.
    read(auth, path, data, list) et write(auth, op, path, before, after, now) : true si autorisé.
    auth = { uid, pseudo } (session vérifiée) ou null. Les dates sont { __t: ms } ; « == request.time » devient « == now ». */
 import { isTs, isMap } from "./store.js";

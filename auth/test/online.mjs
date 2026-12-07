@@ -1,12 +1,5 @@
-// Tests du jeu en ligne en local (wrangler dev, NET_SCALE=0.1 : tout va 10 fois plus vite)
-// Lancement : node test/online-run.mjs (démarre les clés, le serveur local, puis ce fichier)
-import { SignJWT, importPKCS8, jwtVerify, importJWK } from "jose";
-import fs from "fs";
-const B = process.env.YAMS_B || "http://127.0.0.1:8787", W = B.replace(/^http/, "ws"), O = "http://localhost:8765";
-const NODE = !!process.env.YAMS_B; // serveur du VPS (serveur/) : la session s'obtient en échangeant le jeton auprès du serveur
-const sa = NODE ? null : JSON.parse(fs.readFileSync("test/keys/sa.json"));
-const saPub = NODE ? null : await importJWK(JSON.parse(fs.readFileSync("test/keys/sa_pub.jwk")), "RS256");
-const idKey = NODE ? null : await importPKCS8(fs.readFileSync("test/keys/id_priv.pem", "utf8"), "RS256");
+// Tests du jeu en ligne sur le serveur du club (NET_SCALE=0.1 : tout va 10 fois plus vite). Lancés par serveur/test/online-run.mjs (YAMS_B, YAMS_FAKE).
+const B = process.env.YAMS_B, W = B.replace(/^http/, "ws"), O = "http://localhost:8765";
 let fails = 0; const ok = (c, m) => { console.log((c ? "✓ " : "✗ ") + m); if (!c) fails++; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const call = async (method, path, body, token) => {
@@ -14,9 +7,7 @@ const call = async (method, path, body, token) => {
   return { status: r.status, ...(await r.json()) };
 };
 async function idTokenFrom(custom) {
-  if (NODE) return (await call("POST", "/auth/token", { token: custom })).idToken;
-  const { payload } = await jwtVerify(custom, saPub, { issuer: sa.client_email, audience: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit" });
-  return new SignJWT({ ...(payload.claims || {}) }).setProtectedHeader({ alg: "RS256", kid: "idk1" }).setIssuer("test-issuer").setAudience("yams-gaillon").setSubject(payload.uid).setIssuedAt().setExpirationTime("1h").sign(idKey);
+  return (await call("POST", "/auth/token", { token: custom })).idToken;
 }
 const tag = Date.now() % 100000;
 async function member(name) {

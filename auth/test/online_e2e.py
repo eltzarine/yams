@@ -1,13 +1,11 @@
-# Jeu en ligne de bout en bout : 3 téléphones (navigateurs), le vrai site, le mini-serveur en local (wrangler dev, NET_SCALE=1 :
-# vraie durée des tours), avec les vrais dés 3D.
+# Jeu en ligne de bout en bout : 3 téléphones (navigateurs), le vrai site, le serveur du club (serveur/, Node) lancé avec une base neuve
+# (NET_SCALE=1 : vraie durée des tours), avec les vrais dés 3D.
 # Lancement (depuis auth/) : python3 test/online_e2e.py
-import re, json, time, sys, os, subprocess, threading, functools, urllib.request
-from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+import re, json, time, sys, os, urllib.request
 from playwright.sync_api import sync_playwright
 ICI = os.path.dirname(os.path.abspath(__file__)); AUTH = os.path.dirname(ICI); RACINE = os.path.dirname(AUTH)
 sys.path.insert(0, os.path.join(RACINE, "tests"))
-W = "https://yams-auth.cesar-poirrier.workers.dev"; L = "http://127.0.0.1:8787"
-fake = open(os.path.join(ICI, "fakefb.js")).read()
+from serveur_test import lancer
 fails = []
 def ok(c, m):
     print(("✓ " if c else "✗ ") + m, flush=True)
@@ -16,46 +14,24 @@ def ok(c, m):
 DESK = os.environ.get("ECRAN") == "ordinateur"
 SHOT = "/tmp/enligne" + ("-ordinateur" if DESK else ""); os.makedirs(SHOT, exist_ok=True)
 
-# ---------- serveurs de test ----------
-os.chdir(AUTH)
-subprocess.run(["node", "test/mkkeys.mjs"], check=True)
-open(".dev.vars", "a").write("\nNET_SCALE=1\nNET_ORDER=fixe\n")  # fixe : le premier arrivé commence (les vérifications suivent Alice)
-subprocess.run("npx wrangler d1 migrations apply yams-auth --local", shell=True, check=True, env={**os.environ, "CI": "1"}, stdout=subprocess.DEVNULL)
-class Q(SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
-jw = ThreadingHTTPServer(("127.0.0.1", 8799), functools.partial(Q, directory=os.path.join(ICI, "keys")))
-threading.Thread(target=jw.serve_forever, daemon=True).start()
-site = ThreadingHTTPServer(("127.0.0.1", 8765), functools.partial(Q, directory=RACINE))
-threading.Thread(target=site.serve_forever, daemon=True).start()
-B = "http://localhost:8765/"
-mint = subprocess.Popen(["node", "test/mint.mjs"], stdout=subprocess.DEVNULL)
-dev = subprocess.Popen(["npx", "wrangler", "dev", "--local", "--port", "8787", "--ip", "127.0.0.1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-for i in range(120):
-    try: urllib.request.urlopen(L + "/"); break
-    except Exception: time.sleep(.5)
-import socket
-for i in range(60):
-    try: socket.create_connection(("127.0.0.1", 8798), 1).close(); break
-    except Exception: time.sleep(.3)
-
-# jwks.json servi tel quel par le serveur de fichiers (le Worker lit http://localhost:8799/jwks.json)
+# ---------- serveur de test (fixe : le premier arrivé commence, les vérifications suivent Alice) ----------
+B = lancer({"NET_SCALE": "1", "NET_ORDER": "fixe"}); L = B.rstrip("/"); os.environ["YAMS_APP"] = B
 def api(method, path, body=None, tok=None):
-    h = {"origin": "http://localhost:8765", "content-type": "application/json", "cf-connecting-ip": f"7.7.{int(time.time()*1000)%250}.{len(fails)+1}"}
+    h = {"origin": L, "content-type": "application/json", "x-forwarded-for": f"7.7.{int(time.time()*1000)%250}.{len(fails)+1}"}
     if tok: h["authorization"] = "Bearer " + tok
     r = urllib.request.Request(L + path, data=json.dumps(body).encode() if body is not None else None, method=method, headers=h)
     return json.load(urllib.request.urlopen(r))
-def mintTok(custom):
-    r = urllib.request.Request("http://127.0.0.1:8798/", data=custom.encode(), method="POST")
-    return json.load(urllib.request.urlopen(r))
 tag = str(int(time.time()) % 10000)
 def member(name, i):
+    """un compte créé par le vrai parcours (code par e-mail, pseudo), puis sa session telle que l'appli la garde (localStorage yams_session)"""
     e = f"{name.lower()}{tag}@exemple.fr"
     c = api("POST", "/code/request", {"email": e})["devCode"]
     v = api("POST", "/code/verify", {"email": e, "code": c})
-    t = mintTok(v["token"])["idToken"]
+    t = api("POST", "/auth/token", {"token": v["token"]})["idToken"]
     p = api("POST", "/pseudo", {"pseudo": name + tag}, t)
-    m = mintTok(p["token"])
-    return {"uid": m["uid"], "c": m["claims"], "t": m["idToken"], "ps": name + tag}
+    m = api("POST", "/auth/token", {"token": p["token"]})
+    return {"uid": m["uid"], "ps": name + tag, "session": {"uid": m["uid"], "anon": False, "claims": m["claims"], "idToken": m["idToken"],
+            "refreshToken": m["refreshToken"], "exp": int(time.time() * 1000) + m["expiresIn"] * 1000}}
 
 UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
 def phone(br, u, av):
@@ -63,17 +39,15 @@ def phone(br, u, av):
            br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, user_agent=UA, service_workers="block", locale="fr-FR"))
     def route(r):
         url = r.request.url
-        if "firebase-app-compat" in url: return r.fulfill(body=fake, content_type="application/javascript")
-        if "firebasejs" in url: return r.fulfill(body="", content_type="application/javascript")
-        if url.startswith("https://mint.test/"): return r.fulfill(response=r.fetch(url="http://127.0.0.1:8798/"))
         if url.startswith(B) and url.split("?")[0] in (B, B + "index.html"):
-            resp = r.fetch(); h = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', '', resp.text()).replace('const AUTH_API="' + W + '"', 'const AUTH_API="' + L + '"')
+            resp = r.fetch(); h = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', '', resp.text()).replace('window.YAMS_API="https://api.yamsclub.fr"', 'window.YAMS_API=' + json.dumps(L))
             return r.fulfill(response=resp, body=h)
-        if url.startswith(B) or url.startswith(L): return r.continue_()
+        if url.startswith(B): return r.continue_()
         return r.abort()
     ctx.route("**/*", route)
     d = __import__("datetime").date.today(); mon = d - __import__("datetime").timedelta(days=d.weekday())
-    ctx.add_init_script(f"""sessionStorage.setItem('fakeUser',{json.dumps(json.dumps({'uid': u['uid'], 'c': u['c'], 't': u['t']}))});
+    if u.get("session"): ctx.add_init_script(f"if(!localStorage.getItem('yams_session'))localStorage.setItem('yams_session',{json.dumps(json.dumps(u['session']))})")
+    ctx.add_init_script(f"""
       localStorage.setItem('yams_enligne','1');localStorage.setItem('yamsSon','0');localStorage.setItem('yamsMusique','0');localStorage.setItem('yamsDesBossVu','{{"nico":1,"bruno":1}}');
       localStorage.setItem('yams_avatar_{u['uid']}','{av}');localStorage.setItem('yamsDefiSemaine','{mon.isoformat()}');""")
     # coupure de réseau simulée : __coupe() rend muette la connexion de la partie (plus rien ne part ni n'arrive), comme une connexion morte
@@ -96,7 +70,7 @@ def entrer(pg):
     attend(pg, "!document.getElementById('dLoad')", 20000)
     if pg.locator("#btnPlay").count(): pg.click("#btnPlay")
     attend(pg, "!!document.getElementById('netGo')", 15000)
-from commun import coin_libre, double_tap
+from commun import coin_libre, double_tap, navigateur
 # faces du dessus des 5 dés 3D du tapis (repère du dé : 1=−Y 6=+Y 2=+Z 5=−Z 3=−X 4=+X), triées
 FACES = """(()=>{const p=yamsDice.peek();if(!p)return '';const N={1:[0,-1,0],6:[0,1,0],2:[0,0,1],5:[0,0,-1],3:[-1,0,0],4:[1,0,0]};
   return Object.values(p.dice).filter(d=>d.mesh&&d.mesh.rotationQuaternion&&d.config&&d.config.rollId!=null).map(d=>{const q=d.mesh.rotationQuaternion;let b=0,bv=-2;
@@ -108,8 +82,7 @@ def bouge(pg):
 try:
     us = [member("Alice", 0), member("Bruno", 1), member("Chloe", 2)]
     with sync_playwright() as p:
-        br = p.chromium.launch(channel=os.environ.get("YAMS_NAVIGATEUR") or None, args=["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required",
-                                     "--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults"])
+        br = navigateur(p)
         A, Bp, C = phone(br, us[0], "motard:2"), phone(br, us[1], "mamie:4"), phone(br, us[2], "rockeuse:1")
         for pg in (A, Bp, C): entrer(pg)
         ok(all(pg.locator("#netBox").count() for pg in (A, Bp, C)), "bloc « Partie rapide » sur l'accueil (accès de test)")
@@ -132,8 +105,7 @@ try:
         ok(r3, "Chloé ouvre le lien d'invitation : elle arrive directement dans la salle")
         ok(C.evaluate("document.getElementById('splash').classList.contains('hide')"), "lien d'invitation : pas d'écran d'accueil")
         # téléphone pas connecté qui ouvre le lien : directement la connexion
-        E = phone(br, {"uid": "", "c": {}, "t": "", "ps": "Invité"}, "")
-        E.context.add_init_script("sessionStorage.removeItem('fakeUser')")
+        E = phone(br, {"uid": "", "ps": "Invité"}, "")
         E.goto(B + "?salle=" + code)
         ok(attend(E, "document.getElementById('sheet')&&!document.getElementById('sheet').inert&&document.getElementById('splash').classList.contains('hide')", 15000), "lien sans compte : volet de connexion ouvert, sans passer par l'accueil")
         E.wait_for_timeout(500); E.screenshot(path=SHOT + "/03b-lien-sans-compte.png"); E.context.close()
@@ -181,8 +153,9 @@ try:
         # d'abord le tirage « Qui commence ? » du serveur, le même sur les 3 téléphones, sans « Relancer », fermé tout seul ; puis le VS
         WIN = "(()=>{const x=document.querySelector('.sov.arc.onl .acard.win .an');return x?x.textContent:''})()"
         ok(A.locator("#sVs:not(.off)").count() == 0 and attend(A, "document.querySelector('.sov.arc.onl')", 3000), "tirage avant l'écran VS")
-        ok(all(attend(P, WIN, 12000) for P in (A, Bp, C)), "tirage « Qui commence ? » affiché sur les 3 téléphones")
-        g = [P.evaluate(WIN) for P in (A, Bp, C)]; A.screenshot(path=SHOT + "/04a-tirage.png")
+        # chaque téléphone est lu dès qu'il affiche le tirage (il se ferme tout seul : relu plus tard, il peut déjà être parti)
+        g = [P.evaluate(WIN) if attend(P, WIN, 12000) else "" for P in (A, Bp, C)]
+        ok(all(g), "tirage « Qui commence ? » affiché sur les 3 téléphones"); A.screenshot(path=SHOT + "/04a-tirage.png")
         ok(len(set(g)) == 1 and g[0].startswith("Alice"), "même gagnant partout : " + str(g))
         ok(A.locator(".sov.arc.onl #rlAgain").count() == 0 and A.locator(".sov.arc.onl #rlGo").count() == 0, "en ligne : pas de bouton « Relancer »")
         ok(attend(A, "!document.querySelector('.sov.arc.onl')", 8000), "le tirage se ferme tout seul")
@@ -402,6 +375,6 @@ try:
         ok(A.evaluate("!document.getElementById('story').hidden&&!document.getElementById('story').classList.contains('net')&&/nico/.test(document.querySelector('#sPfB img').src)&&document.getElementById('sNmB').textContent==='Nico'"), "après une partie en ligne à 2 : le combat contre Nico se relance, avec sa tête")
         br.close()
 finally:
-    dev.terminate(); mint.terminate(); site.shutdown(); jw.shutdown()
+    pass  # le serveur de test s'arrête avec le script
 print("ÉCHEC" if fails else "Tout est bon", fails)
 sys.exit(1 if fails else 0)

@@ -3,7 +3,7 @@
 import re,json,os,sys,urllib.request
 from serveur_test import lancer,RACINE
 ICI=os.path.dirname(os.path.abspath(__file__))
-APP=lancer()
+APP=os.environ.get("YAMS_APP") or lancer()  # YAMS_APP : un serveur déjà lancé par l'appelant (online_e2e.py)
 FS=APP+"v1/projects/yams-club/databases/(default)/documents/"
 # connexion d'un compte de test sans code par e-mail : le serveur (mode test) signe le jeton de connexion
 patch="window.__login=async(uid,pseudo)=>{const r=await fetch(%s+'test/login',{method:'POST',body:JSON.stringify({uid,pseudo})});await firebase.auth().signInWithCustomToken((await r.json()).token)};"%json.dumps(APP)

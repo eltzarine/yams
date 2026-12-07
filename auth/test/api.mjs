@@ -1,20 +1,27 @@
-// Tests du mini-serveur en local (wrangler dev) : codes, pseudo, suppression
-import { SignJWT, importPKCS8, jwtVerify, importJWK, decodeJwt } from "jose";
-import fs from "fs";
-const B = "http://127.0.0.1:8787", O = "http://localhost:8765";
-const sa = JSON.parse(fs.readFileSync("test/keys/sa.json"));
-const saPub = await importJWK(JSON.parse(fs.readFileSync("test/keys/sa_pub.jwk")), "RS256");
-const idKey = await importPKCS8(fs.readFileSync("test/keys/id_priv.pem", "utf8"), "RS256");
+// Tests des comptes sur le serveur du club (serveur/, Node, base neuve) : codes, pseudo, reconnexion, blocage, suppression.
+// Lancement (depuis auth/) : node test/api.mjs   (YAMS_B=<adresse> pour viser un serveur déjà lancé). Dure ~2 min (attentes d'1 min entre deux codes).
+import { decodeJwt } from "jose";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+const O = "http://localhost:8765";
+let B = process.env.YAMS_B, srv = null;
+if (!B) {
+  const DIR = fs.mkdtempSync(path.join(os.tmpdir(), "yams-api-")), PORT = 20000 + Math.floor(Math.random() * 20000);
+  srv = spawn(process.execPath, ["--import", "./src/register.js", "--disable-warning=ExperimentalWarning", "src/main.js"], { cwd: new URL("../../serveur", import.meta.url).pathname, stdio: "ignore",
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: DIR, ORIGINS: O, DEV_ECHO_CODE: "1", RP_ID: "localhost" } });
+  process.on("exit", () => { srv.kill(); fs.rmSync(DIR, { recursive: true, force: true }); });
+  B = `http://127.0.0.1:${PORT}`;
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(B + "/sante")).ok) break; } catch (e) { } await new Promise(r => setTimeout(r, 100)); }
+}
 let fails = 0; const ok = (c, m) => { console.log((c ? "✓ " : "✗ ") + m); if (!c) fails++; };
 const call = async (method, path, body, token, origin = O) => {
-  const r = await fetch(B + path, { method, headers: { origin, "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}), "cf-connecting-ip": "1.2.3." + (Math.random() * 200 | 0) }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(B + path, { method, headers: { origin, "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, ...(await r.json()), cors: r.headers.get("access-control-allow-origin") };
 };
-// simule Firebase : jeton personnalisé -> jeton d'identité
-async function idTokenFrom(custom) {
-  const { payload } = await jwtVerify(custom, saPub, { issuer: sa.client_email, audience: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit" });
-  return new SignJWT({ ...(payload.claims || {}) }).setProtectedHeader({ alg: "RS256", kid: "idk1" }).setIssuer("test-issuer").setAudience("yams-gaillon").setSubject(payload.uid).setIssuedAt().setExpirationTime("1h").sign(idKey);
-}
+// jeton de connexion (code, pseudo) -> session, comme fb.js dans l'appli
+const idTokenFrom = async custom => (await call("POST", "/auth/token", { token: custom })).idToken;
 const email = `test${Date.now()}@exemple.fr`;
 let r = await call("POST", "/code/request", { email }, null, "https://pirate.example");
 ok(r.status === 403 && !r.cors, "origine inconnue refusée");
@@ -25,7 +32,7 @@ r = await call("POST", "/code/request", { email }); ok(r.status === 429 && r.err
 const wrong = code === "000000" ? "111111" : "000000";
 r = await call("POST", "/code/verify", { email, code: wrong }); ok(r.status === 400 && r.error === "faux" && r.left === 4, "mauvais code : 4 essais restants");
 const v = await call("POST", "/code/verify", { email, code }); ok(v.ok && v.isNew && v.uid && v.pseudo === null && v.token, "bon code : compte créé");
-const uid = v.uid, t1 = decodeJwt(v.token); ok(t1.uid === uid && t1.iss === sa.client_email, "jeton Firebase personnalisé correct");
+const uid = v.uid, t1 = decodeJwt(v.token); ok(t1.uid === uid && t1.iss === "serveur@yams-club", "jeton de connexion correct");
 r = await call("POST", "/code/verify", { email, code }); ok(r.status === 400 && r.error === "expire", "code à usage unique");
 let idt = await idTokenFrom(v.token);
 r = await call("GET", "/me", null, idt); ok(r.ok && r.uid === uid && r.email === email && r.passkeys === 0, "/me avec session");

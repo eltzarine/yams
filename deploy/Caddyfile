@@ -1,0 +1,44 @@
+# Caddy sur le VPS : https automatique (Let's Encrypt) pour les trois adresses du club.
+#   yamsclub.fr        le site (fichiers de /srv/yams/site, publiés par la mise en ligne)
+#   api.yamsclub.fr    le serveur du club (Node, port 8080 en local seulement) : comptes, base, jeu en ligne (WebSocket)
+#   stats.yamsclub.fr  Matomo (statistiques de visite, PHP)
+{
+	email {$ACME_EMAIL}
+}
+
+yamsclub.fr {
+	root * /srv/yams/site
+	encode zstd gzip
+	# le service worker et la page doivent toujours être revérifiés (sinon les téléphones restent sur l'ancienne version)
+	@frais path / /index.html /sw.js /manifest.json
+	header @frais Cache-Control "no-cache"
+	@fige path /dice/* /icons/* /story/*.webp /story/*.png /*.webp /*.jpg /*.svg
+	header @fige Cache-Control "public, max-age=604800"
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	file_server
+}
+
+www.yamsclub.fr {
+	redir https://yamsclub.fr{uri} permanent
+}
+
+api.yamsclub.fr {
+	encode zstd gzip
+	header -Server
+	reverse_proxy 127.0.0.1:8080
+}
+
+stats.yamsclub.fr {
+	root * /var/www/matomo
+	encode zstd gzip
+	# dossiers internes de Matomo jamais servis
+	@interdit path /config/* /tmp/* /lang/* /core/* /vendor/* /.ht* /*.ini /*.md
+	respond @interdit 403
+	php_fastcgi unix//run/php/php8.3-fpm.sock
+	file_server
+}

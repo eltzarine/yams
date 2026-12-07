@@ -1,0 +1,25 @@
+# Le serveur du club (Node). Installé par deploy/installer.sh dans /etc/systemd/system/.
+[Unit]
+Description=Yam's Club (serveur Node)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=yams
+Group=yams
+WorkingDirectory=/srv/yams/app/serveur
+EnvironmentFile=/etc/yams/yams.env
+Environment=NODE_ENV=production DATA_DIR=/srv/yams/donnees PORT=8080 HOST=127.0.0.1
+ExecStart=/usr/bin/node --import ./src/register.js --disable-warning=ExperimentalWarning src/main.js
+Restart=always
+RestartSec=2
+# protections : le serveur n'écrit que dans le dossier des données
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/yams/donnees
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

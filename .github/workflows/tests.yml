@@ -33,7 +33,16 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Serveur (API, jeu en ligne)
         working-directory: serveur
-        run: npm test && node test/online-run.mjs
+        run: npm test && node test/online-run.mjs && node ../auth/test/api.mjs
       - name: Appli
         working-directory: tests
         run: npm test
+
+  vps:
+    # fichiers d'installation du VPS : syntaxe des scripts, configuration de Caddy, liste des fichiers du site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n deploy/installer.sh && bash -n outils/construire-site.sh
+      - run: docker run --rm -e ACME_EMAIL=test@exemple.fr -v "$PWD/deploy:/d:ro" caddy:2 caddy validate --config /d/Caddyfile --adapter caddyfile
+      - run: bash outils/construire-site.sh _site
