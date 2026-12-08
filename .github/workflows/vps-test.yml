@@ -104,7 +104,8 @@ jobs:
           rm -rf /tmp/w
           ssh vps 'cd /srv/yams/app/deploy; chmod 644 /home/deploy/import/comptes.json
             docker compose stop serveur sauvegarde
-            docker compose run --rm --no-deps -v /home/deploy/import/comptes.json:/import/comptes.json:ro --env-file /home/deploy/import/sa.env \
+            export FIREBASE_SERVICE_ACCOUNT="$(sed -n "s/^FIREBASE_SERVICE_ACCOUNT=//p" /home/deploy/import/sa.env)"
+            docker compose run --rm --no-deps -v /home/deploy/import/comptes.json:/import/comptes.json:ro -e FIREBASE_SERVICE_ACCOUNT \
               -e COMPTES=/import/comptes.json serveur node --disable-warning=ExperimentalWarning scripts/importer.mjs; r=$?
             rm -rf /home/deploy/import
             docker compose start serveur sauvegarde
