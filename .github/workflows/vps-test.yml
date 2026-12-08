@@ -110,3 +110,6 @@ jobs:
             rm -rf /home/deploy/import
             docker compose start serveur sauvegarde
             exit $r'
+      - name: Journal — réponses de Brevo (adresses e-mail masquées)
+        if: steps.vps.outputs.ok && !cancelled()
+        run: ssh vps 'cd /srv/yams/app/deploy && docker compose logs --since 3h serveur 2>&1 | grep -i "brevo" | sed -E "s/[^ \"]+@[^ \"]+/<e-mail>/g" | tail -10; grep -c "^BREVO_API_KEY=." .env; grep -c "^MAIL_FROM=." .env' || true
