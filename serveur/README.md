@@ -47,7 +47,7 @@ Lancer seulement le serveur en local : `npm ci && STATIC_DIR=.. ORIGINS=http://1
    `VPS_KNOWN_HOSTS` (`ssh-keyscan -t ed25519 <adresse du VPS>`).
 5. **Réglages** : dans `/srv/yams/app/deploy/.env`, pour les e-mails : chez Brevo,
    authentifier le domaine `yamsclub.fr` (enregistrements DNS donnés par Brevo), puis `BREVO_API_KEY` et `MAIL_FROM=club@yamsclub.fr`.
-6. **Matomo** : terminer l'installation sur https://stats.yamsclub.fr (serveur de base `mariadb`, utilisateur `matomo`, mot de passe `MATOMO_DB_PASSWORD` du `.env`), site n° 1 « Yam's Club »,
+6. **Matomo** : mettre `STATS_OUVERT=oui` dans le `.env` (`docker compose up -d`), puis terminer l'installation sur https://stats.yamsclub.fr (serveur de base `mariadb`, utilisateur `matomo`, mot de passe `MATOMO_DB_PASSWORD` du `.env`), site n° 1 « Yam's Club »,
    anonymisation des IP (2 octets), dimensions de visite n° 1 `mode_appli` et n° 2 `role`.
 7. **Essai** : Actions > « Mise en ligne (VPS) » > Run workflow sur la branche : le site part sur yamsclub.fr avec une base vide,
    pour essayer sans rien changer à l'appli actuelle.

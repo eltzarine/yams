@@ -8,7 +8,11 @@ WORKDIR /src
 COPY . .
 ARG DOMAINE=yamsclub.fr
 # adresse du serveur gravée dans la page : api.<DOMAINE> (ex. api.test.yamsclub.fr pour le VPS de test)
-RUN sh outils/construire-site.sh /site && sed -i "s#https://api.yamsclub.fr#https://api.${DOMAINE}#g" /site/index.html
+RUN sh outils/construire-site.sh /site && sed -i "s#https://api.yamsclub.fr#https://api.${DOMAINE}#g" /site/index.html \
+ && if [ "$DOMAINE" = yamsclub.fr ]; then echo "# production : indexée" > /site/robots.caddy; \
+    else printf 'User-agent: *\nDisallow: /\n' > /site/robots.txt \
+      && sed -i 's#<head>#<head><meta name="robots" content="noindex, nofollow">#' /site/index.html \
+      && echo 'header X-Robots-Tag "noindex, nofollow"' > /site/robots.caddy; fi
 
 # ---- serveur du club ----
 FROM node:22-alpine AS serveur
@@ -29,3 +33,4 @@ CMD ["node", "--import", "./src/register.js", "--disable-warning=ExperimentalWar
 FROM caddy:2-alpine AS caddy
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=site /site /srv/site
+RUN mv /srv/site/robots.caddy /etc/caddy/robots.caddy

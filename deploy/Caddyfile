@@ -17,8 +17,15 @@
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
+		# la page ne s'affiche pas dans le cadre d'un autre site (anti « clickjacking »)
+		X-Frame-Options SAMEORIGIN
+		Content-Security-Policy "frame-ancestors 'self'"
+		# caméra seulement pour le QR code ; ni micro, ni position, ni paiement
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
 		-Server
 	}
+	# hors production (test.yamsclub.fr…) : noindex, nofollow (fichier écrit par le Dockerfile selon DOMAINE)
+	import /etc/caddy/robots.caddy
 	file_server
 }
 
@@ -28,12 +35,26 @@ www.{$DOMAINE:yamsclub.fr} {
 
 api.{$DOMAINE:yamsclub.fr} {
 	encode zstd gzip
-	header -Server
+	header {
+		-Server
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options nosniff
+		Strict-Transport-Security "max-age=31536000"
+	}
 	reverse_proxy serveur:8080
 }
 
 stats.{$DOMAINE:yamsclub.fr} {
 	encode zstd gzip
-	header -Server
+	header {
+		-Server
+		-X-Powered-By
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=31536000"
+	}
+	# Matomo fermé tant que son installation n'est pas finie (sinon n'importe qui pourrait la finir à notre place
+	# et devenir administrateur) : mettre STATS_OUVERT=oui dans deploy/.env juste avant de faire l'assistant.
+	@ferme expression `"{$STATS_OUVERT:non}" != "oui"`
+	respond @ferme "Statistiques fermées" 403
 	reverse_proxy matomo:80
 }

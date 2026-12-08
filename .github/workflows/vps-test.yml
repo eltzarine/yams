@@ -47,3 +47,18 @@ jobs:
           done
           [ -n "${ok:-}" ] || { echo "::error::le VPS de test ne répond pas"; ssh vps 'cd /srv/yams/app/deploy && docker compose ps && docker compose logs --tail 60 serveur caddy'; exit 1; }
           curl -fsS "https://$DOMAINE/" | grep -o "https://api.$DOMAINE" | head -1
+      - name: Audit de sécurité (attaques depuis Internet + contrôle de l'intérieur)
+        if: steps.vps.outputs.ok
+        run: |
+          sudo apt-get install -yq nmap >/dev/null
+          bash deploy/audit-securite.sh "$DOMAINE" "$VPS_HOST"
+      - name: Failles connues (images des conteneurs et dépendances Node)
+        if: steps.vps.outputs.ok && !cancelled()
+        run: |
+          T="docker run --rm -v trivy:/root/.cache -v $PWD:/src aquasec/trivy:latest"
+          r=0
+          for i in node:22-alpine caddy:2-alpine matomo:5-apache mariadb:11; do
+            echo "== $i"; $T image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$i" || r=1
+          done
+          echo "== dépendances npm (serveur)"; $T fs --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src/serveur || r=1
+          exit $r
