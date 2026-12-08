@@ -44,7 +44,7 @@ jobs:
         run: rsync -az --delete --exclude .git --exclude node_modules --exclude tests --exclude donnees --exclude deploy/.env ./ vps:/srv/yams/app/
       - name: Conteneurs
         if: steps.vps.outputs.ok
-        run: ssh vps 'set -e; cd /srv/yams/app/deploy && docker compose up -d --build --pull always --remove-orphans && docker image prune -f >/dev/null'
+        run: ssh vps 'set -e; cd /srv/yams/app/deploy && SEMAINE=$(date +%G-%V) docker compose up -d --build --pull always --remove-orphans && docker image prune -f >/dev/null'
       - name: Vérification
         if: steps.vps.outputs.ok
         run: |

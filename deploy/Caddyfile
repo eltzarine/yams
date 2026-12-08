@@ -41,6 +41,10 @@ api.{$DOMAINE:yamsclub.fr} {
 		X-Content-Type-Options nosniff
 		Strict-Transport-Security "max-age=31536000"
 	}
+	# envois de plus de 1 Mo refusés dès Caddy (413), comme le serveur
+	request_body {
+		max_size 1MB
+	}
 	reverse_proxy serveur:8080
 }
 

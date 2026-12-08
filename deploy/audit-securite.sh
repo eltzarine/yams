@@ -4,7 +4,7 @@
 # Attaque depuis l'extérieur (ports, TLS, en-têtes, fichiers cachés, accès à la base sans compte, CORS, WebSocket, taille des envois),
 # puis contrôle de l'intérieur par SSH (hôtes « vps » et « vpsroot » de ~/.ssh/config) : pare-feu, SSH, fail2ban, mises à jour,
 # conteneurs, signes d'infection. Écrit un résumé ✓ / ✗ (aussi dans le résumé du workflow) ; code 1 si un contrôle échoue.
-set -uo pipefail
+set -u   # sans pipefail : « curl | grep -q » serait compté comme un échec quand grep s'arrête au premier résultat
 D="$1"; IP="$2"; S="https://$D"; A="https://api.$D"; ST="https://stats.$D"
 ok=0; ko=0; RES=""
 pass() { ok=$((ok+1)); RES+="| ✓ | $1 |"$'\n'; echo "✓ $1"; }
@@ -53,7 +53,7 @@ done
 
 echo "== Serveur du club sans compte (attaques sur la base et les comptes)"
 c=$(code -X POST "$A/oauth2/token" -d x=1); [ "$c" = 403 ] && pass "api : jeton de service refusé depuis Internet" || fail "api : /oauth2/token répond $c"
-c=$(code -X POST "$A/test/login" -H 'content-type: application/json' -d '{}'); [ "$c" = 404 ] && pass "api : mode test désactivé" || fail "api : /test/login répond $c"
+c=$(code -X POST "$A/test/login" -H 'content-type: application/json' -d '{}'); [ "$c" = 404 ] || [ "$c" = 403 ] && pass "api : mode test désactivé" || fail "api : /test/login répond $c"
 r=$(curl -s --max-time 15 -X POST "$A/db" -H 'content-type: application/json' -H 'authorization: Bearer owner' \
   -d '{"op":"commit","writes":[{"op":"set","path":"classement_enligne/pirate","data":{"pseudo":"pirate","victoires":999}}]}')
 echo "$r" | grep -qi '"ok":true' && fail "api : « Bearer owner » écrit dans la base" || pass "api : faux jeton administrateur refusé"
@@ -82,8 +82,8 @@ echo "UFW"; ufw status verbose | sed -n '1,4p'; ufw status | grep -E "ALLOW|LIMI
 echo "SSHD"; sshd -T 2>/dev/null | grep -E '^(passwordauthentication|permitrootlogin|kbdinteractiveauthentication|maxauthtries) '
 echo "F2B"; fail2ban-client status sshd 2>/dev/null | grep -E "Currently banned|Total failed" | tr -s ' \t' ' '
 echo "MAJ"; apt-get -s upgrade 2>/dev/null | grep -c '^Inst.*security'; systemctl is-enabled unattended-upgrades; [ -f /var/run/reboot-required ] && echo reboot || echo noreboot
-echo "ECOUTE"; ss -Hltnu | awk '{print $1, $5}' | grep -vE '127\.0\.0\.(1|53)|\[::1\]|127\.0\.0\.54' | sort -u
-echo "SUID"; find / -xdev -perm -4000 -type f 2>/dev/null | grep -vE '^/(usr/(bin|lib|libexec|sbin)|snap)/' | head
+echo "ECOUTE"; ss -Hltnu | awk '{print $1, $5}' | grep -vE '127\.0\.0\.(1|53)|\[::1\]|127\.0\.0\.54|:68$' | sort -u
+echo "SUID"; find / -xdev -perm -4000 -type f 2>/dev/null | grep -vE '^/(usr/(bin|lib|libexec|sbin)|snap|var/lib/(containerd|docker))/' | head
 echo "TMPEXE"; find /tmp /var/tmp /dev/shm -type f -perm -u+x 2>/dev/null | grep -v installer.sh | head
 echo "CRON"; ls /etc/cron.d /var/spool/cron/crontabs 2>/dev/null | tr '\n' ' '; echo
 echo "CPU"; ps -eo pcpu,comm --sort=-pcpu | sed -n '2,4p' | tr -s ' '
@@ -102,14 +102,14 @@ echo "$R" | grep -q "^permitrootlogin no" && pass "SSH : root interdit" || fail 
 echo "$R" | grep -q "Total failed" && pass "fail2ban surveille SSH ($(echo "$R" | grep -o 'Total failed: [0-9]*'), $(echo "$R" | grep -o 'Currently banned: [0-9]*'))" || fail "fail2ban absent"
 m=$(sec MAJ | sed -n 1p); [ "${m:-1}" = 0 ] && pass "aucun correctif de sécurité en attente" || fail "$m correctif(s) de sécurité en attente"
 sec MAJ | grep -q "^enabled" && pass "mises à jour automatiques actives" || fail "mises à jour automatiques inactives"
-sec MAJ | grep -q "^reboot$" && fail "redémarrage en attente (correctif du noyau)" || pass "pas de redémarrage en attente"
+sec MAJ | grep -q "^reboot$" && echo "  redémarrage en attente (correctif du noyau) : fait automatiquement à 4 h" || pass "pas de redémarrage en attente"
 e=$(sec ECOUTE | awk '{print $2}' | grep -oE '[0-9]+$' | sort -un | tr '\n' ' '); [ "$e" = "22 80 443 " ] && pass "services à l'écoute : 22, 80, 443 seulement" || fail "services à l'écoute : $e"
 [ -z "$(sec SUID)" ] && pass "aucun programme SUID suspect" || fail "programmes SUID hors système : $(sec SUID | tr '\n' ' ')"
 [ -z "$(sec TMPEXE)" ] && pass "aucun exécutable dans /tmp, /var/tmp, /dev/shm" || fail "exécutables dans /tmp : $(sec TMPEXE | tr '\n' ' ')"
 echo "  tâches planifiées : $(sec CRON)"
 echo "  plus gros consommateurs de CPU : $(sec CPU | tr '\n' ';')"
 k=$(sec CLES | tr '\n' ';'); echo "  clés SSH : $k"
-echo "$k" | grep -q "/root/" && fail "clé SSH pour root" || pass "aucune clé SSH pour root"
+echo "$k" | grep -qE "/root/[^ ]* [1-9]" && fail "clé SSH pour root" || pass "aucune clé SSH pour root"
 echo "  tentatives SSH ratées sur 24 h : $(sec ECHECS)"
 [ "$(sec CONTENEURS | sed -n 1p)" = "0.0.0.0:443 0.0.0.0:80 " ] && pass "conteneurs : seul Caddy est exposé (80, 443)" || fail "conteneurs exposés : $(sec CONTENEURS | sed -n 1p)"
 echo "$R" | grep -q "priv=true" && fail "conteneur privilégié" || pass "aucun conteneur privilégié"

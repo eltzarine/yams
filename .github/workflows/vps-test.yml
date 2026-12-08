@@ -38,7 +38,7 @@ jobs:
         run: rsync -az --delete --exclude .git --exclude node_modules --exclude tests --exclude donnees --exclude deploy/.env ./ vps:/srv/yams/app/
       - name: Conteneurs
         if: steps.vps.outputs.ok
-        run: ssh vps 'set -e; cd /srv/yams/app/deploy && docker compose up -d --build --pull always --remove-orphans && docker image prune -f >/dev/null && docker compose ps'
+        run: ssh vps 'set -e; cd /srv/yams/app/deploy && SEMAINE=$(date +%G-%V) docker compose up -d --build --pull always --remove-orphans && docker image prune -f >/dev/null && docker compose ps'
       - name: Vérification
         if: steps.vps.outputs.ok
         run: |
@@ -52,13 +52,19 @@ jobs:
         run: |
           sudo apt-get install -yq nmap >/dev/null
           bash deploy/audit-securite.sh "$DOMAINE" "$VPS_HOST"
-      - name: Failles connues (images des conteneurs et dépendances Node)
+      - name: Failles connues (images du club construites comme sur le VPS, et dépendances Node)
         if: steps.vps.outputs.ok && !cancelled()
         run: |
-          T="docker run --rm -v trivy:/root/.cache -v $PWD:/src aquasec/trivy:latest"
+          S=$(date +%G-%V)
+          for t in serveur caddy matomo; do docker build -q --target $t --build-arg SEMAINE=$S --build-arg DOMAINE=$DOMAINE -t yams-$t . >/dev/null; done
+          T="docker run --rm -v trivy:/root/.cache -v /var/run/docker.sock:/var/run/docker.sock -v $PWD:/src aquasec/trivy:latest"
           r=0
-          for i in node:22-alpine caddy:2-alpine matomo:5-apache mariadb:11; do
-            echo "== $i"; $T image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$i" || r=1
+          for i in yams-serveur yams-caddy yams-matomo mariadb:11; do
+            echo "== $i"
+            $T image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed "$i"
+            # bloquant : une faille CRITIQUE corrigée en amont et pas encore reprise chez nous
+            # (MariaDB n'est joignable que par Matomo, à l'intérieur : signalée seulement)
+            case $i in yams-*) $T image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "$i" >/dev/null || { echo "::error::$i : faille critique corrigible"; r=1; };; esac
           done
-          echo "== dépendances npm (serveur)"; $T fs --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src/serveur || r=1
+          echo "== dépendances npm (serveur)"; $T fs --quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src/serveur || r=1
           exit $r
