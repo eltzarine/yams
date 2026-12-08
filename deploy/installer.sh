@@ -180,6 +180,11 @@ Description=Vérification de la mise à jour automatique de la nuit (Sentry)
 Type=oneshot
 Environment=SENTRY_DSN=https://222b04fd035f5cb9f3208c118f35571e@o4512539758493696.ingest.de.sentry.io/4512566642540624 SONDE=maj-yams
 ExecStart=/usr/local/bin/yams-verif-maj
+# Protections : le script ne peut rien écrire dans le système ni obtenir plus de droits.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
 S
 cat > /etc/systemd/system/yams-verif-maj.timer <<'S'
 [Unit]
