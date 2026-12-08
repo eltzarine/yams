@@ -85,6 +85,41 @@ bantime = 1h
 F
 systemctl enable --now fail2ban >/dev/null 2>&1 && systemctl restart fail2ban
 
+echo "== signal de vie Sentry (toutes les 5 min)"
+# Le VPS envoie toutes les 5 min « ok » à la sonde Sentry « serveur-yams » (projet yams-club) si les conteneurs serveur et caddy tournent
+# et que le disque est rempli à moins de 90 %, sinon « error ». S'il se tait (VPS éteint, réseau coupé), Sentry prévient aussi.
+# Environnement « test » sur test.yamsclub.fr, « production » sinon. Adresse publique : elle ne permet que d'envoyer ce signal.
+cat > /usr/local/bin/yams-signal <<'S'
+#!/bin/sh
+cd /srv/yams/app/deploy 2>/dev/null || exit 0
+etat=ok
+for s in serveur caddy; do [ -n "$(docker compose ps --status running -q "$s" 2>/dev/null)" ] || etat=error; done
+disque=$(df --output=pcent / | tail -1 | tr -dc 0-9)
+[ "${disque:-0}" -ge 90 ] && etat=error
+env=production; grep -q '^DOMAINE=test\.' .env 2>/dev/null && env=test
+[ -f /etc/yams-environnement ] && env=$(cat /etc/yams-environnement)
+curl -fsS -m 10 -o /dev/null "https://o4512539758493696.ingest.de.sentry.io/api/4512566642540624/cron/serveur-yams/222b04fd035f5cb9f3208c118f35571e/?status=$etat&environment=$env" || true
+S
+chmod 755 /usr/local/bin/yams-signal
+case "${DOMAINE:-yamsclub.fr}" in test.*) echo test > /etc/yams-environnement ;; *) echo production > /etc/yams-environnement ;; esac
+cat > /etc/systemd/system/yams-signal.service <<'S'
+[Unit]
+Description=Signal de vie du Yam's Club vers Sentry
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/yams-signal
+S
+cat > /etc/systemd/system/yams-signal.timer <<'S'
+[Unit]
+Description=Signal de vie du Yam's Club vers Sentry toutes les 5 min
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+S
+systemctl daemon-reload && systemctl enable --now yams-signal.timer >/dev/null 2>&1
+
 echo "== pare-feu"
 ufw default deny incoming >/dev/null && ufw default allow outgoing >/dev/null
 ufw allow OpenSSH >/dev/null && ufw allow 80/tcp >/dev/null && ufw allow 443 >/dev/null && ufw --force enable >/dev/null
