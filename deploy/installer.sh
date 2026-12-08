@@ -148,7 +148,8 @@ echo "$etat : $raison"
 [ -z "${A_BLANC:-}" ] && curl -fsS -m 15 -o /dev/null "https://$hote/api/$projet/cron/$SONDE/$cle/?status=$etat" || true
 # Versions du serveur, envoyées à Sentry comme une ligne de journal (pas une erreur) et affichées par le tableau de bord.
 v() { "$@" 2>/dev/null | head -1 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
-ct() { docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | awk -v i="$1" '$2 ~ i {print $1; exit}'; }
+# Conteneur d'un service Docker Compose, trouvé par son étiquette (le nom d'image peut s'effacer après une reconstruction)
+ct() { docker ps -q --filter "label=com.docker.compose.service=$1" 2>/dev/null | head -1; }
 ubuntu=$(. /etc/os-release 2>/dev/null; echo "${VERSION_ID:-}")
 noyau=$(uname -r)
 simu=$(apt-get -s -o Debug::NoLocking=1 upgrade 2>/dev/null | grep '^Inst ')
