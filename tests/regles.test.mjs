@@ -150,6 +150,9 @@ await t("profil : pseudo + avatar",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{
 await t("profil : sans avatar",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",updatedAt:serverTimestamp()})));
 await t("profil : avatar invalide refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"<svg>",updatedAt:serverTimestamp()})));
 await t("profil : n° de tenue hors liste refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"routier:9",updatedAt:serverTimestamp()})));
+await t("profil : version de l'appli",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",version:"v168",appli:true,updatedAt:serverTimestamp()})));
+await t("profil : version invalide refusée",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",version:"<b>",updatedAt:serverTimestamp()})));
+await t("profil : appli non booléen refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",appli:"oui",updatedAt:serverTimestamp()})));
 await t("profil : champ inconnu refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"mamie:0",x:1,updatedAt:serverTimestamp()})));
 await t("profil : celui d'un autre refusé",assertFails(setDoc(doc(tom,"joueurs/uL"),{pseudo:"Tom",avatar:"mamie:0",updatedAt:serverTimestamp()})));
 // saison de Noël : coups au Faux Père Noël (acceptés seulement du 1er au 24 décembre 2026, heure de Paris)

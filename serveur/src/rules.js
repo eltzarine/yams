@@ -120,8 +120,11 @@ export function canWrite(a, op, path, before, after, now) {
       return false;
     case "joueurs":
       if (op === "delete") return !!a && a.uid === id;
-      return !!a && a.uid === id && keysOnly(after, ["pseudo", "updatedAt", "avatar"])
+      return !!a && a.uid === id && keysOnly(after, ["pseudo", "updatedAt", "avatar", "version", "appli"])
         && (!has(after, "avatar") || (typeof after.avatar === "string" && /^[a-z]{2,12}:[0-5]$/.test(after.avatar)))
+        // version de l'appli sur le téléphone (« v168 ») et appli installée ou non : pour l'audit
+        && (!has(after, "version") || (typeof after.version === "string" && /^v[0-9]{1,4}$/.test(after.version)))
+        && (!has(after, "appli") || typeof after.appli === "boolean")
         && typeof after.pseudo === "string" && after.pseudo === a.pseudo && isNow(after.updatedAt, now);
     case "histoire":
       if (op === "delete") return monCompte(a, id);

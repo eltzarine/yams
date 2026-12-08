@@ -4,6 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <script>
+/* Déménagement vers yamsclub.fr (déc. 2026). Sur l'ancienne adresse (eltzarine.github.io/yams/), dès que yamsclub.fr répond,
+   on y part en emportant ce que le téléphone garde pour le club (clés « yams… » du stockage local) et la session du compte
+   (Firebase), dans le fragment de l'adresse (#…, jamais envoyé à un serveur). Sur yamsclub.fr, on reprend seulement ce qui
+   manque : rien de ce qui existe déjà sur la nouvelle adresse n'est écrasé. Les passkeys (Face ID) ne suivent pas : liées au domaine. */
+(function(){
+  var NEW="https://yamsclub.fr",FB="firebase:authUser:AIzaSyBKYUhAgBY_wsp1k7f8blpb69PNrRTXYjo:[DEFAULT]",SKIP={yams_hasApp:1,yams_pk:1};
+  function idb(mode,fn){return new Promise(function(ok){var out=null;try{var r=indexedDB.open("firebaseLocalStorageDb",1);
+    r.onupgradeneeded=function(){r.result.createObjectStore("firebaseLocalStorage",{keyPath:"fbase_key"})};
+    r.onsuccess=function(){var db=r.result;try{var tx=db.transaction("firebaseLocalStorage",mode);fn(tx.objectStore("firebaseLocalStorage"),function(v){out=v});
+      tx.oncomplete=function(){db.close();ok(out)};tx.onerror=tx.onabort=function(){db.close();ok(null)}}catch(e){db.close();ok(null)}};
+    r.onerror=function(){ok(null)}}catch(e){ok(null)}})}
+  var h=location.hostname;
+  if(h==="eltzarine.github.io"){
+    var ctl=window.AbortController?new AbortController():null;setTimeout(function(){ctl&&ctl.abort()},4000);
+    fetch(NEW+"/manifest.json",{cache:"no-store",signal:ctl&&ctl.signal}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(m){
+      if(!m||!/Yam/.test(m.name||""))throw 0;
+      var ls={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^yams/.test(k)&&!SKIP[k])ls[k]=localStorage.getItem(k)}}catch(e){}
+      return idb("readonly",function(s,set){var q=s.get(FB);q.onsuccess=function(){set(q.result)}}).then(function(u){
+        var p={v:1,ls:ls};if(!(u&&u.value))try{u={value:JSON.parse(localStorage.getItem(FB))}}catch(e){}if(u&&u.value&&u.value.uid)p.fb=u.value;
+        var url=NEW+location.pathname.replace(/^\/yams(\/|$)/,"/")+location.search+"#demenagement="+btoa(unescape(encodeURIComponent(JSON.stringify(p))));
+        var app=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone;
+        if(!app){location.replace(url);return}
+        /* appli installée sur l'écran d'accueil : on ne peut pas la changer d'adresse, on invite à installer la nouvelle */
+        var go=function(){var d=document.createElement("div");d.id="demenagement";
+          d.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#0f2a1d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center;font:16px/1.45 system-ui,sans-serif";
+          d.innerHTML='<img src="logo-yams-club.webp" alt="Yam’s Club" style="width:220px;max-width:70%"><b style="font-size:20px">Le club déménage !</b>'+
+            '<span>Le Yam’s Club est maintenant sur <b>yamsclub.fr</b>. Ouvre la nouvelle adresse, puis ajoute-la à ton écran d’accueil. Tu pourras ensuite supprimer cette ancienne icône.</span>'+
+            '<a id="demGo" target="_blank" rel="noopener" style="background:#e9c46a;color:#1d1d1d;padding:14px 22px;border-radius:12px;font-weight:700;text-decoration:none">Ouvrir yamsclub.fr</a>';
+          d.querySelector("#demGo").href=url;document.body.appendChild(d)};
+        document.body?go():addEventListener("DOMContentLoaded",go)})
+    }).catch(function(){});
+    return;
+  }
+  var m=location.hash.match(/^#demenagement=([A-Za-z0-9+\/=]+)/);if(!m)return;
+  try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+  var p=null;try{p=JSON.parse(decodeURIComponent(escape(atob(m[1]))))}catch(e){return}
+  if(p&&p.ls)for(var k in p.ls){try{if(/^yams/.test(k)&&!SKIP[k]&&localStorage.getItem(k)===null)localStorage.setItem(k,String(p.ls[k]))}catch(e){}}
+  if(p&&p.fb&&p.fb.uid)idb("readwrite",function(s,set){var q=s.get(FB);q.onsuccess=function(){if(!q.result){s.put({fbase_key:FB,value:p.fb});set(true)}}}).then(function(w){
+    /* la session arrive après le démarrage de Firebase : on recharge une fois pour qu'il la lise */
+    if(w&&window.firebase&&firebase.apps&&firebase.apps.length)location.reload()});
+})();
+</script>
+<script>
 /* Saison de Noël (1er–31 décembre 2026, heure de Paris) : logo rouge avec sapin, petit Faux Père Noël sur le post-it.
    yams_noel_test = "2026-12-05" pour essayer avant l'heure. */
 window.YAMS_NOEL=(function(){var s="";try{s=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}catch(e){}
@@ -3417,6 +3460,7 @@ function setPkHere(on){try{on?localStorage.setItem(PK_KEY,"1"):localStorage.remo
 /* profil public (pseudo) dans Firestore : joueurs/{uid} */
 function saveProfile(){if(!DB||!Acc.user||!Acc.pseudo)return;
   const d={pseudo:Acc.pseudo,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};if(Acc.avatar)d.avatar=Acc.avatar;
+  if(/^v\d+$/.test(PAGE_VERSION)){d.version=PAGE_VERSION;d.appli=isInstalled()} /* pour l'audit : version de l'appli sur le téléphone du compte */
   DB.collection("joueurs").doc(Acc.user.uid).set(d,{merge:true}).catch(()=>{})}
 
 /* ---------- avatar : un « habitué du club » (avatars.js), gardé sur le téléphone et sur le compte (joueurs/{uid}.avatar) ---------- */
@@ -3427,7 +3471,7 @@ function avLocal(){try{const c=Acc.user&&localStorage.getItem(AV_KEY(Acc.user.ui
 function loadAvatar(){Acc.avatar=avLocal();if(!DB||!Acc.user)return;const u=Acc.user.uid;
   DB.collection("joueurs").doc(u).get().then(d=>{if(!Acc.user||Acc.user.uid!==u)return;const c=d.exists&&d.data().avatar;
     if(avOk(c)&&c!==Acc.avatar){Acc.avatar=c;try{localStorage.setItem(AV_KEY(u),c)}catch(e){}acctUI()}
-    else if(!c&&Acc.avatar)saveProfile()}).catch(()=>{})}
+    else if(!c&&Acc.avatar||/^v\d+$/.test(PAGE_VERSION)&&(!d.exists||d.data().version!==PAGE_VERSION||d.data().appli!==isInstalled()))saveProfile()}).catch(()=>{})}
 function setAvatar(c){if(!Acc.user||!avOk(c))return;Acc.avatar=c;try{localStorage.setItem(AV_KEY(Acc.user.uid),c)}catch(e){}saveProfile();acctUI()}
 /* avatar du joueur connecté, en SVG (vide s'il n'en a pas choisi) */
 function myAvatarSVG(size){return Acc.user&&Acc.avatar&&window.YamsAvatar?YamsAvatar.svg(Acc.avatar,size):""}

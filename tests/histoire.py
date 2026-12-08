@@ -31,6 +31,18 @@ with sync_playwright() as p:
     for tour in range(1,14):
         ok_tour=attend(pg,f"document.getElementById('sTour').textContent==='{tour}'&&!document.getElementById('sGrid').classList.contains('bot')&&/Tape 2 fois pour lancer/.test(document.getElementById('sHint').textContent)",60000)
         if not ok_tour:ok(False,f"tour {tour} : à moi de jouer");break
+        if tour==2:  # appui long sur la carte de Nico (sa jauge, pas sa tête) : sa grille (sa case du tour 1) tant qu'on reste appuyé, puis retour à la mienne
+            b=pg.locator(".shud:not(.m)>.sside.r .shp").bounding_box();pg.mouse.move(b["x"]+b["width"]/2,b["y"]+b["height"]/2);pg.mouse.down();pg.wait_for_timeout(700)
+            info=pg.inner_text("#sInfo");nd=pg.locator("#sGrid.peek .sc.done").count()
+            pg.locator("#sGrid .sc:not(.done)").first.dispatch_event("click");pg.wait_for_timeout(200)
+            attend(pg,"getComputedStyle(document.getElementById('sPfMe')).opacity<.5",3000)  # grisé en fondu (0,15 s), lent sur la CI
+            foc=pg.evaluate("(()=>{const c=document.querySelector('#story .pkcard'),a=document.getElementById('sPfB').getBoundingClientRect(),b=document.querySelector('.shud>.sside.r').getBoundingClientRect(),i=document.getElementById('sInfo');if(!c)return'pas de cadre';const r=c.getBoundingClientRect();return[r.left<=Math.min(a.left,b.left),r.right>=Math.max(a.right,b.right),r.top<=a.top,r.bottom>=a.bottom,i.classList.contains('peek'),i.getBoundingClientRect().height<40,getComputedStyle(document.getElementById('sPfMe')).opacity<.5,!!i.querySelector('.pkh img')].join()})()")
+            ok(foc=="true,true,true,true,true,true,true,true","focus : cadre or sur toute la carte de Nico, ma carte grisée, bandeau sur une ligne avec sa tête ("+foc+")")
+            pg.screenshot(path="/tmp/appui-long-telephone.png")
+            ok("nico" in info.lower() and nd==1,f"appui long sur Nico : sa grille avec sa case du tour 1 (« {info.splitlines()[0] if info else ''} », {nd} case)")
+            pg.mouse.up();pg.wait_for_timeout(200)
+            ok(pg.locator("#story .pkcard,#story .pkon,#story.pking").count()==0,"relâché : plus de cadre ni de grisé")
+            ok("ta grille" in pg.inner_text("#sInfo").lower() and pg.locator("#sGrid.peek").count()==0 and pg.locator("#sGrid .sc.done").count()==1,"relâché : ma grille revient, rien n'a été inscrit pendant l'appui")
         for essai in range(5):  # un lancer ; s'il casse (dé penché ou monté sur un autre), on le relance
             x,y=coin_libre(pg,"#sZone");double_tap(pg,x,y)
             attend(pg,"!document.querySelector('#sGrid .sc.wait')||/relancer/.test(document.getElementById('sHint').textContent)",20000)
