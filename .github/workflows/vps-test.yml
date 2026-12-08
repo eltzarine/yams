@@ -36,6 +36,13 @@ jobs:
       - name: Code
         if: steps.vps.outputs.ok
         run: rsync -az --delete --exclude .git --exclude node_modules --exclude tests --exclude donnees --exclude deploy/.env ./ vps:/srv/yams/app/
+      - name: Réglages secrets (envoi des codes par e-mail)
+        if: steps.vps.outputs.ok
+        env: { BREVO: "${{ secrets.BREVO_API_KEY }}", FROM: "${{ secrets.MAIL_FROM }}" }
+        # passés par l'entrée standard (jamais dans la ligne de commande ni les journaux), écrits dans deploy/.env (600)
+        run: |
+          printf 'BREVO_API_KEY=%s\nMAIL_FROM=%s\n' "$BREVO" "$FROM" | ssh vps 'set -e; cd /srv/yams/app/deploy
+            while IFS= read -r l; do k=${l%%=*}; grep -v "^$k=" .env > .env.n || true; printf "%s\n" "$l" >> .env.n; mv .env.n .env; done; chmod 600 .env'
       - name: Conteneurs
         if: steps.vps.outputs.ok
         # STATS_OUVERT=oui : Matomo ouvert (son installation est faite sur le VPS de test ; une fois installé, l'assistant est verrouillé)
@@ -72,3 +79,33 @@ jobs:
           done
           echo "== dépendances npm (serveur)"; $T fs --quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src/serveur || r=1
           exit $r
+      # ---- répétition de la migration : seulement si le message du commit contient [import-test] ----
+      # Copie (lecture seule) des comptes (base D1 de Cloudflare) et des documents de Firebase vers la base du VPS de test.
+      # Firebase et Cloudflare ne sont pas modifiés ; coût Firebase : une lecture par document recopié, une fois.
+      - name: Import de test — comptes (D1)
+        id: d1
+        if: steps.vps.outputs.ok && contains(github.event.head_commit.message, '[import-test]')
+        env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", CLOUDFLARE_ACCOUNT_ID: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }
+        run: |
+          mkdir -p /tmp/w && cd /tmp/w
+          W="npx -y wrangler@4"
+          ID=$($W d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s||"[]").find(x=>x.name==="yams-auth");process.stdout.write(d?d.uuid:"")})')
+          [ -n "$ID" ] || { echo "::error::base D1 introuvable"; exit 1; }
+          printf 'name = "lecture"\ncompatibility_date = "2025-01-01"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "yams-auth"\ndatabase_id = "%s"\n' "$ID" > wrangler.toml
+          $W d1 execute yams-auth --remote --json --command "SELECT uid,email,pseudo,pseudo_norm,created FROM users" > comptes.json
+          node -e 'const j=require("/tmp/w/comptes.json");console.log((j[0]?.results||j).length+" comptes lus")'
+      - name: Import de test — documents (Firebase) dans la base du VPS
+        if: steps.d1.outcome == 'success'
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        run: |
+          ssh vps 'install -d -m 755 /srv/yams/import'
+          scp /tmp/w/comptes.json vps:/srv/yams/import/comptes.json
+          printf 'FIREBASE_SERVICE_ACCOUNT=%s\n' "$(printf '%s' "$SA" | jq -c .)" | ssh vps 'umask 077; cat > /srv/yams/import/sa.env'
+          rm -rf /tmp/w
+          ssh vps 'cd /srv/yams/app/deploy; chmod 644 /srv/yams/import/comptes.json
+            docker compose stop serveur sauvegarde
+            docker compose run --rm --no-deps -v /srv/yams/import/comptes.json:/import/comptes.json:ro --env-file /srv/yams/import/sa.env \
+              -e COMPTES=/import/comptes.json serveur node --disable-warning=ExperimentalWarning scripts/importer.mjs; r=$?
+            rm -rf /srv/yams/import
+            docker compose start serveur sauvegarde
+            exit $r'
