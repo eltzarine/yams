@@ -333,6 +333,25 @@ async function wsRoute(env, req, url) {
   return env.ROOM.get(env.ROOM.idFromName(id)).fetch(new Request(u, { headers: h, method: "GET" }));
 }
 
+// Erreurs inattendues du mini-serveur envoyées à Sentry (projet yams-club, tag service=yams-auth).
+// Rien sur le joueur : ni compte, ni pseudo, ni corps de requête, ni adresse IP. Sans SENTRY_DSN, rien n'est envoyé.
+async function signalerSentry(env, e, route) {
+  const m = String(env.SENTRY_DSN || "").match(/^https:\/\/([^@]+)@([^/]+)\/(\d+)$/);
+  if (!m) return;
+  const eventId = crypto.randomUUID().replace(/-/g, "");
+  const frames = String(e && e.stack || "").split("\n").slice(1, 30).map((l) => {
+    const r = l.match(/at\s+(?:(.*?)\s+\()?(.*?):(\d+):(\d+)\)?$/);
+    return r ? { function: r[1] || "?", filename: r[2], lineno: +r[3], colno: +r[4], in_app: true } : null;
+  }).filter(Boolean).reverse();
+  const ev = {
+    event_id: eventId, timestamp: Date.now() / 1000, platform: "javascript", level: "error", environment: "production",
+    server_name: "yams-auth", transaction: route, tags: { service: "yams-auth", route },
+    exception: { values: [{ type: (e && e.name) || "Error", value: String((e && e.message) || e).slice(0, 500), stacktrace: { frames } }] },
+  };
+  const corps = JSON.stringify({ event_id: eventId, sent_at: new Date().toISOString() }) + "\n" + JSON.stringify({ type: "event" }) + "\n" + JSON.stringify(ev);
+  await fetch(`https://${m[2]}/api/${m[3]}/envelope/?sentry_key=${m[1]}&sentry_version=7`, { method: "POST", body: corps, headers: { "content-type": "application/x-sentry-envelope" } });
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -365,6 +384,7 @@ export default {
       if (e instanceof HttpError) return json(e.status, { ok: false, error: e.code, ...e.extra });
       if (e instanceof SyntaxError) return json(400, { ok: false, error: "requete" });
       console.log("erreur", e && e.stack || e);
+      ctx.waitUntil(signalerSentry(env, e, `${req.method} ${url.pathname}`).catch(() => {}));
       return json(500, { ok: false, error: "serveur" });
     }
   },

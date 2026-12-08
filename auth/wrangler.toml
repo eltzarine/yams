@@ -9,6 +9,8 @@ ORIGINS = "https://yamsclub.fr,https://www.yamsclub.fr,https://eltzarine.github.
 RP_ID = "yamsclub.fr"
 FIREBASE_PROJECT = "yams-gaillon"
 MAIL_FROM_NAME = "Yams Club"
+# erreurs inattendues envoyées à Sentry (projet yams-club) ; une DSN n'est pas un secret, elle ne permet que d'envoyer des erreurs
+SENTRY_DSN = "https://222b04fd035f5cb9f3208c118f35571e@o4512539758493696.ingest.de.sentry.io/4512566642540624"
 
 [[d1_databases]]
 binding = "DB"
