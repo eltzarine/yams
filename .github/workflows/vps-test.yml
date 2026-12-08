@@ -98,14 +98,14 @@ jobs:
         if: steps.d1.outcome == 'success'
         env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
         run: |
-          ssh vps 'install -d -m 755 /srv/yams/import'
-          scp /tmp/w/comptes.json vps:/srv/yams/import/comptes.json
-          printf 'FIREBASE_SERVICE_ACCOUNT=%s\n' "$(printf '%s' "$SA" | jq -c .)" | ssh vps 'umask 077; cat > /srv/yams/import/sa.env'
+          ssh vps 'install -d -m 755 /home/deploy/import'
+          scp /tmp/w/comptes.json vps:/home/deploy/import/comptes.json
+          printf 'FIREBASE_SERVICE_ACCOUNT=%s\n' "$(printf '%s' "$SA" | jq -c .)" | ssh vps 'umask 077; cat > /home/deploy/import/sa.env'
           rm -rf /tmp/w
-          ssh vps 'cd /srv/yams/app/deploy; chmod 644 /srv/yams/import/comptes.json
+          ssh vps 'cd /srv/yams/app/deploy; chmod 644 /home/deploy/import/comptes.json
             docker compose stop serveur sauvegarde
-            docker compose run --rm --no-deps -v /srv/yams/import/comptes.json:/import/comptes.json:ro --env-file /srv/yams/import/sa.env \
+            docker compose run --rm --no-deps -v /home/deploy/import/comptes.json:/import/comptes.json:ro --env-file /home/deploy/import/sa.env \
               -e COMPTES=/import/comptes.json serveur node --disable-warning=ExperimentalWarning scripts/importer.mjs; r=$?
-            rm -rf /srv/yams/import
+            rm -rf /home/deploy/import
             docker compose start serveur sauvegarde
             exit $r'
