@@ -145,8 +145,32 @@ fi
 [ -f "${FICHIER_REDEMARRAGE:-/var/run/reboot-required}" ] && { etat=error; raison="redémarrage exigé par une mise à jour encore en attente"; }
 logger -t verif-maj "$etat : $raison" 2>/dev/null || true
 echo "$etat : $raison"
+[ -z "${A_BLANC:-}" ] && curl -fsS -m 15 -o /dev/null "https://$hote/api/$projet/cron/$SONDE/$cle/?status=$etat" || true
+# Versions du serveur, envoyées à Sentry comme une ligne de journal (pas une erreur) et affichées par le tableau de bord.
+v() { "$@" 2>/dev/null | head -1 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
+ct() { docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | awk -v i="$1" '$2 ~ i {print $1; exit}'; }
+ubuntu=$(. /etc/os-release 2>/dev/null; echo "${VERSION_ID:-}")
+noyau=$(uname -r)
+simu=$(apt-get -s -o Debug::NoLocking=1 upgrade 2>/dev/null | grep '^Inst ')
+attente_secu=$(printf '%s\n' "$simu" | grep -c -- '-security')
+attente_autres=$(( $(printf '%s\n' "$simu" | grep -c '^Inst ') - attente_secu ))
+redemarrage=non; [ -f "${FICHIER_REDEMARRAGE:-/var/run/reboot-required}" ] && redemarrage=oui
+caddy=$(v caddy version); node=$(v node -v); docker=$(v docker --version); mariadb=""; matomo=""
+n=$(ct caddy); [ -z "$caddy" ] && [ -n "$n" ] && caddy=$(v docker exec "$n" caddy version)
+n=$(ct serveur); [ -z "$node" ] && [ -n "$n" ] && node=$(v docker exec "$n" node -v)
+n=$(ct mariadb); [ -n "$n" ] && mariadb=$(v docker exec "$n" mariadb --version)
+n=$(ct matomo); [ -n "$n" ] && matomo=$(docker exec "$n" sh -c "grep -oE \"VERSION = '[^']+'\" /var/www/html/core/Version.php" 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+')
+attrs=""
+for kv in "sonde=$SONDE" "etat=$etat" "ubuntu=$ubuntu" "noyau=$noyau" "attente_securite=$attente_secu" "attente_autres=$attente_autres" \
+  "redemarrage=$redemarrage" "derniere_maj=$dernier" "caddy=$caddy" "node=$node" "docker=$docker" "mariadb=$mariadb" "matomo=$matomo"; do
+  k=${kv%%=*}; val=$(printf '%s' "${kv#*=}" | tr -d '"\\')
+  [ -n "$val" ] && attrs="$attrs${attrs:+,}\"$k\":{\"value\":\"$val\",\"type\":\"string\"}"
+done
+echo "versions : ubuntu $ubuntu, noyau $noyau, en attente $attente_secu sécurité / $attente_autres autres, caddy $caddy, node $node"
 [ -n "${A_BLANC:-}" ] && exit 0
-curl -fsS -m 15 -o /dev/null "https://$hote/api/$projet/cron/$SONDE/$cle/?status=$etat" || true
+printf '{}\n{"type":"log","item_count":1,"content_type":"application/vnd.sentry.items.log+json"}\n{"items":[{"timestamp":%s,"trace_id":"%s","level":"info","body":"versions %s","attributes":{%s}}]}\n' \
+  "$(date +%s)" "$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')" "$SONDE" "$attrs" | curl -fsS -m 15 -o /dev/null -H 'Content-Type: application/x-sentry-envelope' \
+  --data-binary @- "https://$hote/api/$projet/envelope/?sentry_key=$cle&sentry_version=7" || true
 SCRIPT
 chmod 755 /usr/local/bin/yams-verif-maj
 cat > /etc/systemd/system/yams-verif-maj.service <<'S'
