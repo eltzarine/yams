@@ -19,7 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: VPS configuré ?
         id: vps
-        run: if [ -n "$VPS_HOST" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::VPS_HOST vide : rien n'est envoyé."; fi
+        run: |
+          if [ -n "$VPS_HOST" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::VPS_HOST vide, rien n'est envoyé."; fi
       - name: Clé SSH
         if: steps.vps.outputs.ok
         run: |
