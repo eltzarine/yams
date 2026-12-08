@@ -120,6 +120,54 @@ WantedBy=timers.target
 S
 systemctl daemon-reload && systemctl enable --now yams-signal.timer >/dev/null 2>&1
 
+echo "== vérification des mises à jour (chaque matin à 5 h, sonde Sentry « maj-yams »)"
+cat > /usr/local/bin/yams-verif-maj <<'SCRIPT'
+#!/bin/sh
+# Chaque matin à 5 h : la mise à jour automatique de la nuit s'est-elle bien passée ? Le résultat part à la sonde Sentry SONDE.
+# « error » si aucune mise à jour automatique n'a tourné depuis 26 h, si la dernière a signalé une erreur,
+# ou si un redémarrage exigé par une mise à jour est encore en attente (le redémarrage automatique de la nuit n'a pas eu lieu).
+DSN="${SENTRY_DSN:-}"
+[ -n "$DSN" ] || DSN=$(sed -n 's/^SENTRY_DSN=//p' "${REGLAGES:-/dev/null}" 2>/dev/null | tail -1)
+[ -n "$DSN" ] || exit 0
+cle=$(printf '%s' "$DSN" | sed -n 's#^https://\([0-9a-f]*\)@.*#\1#p')
+hote=$(printf '%s' "$DSN" | sed -n 's#^https://[0-9a-f]*@\([^/]*\)/.*#\1#p')
+projet=$(printf '%s' "$DSN" | sed -n 's#.*/\([0-9]*\)$#\1#p')
+LOG=${JOURNAL_MAJ:-/var/log/unattended-upgrades/unattended-upgrades.log}
+etat=ok; raison="mise à jour de la nuit bien passée"
+limite=$(date -d '-26 hours' '+%Y-%m-%d %H:%M:%S')
+dernier=$(grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}' "$LOG" 2>/dev/null | tail -1 | cut -c1-19)
+if [ -z "$dernier" ] || [ "$dernier" \< "$limite" ]; then
+  etat=error; raison="aucune mise à jour automatique depuis 26 h"
+else
+  jour=$(printf '%s' "$dernier" | cut -c1-10)
+  if grep "^$jour" "$LOG" | grep -qE ' ERROR |Traceback|dpkg returned an error'; then etat=error; raison="la mise à jour du $jour a signalé une erreur"; fi
+fi
+[ -f "${FICHIER_REDEMARRAGE:-/var/run/reboot-required}" ] && { etat=error; raison="redémarrage exigé par une mise à jour encore en attente"; }
+logger -t verif-maj "$etat : $raison" 2>/dev/null || true
+echo "$etat : $raison"
+[ -n "${A_BLANC:-}" ] && exit 0
+curl -fsS -m 15 -o /dev/null "https://$hote/api/$projet/cron/$SONDE/$cle/?status=$etat" || true
+SCRIPT
+chmod 755 /usr/local/bin/yams-verif-maj
+cat > /etc/systemd/system/yams-verif-maj.service <<'S'
+[Unit]
+Description=Vérification de la mise à jour automatique de la nuit (Sentry)
+[Service]
+Type=oneshot
+Environment=SENTRY_DSN=https://222b04fd035f5cb9f3208c118f35571e@o4512539758493696.ingest.de.sentry.io/4512566642540624 SONDE=maj-yams
+ExecStart=/usr/local/bin/yams-verif-maj
+S
+cat > /etc/systemd/system/yams-verif-maj.timer <<'S'
+[Unit]
+Description=Vérification des mises à jour chaque matin à 5 h
+[Timer]
+OnCalendar=*-*-* 05:00:00
+Persistent=true
+[Install]
+WantedBy=timers.target
+S
+systemctl daemon-reload && systemctl enable --now yams-verif-maj.timer >/dev/null 2>&1
+
 echo "== pare-feu"
 ufw default deny incoming >/dev/null && ufw default allow outgoing >/dev/null
 ufw allow OpenSSH >/dev/null && ufw allow 80/tcp >/dev/null && ufw allow 443 >/dev/null && ufw --force enable >/dev/null
