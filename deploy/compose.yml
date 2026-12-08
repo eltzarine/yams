@@ -26,14 +26,13 @@ services:
     mem_limit: 256m
 
   caddy:
-    build: { context: .., target: caddy }
+    build: { context: .., target: caddy, args: { DOMAINE: "${DOMAINE:-yamsclub.fr}" } }
     image: yams-caddy
     restart: unless-stopped
     depends_on: [serveur, matomo]
     ports: ["80:80", "443:443", "443:443/udp"]
     environment:
       DOMAINE: ${DOMAINE:-yamsclub.fr}
-      ACME_EMAIL: ${ACME_EMAIL:?adresse pour Let's Encrypt à mettre dans .env}
     volumes: [caddy_data:/data, caddy_config:/config]
     mem_limit: 256m
 

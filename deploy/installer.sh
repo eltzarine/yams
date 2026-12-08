@@ -53,8 +53,7 @@ E=/srv/yams/app/deploy/.env
 if [ ! -f "$E" ]; then
   cat > "$E" <<V
 # Réglages secrets du club. Après un changement : cd /srv/yams/app/deploy && docker compose up -d
-DOMAINE=yamsclub.fr
-ACME_EMAIL=
+DOMAINE=${DOMAINE:-yamsclub.fr}
 BREVO_API_KEY=
 MAIL_FROM=
 MAIL_FROM_NAME=Yam's Club
@@ -68,6 +67,6 @@ ufw allow OpenSSH >/dev/null && ufw allow 80/tcp >/dev/null && ufw allow 443 >/d
 
 echo
 echo "Fini. Reste à faire :"
-echo " 1. remplir $E (adresse pour Let's Encrypt, clé Brevo, adresse d'expédition)"
+echo " 1. remplir $E (clé Brevo, adresse d'expédition)"
 echo " 2. première mise en ligne depuis GitHub (workflow « Mise en ligne (VPS) »)"
 echo " 3. terminer l'installation de Matomo sur https://stats.yamsclub.fr (base : mariadb, utilisateur matomo, mot de passe dans .env)"

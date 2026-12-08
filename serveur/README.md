@@ -27,7 +27,7 @@ une mise à jour reconstruit les conteneurs sans y toucher. Changer de serveur :
 
 Données : `yams.db` + `keys.json` (à ne jamais perdre ni publier), dans le volume `yams_donnees`.
 
-Lancer tout le club en local avec Docker : dans `deploy/`, un `.env` avec `DOMAINE=localhost`, `ACME_EMAIL=…`, `MATOMO_DB_PASSWORD=…`,
+Lancer tout le club en local avec Docker : dans `deploy/`, un `.env` avec `DOMAINE=localhost`, `MATOMO_DB_PASSWORD=…`,
 puis `docker compose up -d --build` (https://localhost, certificat local).
 
 Lancer seulement le serveur en local : `npm ci && STATIC_DIR=.. ORIGINS=http://127.0.0.1:8080 DEV_ECHO_CODE=1 npm start` puis http://127.0.0.1:8080
@@ -45,7 +45,7 @@ Lancer seulement le serveur en local : `npm ci && STATIC_DIR=.. ORIGINS=http://1
    (installe Docker, le pare-feu, l'utilisateur `deploy`, et prépare `/srv/yams/app/deploy/.env`)
 4. **Secrets GitHub** (Settings > Secrets and variables > Actions) : `VPS_HOST`, `VPS_SSH_KEY` (contenu de `yams-deploy`),
    `VPS_KNOWN_HOSTS` (`ssh-keyscan -t ed25519 <adresse du VPS>`).
-5. **Réglages** : dans `/srv/yams/app/deploy/.env`, l'adresse pour Let's Encrypt (`ACME_EMAIL`), et pour les e-mails : chez Brevo,
+5. **Réglages** : dans `/srv/yams/app/deploy/.env`, pour les e-mails : chez Brevo,
    authentifier le domaine `yamsclub.fr` (enregistrements DNS donnés par Brevo), puis `BREVO_API_KEY` et `MAIL_FROM=club@yamsclub.fr`.
 6. **Matomo** : terminer l'installation sur https://stats.yamsclub.fr (serveur de base `mariadb`, utilisateur `matomo`, mot de passe `MATOMO_DB_PASSWORD` du `.env`), site n° 1 « Yam's Club »,
    anonymisation des IP (2 octets), dimensions de visite n° 1 `mode_appli` et n° 2 `role`.

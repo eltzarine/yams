@@ -2,10 +2,8 @@
 #   yamsclub.fr        le site (fichiers publics, copiés dans l'image)
 #   api.yamsclub.fr    le serveur du club (conteneur « serveur ») : comptes, base, jeu en ligne (WebSocket)
 #   stats.yamsclub.fr  Matomo (conteneur « matomo »)
-# DOMAINE (yamsclub.fr par défaut) et ACME_EMAIL viennent de deploy/.env ; DOMAINE=localhost pour un essai sur sa machine.
-{
-	email {$ACME_EMAIL:admin@example.com}
-}
+# DOMAINE (yamsclub.fr par défaut) vient de deploy/.env ; DOMAINE=test.yamsclub.fr pour le VPS de test, DOMAINE=localhost pour un essai sur sa machine.
+# Pas d'adresse e-mail pour Let's Encrypt : elle ne sert plus (Let's Encrypt n'envoie plus d'avertissements d'expiration depuis 2025).
 
 {$DOMAINE:yamsclub.fr} {
 	root * /srv/site

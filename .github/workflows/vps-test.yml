@@ -1,0 +1,48 @@
+name: VPS de test (test.yamsclub.fr)
+
+# Installe le VPS du club (vps-284d68fa) et y met cette branche en ligne en mode test : https://test.yamsclub.fr,
+# api.test.yamsclub.fr et stats.test.yamsclub.fr. Base neuve, aucun joueur : le vrai club reste sur GitHub Pages + Firebase.
+# Secrets : VPS_HOST, VPS_SSH_KEY (clé de déploiement, donnée au VPS à sa réinstallation par OVH pour l'utilisateur ubuntu).
+on:
+  push:
+    branches: [claude/project-thread-iy4rl2]
+  workflow_dispatch:
+
+concurrency: { group: vps-test, cancel-in-progress: false }
+
+jobs:
+  vps-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: { VPS_HOST: "${{ secrets.VPS_HOST }}", DOMAINE: test.yamsclub.fr }
+    steps:
+      - uses: actions/checkout@v4
+      - name: VPS configuré ?
+        id: vps
+        run: if [ -n "$VPS_HOST" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::VPS_HOST vide : rien n'est envoyé."; fi
+      - name: Clé SSH
+        if: steps.vps.outputs.ok
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -t ed25519 "$VPS_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host vps\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\nHost vpsroot\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$VPS_HOST" "$VPS_HOST" > ~/.ssh/config
+      - name: Installation (Docker, pare-feu, utilisateur deploy, mises à jour auto) — sans risque à relancer
+        if: steps.vps.outputs.ok
+        run: |
+          scp deploy/installer.sh vpsroot:/tmp/installer.sh
+          ssh vpsroot "sudo DOMAINE=$DOMAINE bash /tmp/installer.sh '$(ssh-keygen -y -f ~/.ssh/id_deploy) yamsclub-deploy'"
+      - name: Code
+        if: steps.vps.outputs.ok
+        run: rsync -az --delete --exclude .git --exclude node_modules --exclude tests --exclude donnees --exclude deploy/.env ./ vps:/srv/yams/app/
+      - name: Conteneurs
+        if: steps.vps.outputs.ok
+        run: ssh vps 'set -e; cd /srv/yams/app/deploy && docker compose up -d --build --pull always --remove-orphans && docker image prune -f >/dev/null && docker compose ps'
+      - name: Vérification
+        if: steps.vps.outputs.ok
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS "https://api.$DOMAINE/sante" && curl -fsS -o /dev/null "https://$DOMAINE/"; then echo; ok=1; break; fi; sleep 5
+          done
+          [ -n "${ok:-}" ] || { echo "::error::le VPS de test ne répond pas"; ssh vps 'cd /srv/yams/app/deploy && docker compose ps && docker compose logs --tail 60 serveur caddy'; exit 1; }
+          curl -fsS "https://$DOMAINE/" | grep -o "https://api.$DOMAINE" | head -1
