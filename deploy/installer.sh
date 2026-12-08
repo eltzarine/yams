@@ -196,6 +196,8 @@ Persistent=true
 WantedBy=timers.target
 S
 systemctl daemon-reload && systemctl enable --now yams-verif-maj.timer >/dev/null 2>&1
+# Un premier passage tout de suite : la sonde et le tableau de bord sont à jour sans attendre 5 h.
+systemctl start yams-verif-maj && journalctl -u yams-verif-maj -n 2 --no-pager -o cat || echo "vérification des mises à jour : premier passage en échec"
 
 echo "== pare-feu"
 ufw default deny incoming >/dev/null && ufw default allow outgoing >/dev/null
