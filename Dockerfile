@@ -8,7 +8,7 @@ WORKDIR /src
 COPY . .
 ARG DOMAINE=yamsclub.fr
 # adresse du serveur gravée dans la page : api.<DOMAINE> (ex. api.test.yamsclub.fr pour le VPS de test)
-RUN sh outils/construire-site.sh /site && sed -i "s#https://api.yamsclub.fr#https://api.${DOMAINE}#g" /site/index.html \
+RUN sh outils/construire-site.sh /site && sed -i -E "s#(https|wss)://(api|stats)\.yamsclub\.fr#\1://\2.${DOMAINE}#g" /site/index.html \
  && if [ "$DOMAINE" = yamsclub.fr ]; then echo "# production : indexée" > /site/robots.caddy; \
     else printf 'User-agent: *\nDisallow: /\n' > /site/robots.txt \
       && sed -i 's#<head>#<head><meta name="robots" content="noindex, nofollow">#' /site/index.html \

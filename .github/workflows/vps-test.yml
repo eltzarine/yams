@@ -40,6 +40,9 @@ jobs:
         if: steps.vps.outputs.ok
         # STATS_OUVERT=oui : Matomo ouvert (son installation est faite sur le VPS de test ; une fois installé, l'assistant est verrouillé)
         run: ssh vps 'set -e; cd /srv/yams/app/deploy && (grep -q "^STATS_OUVERT=" .env && sed -i "s/^STATS_OUVERT=.*/STATS_OUVERT=oui/" .env || echo STATS_OUVERT=oui >> .env) && SEMAINE=$(date +%G-%V) docker compose up -d --build --pull always --remove-orphans && docker image prune -f >/dev/null && docker compose ps'
+      - name: Matomo derrière Caddy (https, vraie adresse des visiteurs, fuseau de Paris)
+        if: steps.vps.outputs.ok
+        run: ssh vps 'bash /srv/yams/app/deploy/matomo-reglages.sh'
       - name: Vérification
         if: steps.vps.outputs.ok
         run: |
