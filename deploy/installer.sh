@@ -120,6 +120,11 @@ WantedBy=timers.target
 S
 systemctl daemon-reload && systemctl enable --now yams-signal.timer >/dev/null 2>&1
 
+echo "== mises à jour Ubuntu en attente (celles que la mise à jour automatique n'installe pas)"
+# Garde les fichiers de réglages déjà modifiés ; le redémarrage éventuel se fait la nuit à 4 h, avec la mise à jour automatique.
+apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get -yq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade >/dev/null \
+  && echo "installées" || echo "mises à jour Ubuntu : échec, à regarder"
+
 echo "== vérification des mises à jour (chaque matin à 5 h, sonde Sentry « maj-yams »)"
 cat > /usr/local/bin/yams-verif-maj <<'SCRIPT'
 #!/bin/sh
