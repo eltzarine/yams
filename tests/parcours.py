@@ -152,6 +152,9 @@ with sync_playwright() as p:
     first=H.eval_on_selector_all("#plist input","e=>e.map(x=>x.value)")[0]
     ok(first.upper()==w.replace("#GUEST","").strip().upper() and H.locator(".startchip").count()==1,"C'est parti : "+first+" en 1er, marqué « commence »")
     H.click("#go");H.wait_for_timeout(800);ok(H.locator(".sov.arc").count()==0,"Commencer : pas de tirage automatique en classique")
+    # 1re partie d'un téléphone sans identité : le coup de Noël et la partie demandent leur identité en même temps (partie perdue le 7 déc.)
+    u=H.evaluate("Promise.all([fbUid(),fbUid()]).then(r=>[...r,firebase.auth().currentUser&&firebase.auth().currentUser.uid])")
+    ok(bool(u[0]) and u[0]==u[1]==u[2],"deux demandes d'identité en même temps : une seule identité anonyme "+str(u))
     H.evaluate("S.players.forEach((_,p)=>{S.scores[p]={};ALL.forEach(k=>S.scores[p][k]=3)});save();render()");H.wait_for_timeout(5000)
     d,st=rq("GET","parties");docs=[fields(x) for x in d.get("documents",[])]
     pz=[x for x in docs if "Zoé#guest" in [r["n"] for r in x.get("ranking",[])]]

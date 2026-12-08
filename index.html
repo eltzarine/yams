@@ -2248,10 +2248,15 @@ const isDenied=e=>e&&(e.code==="permission-denied"||e.code==="permission_denied"
 let authReady=null;
 function fbReady(){const a=fbAuth();if(!a)return Promise.resolve(null);
   if(!authReady)authReady=new Promise(ok=>{const off=a.onAuthStateChanged(()=>{off();ok()})});return authReady}
+/* Une seule connexion anonyme à la fois : à la fin de la 1re partie d'un téléphone sans identité, le coup de Noël et la partie
+   demandaient chacun la leur en même temps. Deux identités étaient créées, la 2e remplaçait la 1re, et l'écriture faite au nom
+   de la 1re était refusée (partie du 7 déc. 18h32 perdue, seul son coup de Noël était arrivé). */
+let anonP=null;
 async function fbUid(){
   const a=fbAuth();if(!a)return null;
   await fbReady();if(a.currentUser)return a.currentUser.uid;
-  try{const r=await a.signInAnonymously();return r.user.uid}catch(e){return null}
+  if(!anonP)anonP=a.signInAnonymously().then(r=>r.user.uid,()=>null).finally(()=>{anonP=null});
+  return anonP;
 }
 async function pushGame(ref,d,exists){
   const uid=await fbUid();
