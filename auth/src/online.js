@@ -265,10 +265,10 @@ export class Room extends DurableObject {
     if (this.humans().every(x => x.ab) && !this.humans().some(x => this.online().has(x.uid))) return this.finish(true);
     this.turn(ms(NEXT_MS));
   }
-  /* saison Wanted : égalité au meilleur total entre joueurs restés jusqu'au bout (2 humains ou plus au départ) → mort subite.
+  /* toutes saisons : égalité au meilleur total entre joueurs restés jusqu'au bout (2 humains ou plus au départ) → mort subite.
      Chaque ex æquo lance une fois les 5 dés (dans l'ordre de la partie), le plus gros total gagne ; encore égalité : on relance. */
   msStart() {
-    const s = this.s; if (!s.w || (s.h0 || 0) < 2 || s.ms) return false;
+    const s = this.s; if ((s.h0 || 0) < 2 || s.ms) return false;
     const cand = s.p.map((x, i) => i).filter(i => !s.p[i].bot && !s.p[i].left);
     if (cand.length < 2) return false;
     const top = Math.max(...cand.map(i => total(s.p[i].sc))), q = cand.filter(i => total(s.p[i].sc) === top);
