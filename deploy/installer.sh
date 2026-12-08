@@ -150,7 +150,8 @@ fi
 [ -f "${FICHIER_REDEMARRAGE:-/var/run/reboot-required}" ] && { etat=error; raison="redémarrage exigé par une mise à jour encore en attente"; }
 logger -t verif-maj "$etat : $raison" 2>/dev/null || true
 echo "$etat : $raison"
-[ -z "${A_BLANC:-}" ] && curl -fsS -m 15 -o /dev/null "https://$hote/api/$projet/cron/$SONDE/$cle/?status=$etat" || true
+# SANS_SONDE : le premier passage de l'installation n'envoie pas de pointage (un serveur neuf n'a pas encore de journal de mise à jour, ou attend un redémarrage après l'installation : fausse alerte).
+[ -z "${A_BLANC:-}" ] && [ -z "${SANS_SONDE:-}" ] && curl -fsS -m 15 -o /dev/null "https://$hote/api/$projet/cron/$SONDE/$cle/?status=$etat" || true
 # Versions du serveur, envoyées à Sentry comme une ligne de journal (pas une erreur) et affichées par le tableau de bord.
 v() { "$@" 2>/dev/null | head -1 | grep -oE '[0-9]+(\.[0-9]+)+' | head -1; }
 # Conteneur d'un service Docker Compose, trouvé par son étiquette (le nom d'image peut s'effacer après une reconstruction)
@@ -202,8 +203,8 @@ Persistent=true
 WantedBy=timers.target
 S
 systemctl daemon-reload && systemctl enable --now yams-verif-maj.timer >/dev/null 2>&1
-# Un premier passage tout de suite : la sonde et le tableau de bord sont à jour sans attendre 5 h.
-systemctl start yams-verif-maj && journalctl -u yams-verif-maj -n 2 --no-pager -o cat || echo "vérification des mises à jour : premier passage en échec"
+# Un premier passage tout de suite : le tableau de bord est à jour sans attendre 5 h (versions seulement, pas de pointage de la sonde).
+SANS_SONDE=1 SONDE=maj-yams SENTRY_DSN=https://222b04fd035f5cb9f3208c118f35571e@o4512539758493696.ingest.de.sentry.io/4512566642540624 /usr/local/bin/yams-verif-maj || echo "vérification des mises à jour : premier passage en échec"
 
 echo "== pare-feu"
 ufw default deny incoming >/dev/null && ufw default allow outgoing >/dev/null
