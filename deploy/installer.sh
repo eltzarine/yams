@@ -29,7 +29,7 @@ U
 cat > /etc/apt/apt.conf.d/52yams-upgrades <<'U'
 Unattended-Upgrade::Origins-Pattern { "origin=Docker"; };
 Unattended-Upgrade::Automatic-Reboot "true";
-Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+Unattended-Upgrade::Automatic-Reboot-Time "03:00";
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
 U
 timedatectl set-timezone Europe/Paris
