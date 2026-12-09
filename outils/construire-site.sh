@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D="${1:-_site}"; rm -rf "$D"; mkdir -p "$D"
-cp -r index.html manifest.json sw.js fb.js qrcode.js jsqr.js webauthn.js avatars.js noel.js wanted.js icons dice \
+cp -r index.html manifest.json sw.js fb.js qrcode.js jsqr.js webauthn.js sentry.js avatars.js noel.js wanted.js icons dice \
   logo-yams-club.webp logo-noel.webp piste.webp ciel-etoiles.svg neige-fine.svg neige.svg des-chargement.webp story \
   nico og-club.jpg og-nico.jpg nico-gagne og-nico-gagne.jpg bruno og-bruno.jpg bruno-gagne og-bruno-gagne.jpg noel og-noel.jpg \
   robots.txt "$D"/

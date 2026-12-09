@@ -38,11 +38,29 @@
     }).catch(function(){});
     return;
   }
-  var m=location.hash.match(/^#demenagement=([A-Za-z0-9+\/=]+)/);if(!m)return;
+  var m=location.hash.match(/^#demenagement=([A-Za-z0-9+\/=]+)/);
+  if(!m){
+    /* GitHub renvoie lui-même eltzarine.github.io/yams/ vers yamsclub.fr : le code ci-dessus ne tourne donc jamais.
+       Rattrapage : un téléphone qui arrive sur yamsclub.fr sans rien du club fait UN aller-retour par
+       eltzarine.github.io/recup.html (site utilisateur, même origine que l'ancienne appli, non redirigé), qui revient
+       ici avec #demenagement=… Seulement si recup.html répond, une seule fois par téléphone, jusqu'à fin février 2027. */
+    if(h!=="yamsclub.fr"||Date.now()>Date.UTC(2027,2,1))return;
+    try{for(var i=0;i<localStorage.length;i++)if(/^yams/.test(localStorage.key(i)))return}catch(e){return}
+    var OLD="https://eltzarine.github.io/recup.html",ac=window.AbortController?new AbortController():null;setTimeout(function(){ac&&ac.abort()},3000);
+    fetch(OLD,{cache:"no-store",signal:ac&&ac.signal}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+      if(t.indexOf("yams-recup-v1")<0)throw 0;
+      try{localStorage.setItem("yams-recup","1")}catch(e){return}
+      location.replace(OLD+"?r="+encodeURIComponent(location.pathname+location.search));
+    }).catch(function(){});
+    return;
+  }
   try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
   var p=null;try{p=JSON.parse(decodeURIComponent(escape(atob(m[1]))))}catch(e){return}
-  if(p&&p.ls)for(var k in p.ls){try{if(/^yams/.test(k)&&!SKIP[k]&&localStorage.getItem(k)===null)localStorage.setItem(k,String(p.ls[k]))}catch(e){}}
-  if(p&&p.fb&&p.fb.uid)idb("readwrite",function(s,set){var q=s.get(FB);q.onsuccess=function(){if(!q.result){s.put({fbase_key:FB,value:p.fb});set(true)}}}).then(function(w){
+  /* via recup.html, le téléphone n'avait rien du club avant l'aller-retour : ce qui a pu s'écrire pendant ces quelques
+     instants (son, invité tout neuf, session vide) est remplacé par l'ancien */
+  var R=!!(p&&p.via==="recup");
+  if(p&&p.ls)for(var k in p.ls){try{if(/^yams/.test(k)&&!SKIP[k]&&(R||localStorage.getItem(k)===null))localStorage.setItem(k,String(p.ls[k]))}catch(e){}}
+  if(p&&p.fb&&p.fb.uid)idb("readwrite",function(s,set){var q=s.get(FB);q.onsuccess=function(){if(!q.result||(R&&!(q.result.value&&q.result.value.uid===p.fb.uid))){s.put({fbase_key:FB,value:p.fb});set(true)}}}).then(function(w){
     /* la session arrive après le démarrage de Firebase : on recharge une fois pour qu'il la lise */
     if(w&&window.firebase&&firebase.apps&&firebase.apps.length)location.reload()});
 })();
@@ -127,7 +145,7 @@ if(window.YAMS_WANTED)document.documentElement.classList.add("wanted");
   window.__yamsBande=function(){return{manque:manque(),reparations:n}};
 })();
 </script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://stats.yamsclub.fr; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://stats.yamsclub.fr; connect-src 'self' https://o4512539758493696.ingest.de.sentry.io https://api.yamsclub.fr wss://api.yamsclub.fr https://stats.yamsclub.fr; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://stats.yamsclub.fr; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://stats.yamsclub.fr; connect-src 'self' https://eltzarine.github.io https://o4512539758493696.ingest.de.sentry.io https://api.yamsclub.fr wss://api.yamsclub.fr https://stats.yamsclub.fr; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0E5A36">
