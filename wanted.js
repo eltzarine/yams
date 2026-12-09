@@ -162,7 +162,7 @@ const introSeen=()=>{try{return localStorage.getItem(IK)===SEASON()}catch(e){ret
    Son des effets coupé (yams-son) ou musique coupée dans les réglages du jeu (yamsMusique) : pas de musique. */
 const music={buf:{},src:[],
   get(n){if(this.buf[n])return Promise.resolve(this.buf[n]);const a=typeof audioCtx==="function"&&audioCtx();if(!a)return Promise.reject();
-    return fetch("story/musique/western/"+n+".mp3").then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>a.decodeAudioData(b,ok,ko))).then(x=>this.buf[n]=x)},
+    return fetch("story/musique/western/"+n+".mp3").then(r=>{if(!r.ok)throw new Error("son "+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,ko)=>{const p=a.decodeAudioData(b,ok,ko);if(p&&p.catch)p.catch(()=>{})})).then(x=>this.buf[n]=x)},
   play(n,vol,loop,fade){const a=audioCtx();if(!a||!this.buf[n])return null;const s=a.createBufferSource(),g=a.createGain(),t=a.currentTime;s.buffer=this.buf[n];
     if(loop){s.loop=true;s.loopStart=1;s.loopEnd=31}g.gain.setValueAtTime(fade?.0001:vol,t);if(fade)g.gain.exponentialRampToValueAtTime(vol,t+fade);
     s.connect(g).connect(a.destination);s.start(t,loop?1:0);const h={s,g};this.src.push(h);return h},
