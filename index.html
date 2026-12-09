@@ -1146,7 +1146,8 @@ body:has(#splash:not(.hide)) .backdrop{z-index:60}body:has(#splash:not(.hide)) .
 /* même espace (14 px) entre tous les blocs de l'accueil ; en-tête fixe en haut, logo plus grand */
 header{position:sticky;top:0;z-index:9;margin-bottom:14px}
 thead th{top:calc(var(--hdrh,env(safe-area-inset-top,0px)) + var(--updh,0px))!important} /* sous l'en-tête fixe */
-.sheet thead th{top:0!important} /* dans un volet : collé au haut du volet, pas sous l’en-tête de l’accueil */
+.sheet thead th{top:-16px!important} /* dans un volet : collé au bord haut du volet (le décalage annule son padding de 16 px, sinon les lignes se voient au-dessus) */
+.sheet:has(.scroller) .x{position:static} /* avec un tableau : la croix défile avec le volet, on remonte pour fermer */
 header h1.brand img{height:clamp(56px,16vw,68px)}
 .sbar,.keep,.noelbox{margin-bottom:14px}
 .storywrap .storybox{margin-top:14px}
@@ -1302,6 +1303,7 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
 .wrap.duo~#turn .tcard{margin:0;min-height:var(--th,0px);box-sizing:border-box}
 /* volets : panneau latéral à droite */
 .sheet{left:auto;right:0;top:0;bottom:0;width:460px;max-width:460px;max-height:none;margin:0;border-radius:0;padding:28px 24px;transform:translateX(105%);box-shadow:-12px 0 28px rgba(0,0,0,.35)}
+.sheet thead th{top:-28px!important}
 .sheet.arc{border-top:0;border-left:2px solid var(--brass)}
 /* « Rejoindre une partie » : le volet se pose sur le bloc du milieu du menu (position posée par openJoin) */
 .sheet.mid{left:var(--ml);right:auto;top:var(--mt);bottom:24px;width:var(--mw);max-width:none;border-radius:var(--r-l);border:1px solid var(--line);padding:18px;transform:none;opacity:0;transition:opacity .15s;box-shadow:none}
