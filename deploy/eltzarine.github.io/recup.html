@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yam's Club</title>
+<!-- yams-recup-v1 : marqueur cherché par yamsclub.fr avant d'envoyer un téléphone ici -->
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f2a1d;color:#fff;font:16px/1.45 system-ui,sans-serif}</style>
+</head>
+<body>
+<p>Le club déménage sur yamsclub.fr…</p>
+<script>
+/* Récupération des données de l'ancienne appli (eltzarine.github.io/yams/, même origine que cette page).
+   On lit ce que le téléphone gardait pour le club (clés « yams… » du stockage local + session Firebase) et on repart
+   sur yamsclub.fr avec tout ça dans le fragment (#…, jamais envoyé à un serveur). Rien n'est effacé ici. */
+(function(){
+  var NEW="https://yamsclub.fr",FB="firebase:authUser:AIzaSyBKYUhAgBY_wsp1k7f8blpb69PNrRTXYjo:[DEFAULT]",SKIP={yams_hasApp:1,yams_pk:1};
+  var r=new URLSearchParams(location.search).get("r")||"/";
+  if(r.charAt(0)!=="/"||r.charAt(1)==="/"||r.charAt(1)==="\\")r="/";
+  var back=NEW+r,done=false;
+  function go(url){if(done)return;done=true;location.replace(url)}
+  setTimeout(function(){go(back)},4000); /* filet : on ne reste jamais coincé ici */
+  function idb(){return new Promise(function(ok){try{var q=indexedDB.open("firebaseLocalStorageDb",1);
+    q.onupgradeneeded=function(){q.result.createObjectStore("firebaseLocalStorage",{keyPath:"fbase_key"})};
+    q.onsuccess=function(){var db=q.result;try{var g=db.transaction("firebaseLocalStorage","readonly").objectStore("firebaseLocalStorage").get(FB);
+      g.onsuccess=function(){db.close();ok(g.result||null)};g.onerror=function(){db.close();ok(null)}}catch(e){db.close();ok(null)}};
+    q.onerror=function(){ok(null)}}catch(e){ok(null)}})}
+  var ls={},n=0;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^yams/.test(k)&&!SKIP[k]){ls[k]=localStorage.getItem(k);n++}}}catch(e){}
+  idb().then(function(u){
+    var p={v:1,via:"recup",ls:ls};
+    if(!(u&&u.value))try{u={value:JSON.parse(localStorage.getItem(FB))}}catch(e){}
+    if(u&&u.value&&u.value.uid)p.fb=u.value;
+    if(!n&&!p.fb){go(back);return}
+    go(back+"#demenagement="+btoa(unescape(encodeURIComponent(JSON.stringify(p)))));
+  });
+})();
+</script>
+</body>
+</html>
