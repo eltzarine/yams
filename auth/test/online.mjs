@@ -318,7 +318,7 @@ ok(!!fiR && fiR.update.fields.classee.booleanValue === false && fiR.update.field
   ok(await until(() => sf.s.ph === "end", 4000) && !sf.s.ms, "revanche : pas d'égalité, pas de mort subite");
   ok(sf.s.pr && sf.s.pr[0].a === 4 && sf.s.pr[0].n === 5 && sf.s.pr[1].a === 6 && sf.s.pr[1].n === 5, "revanche : primes relues (4 et 6), Fanny encaisse 1 de Gus");
 }
-/* ---------- hors saison Wanted : une égalité reste une victoire pour chacun ---------- */
+/* ---------- hors saison Wanted : une égalité part aussi en mort subite, mais sans primes ---------- */
 {
   const h1 = await member("Hugo"), h2 = await member("Ines");
   const id = "Z" + Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.random() * 32 | 0]).join("");
@@ -332,7 +332,7 @@ ok(!!fiR && fiR.update.fields.classee.booleanValue === false && fiR.update.field
     c.send({ t: "roll", n: 1, v: [5, 5, 5, 5, 5], h: [] }); await until(() => c.s.th === 1);
     c.send({ t: "pick", k: CASES[r], n: 1, rd: r + 1 }); await until(() => c.s.p[me].sc[CASES[r]] != null);
   }
-  ok(await until(() => x1.s.ph === "end", 4000) && !x1.s.ms && x1.s.pr == null, "sans la saison : égalité sans mort subite ni primes");
+  ok(await until(() => x1.s.ms && x1.s.ev.k === "ms", 4000) && x1.s.pr == null, "sans la saison : égalité en mort subite, sans primes");
 }
 console.log(fails ? `\n${fails} échec(s)` : "\nTout est bon");
 process.exit(fails ? 1 : 0);

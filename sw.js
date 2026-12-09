@@ -1,5 +1,5 @@
 /* Yam's Club — service worker (installation + hors connexion) */
-const VERSION = "yams-v169";
+const VERSION = "yams-v171";
 const SHELL = [
   "./",
   "./index.html",
@@ -12,6 +12,7 @@ const SHELL = [
   "./logo-noel.webp",
   "./jsqr.js",
   "./webauthn.js",
+  "./sentry.js",
   "./logo-yams-club.webp",
   "./piste.webp",
   "./ciel-etoiles.svg",

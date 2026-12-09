@@ -21,6 +21,8 @@ const E = process.env;
 const PORT = Number(E.PORT || 8080), HOST = E.HOST || "127.0.0.1";
 const DATA = path.resolve(E.DATA_DIR || "./donnees");
 const ROOT = path.resolve(new URL("../..", import.meta.url).pathname);
+/* erreurs du serveur envoyées à Sentry (projet yams-club) en production seulement ; une DSN n'est pas un secret */
+const SENTRY_PROD = "https://222b04fd035f5cb9f3208c118f35571e@o4512539758493696.ingest.de.sentry.io/4512566642540624";
 const ORIGINS = String(E.ORIGINS || "https://yamsclub.fr").split(",").map(s => s.trim()).filter(Boolean);
 fs.mkdirSync(DATA, { recursive: true });
 
@@ -47,7 +49,7 @@ const env = {
   ID_JWKS_URL: `${self}/auth/jwks`, ID_ISSUER: ISSUER,
   FS_BASE: E.FS_BASE || `${self}/v1`, FS_TOKEN_URL: E.FS_TOKEN_URL || `${self}/oauth2/token`, // remplaçables pour les tests (faux Firestore)
   ORIGINS: ORIGINS.join(","), RP_ID: E.RP_ID || "yamsclub.fr",
-  BREVO_API_KEY: E.BREVO_API_KEY || "", MAIL_FROM: E.MAIL_FROM || "", MAIL_FROM_NAME: E.MAIL_FROM_NAME || "Yam's Club",
+  BREVO_API_KEY: E.BREVO_API_KEY || "", MAIL_FROM: E.MAIL_FROM || "", MAIL_FROM_NAME: E.MAIL_FROM_NAME || "Yam's Club", SENTRY_DSN: E.SENTRY_DSN ?? ((E.RP_ID || "yamsclub.fr") === "yamsclub.fr" ? SENTRY_PROD : ""),
   ...(E.DEV_ECHO_CODE ? { DEV_ECHO_CODE: E.DEV_ECHO_CODE } : {}), ...(E.NET_SCALE ? { NET_SCALE: E.NET_SCALE } : {}),
   ...(E.NET_ORDER ? { NET_ORDER: E.NET_ORDER } : {}), ...(E.WANTED_DAY ? { WANTED_DAY: E.WANTED_DAY } : {}),
 };

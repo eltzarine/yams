@@ -60,7 +60,7 @@ function d6() { const b = new Uint8Array(1); do crypto.getRandomValues(b); while
 export const dice = n => Array.from({ length: n }, d6);
 
 /* classement en ligne : victoire = meilleur total parmi ceux restés jusqu'au bout (égalité : victoire pour chacun), quitter = défaite.
-   Saison Wanted : une égalité se départage en mort subite (s.msw = place du gagnant), il n'y a plus qu'un gagnant. */
+   Une égalité se départage en mort subite (s.msw = place du gagnant), il n'y a plus qu'un gagnant. */
 export function results(s) {
   const humans = s.p.filter(x => !x.bot), stay = humans.filter(x => !x.left);
   const top = stay.length ? Math.max(...stay.map(x => total(x.sc))) : -1, ab = !!(s.ev && s.ev.abandon);
