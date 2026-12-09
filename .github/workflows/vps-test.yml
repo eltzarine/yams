@@ -82,6 +82,10 @@ jobs:
       # ---- répétition de la migration : seulement si le message du commit contient [import-test] ----
       # Copie (lecture seule) des comptes (base D1 de Cloudflare) et des documents de Firebase vers la base du VPS de test.
       # Firebase et Cloudflare ne sont pas modifiés ; coût Firebase : une lecture par document recopié, une fois.
+      - name: VPS encore en test ? (après la bascule, ce workflow ne touche plus au VPS de production)
+        if: steps.vps.outputs.ok
+        run: |
+          if ssh vps 'grep -qx "DOMAINE=yamsclub.fr" /srv/yams/app/deploy/.env'; then echo "::error::le VPS est en production (yamsclub.fr) : VPS de test arrêté"; exit 1; fi
       - name: Import de test — comptes (D1)
         id: d1
         if: steps.vps.outputs.ok && contains(github.event.head_commit.message, '[import-test]')

@@ -2,9 +2,9 @@ name: Mise en ligne (VPS)
 
 # Après les tests, envoie le code sur le VPS OVH, reconstruit les conteneurs avec les dernières images de base et vérifie que le club répond.
 # Secrets nécessaires (Settings > Secrets and variables > Actions) :
-#   VPS_HOST         adresse du VPS (ex. vps-81a17c7e.vps.ovh.net)
+#   VPS_HOST         adresse du VPS (vps-284d68fa.vps.ovh.net)
 #   VPS_SSH_KEY      clé privée de déploiement (sa clé publique est donnée à deploy/installer.sh)
-#   VPS_KNOWN_HOSTS  empreinte du VPS (ssh-keyscan -t ed25519 <adresse>)
+#   VPS_KNOWN_HOSTS  (facultatif) empreinte du VPS ; sans elle, lue au moment de la connexion
 # Tant que VPS_HOST n'est pas rempli, rien n'est envoyé (les tests tournent quand même).
 # Chaque lundi à 4 h 30 (heure de Paris l'hiver), même sans changement : les images de base (Node, Caddy, Matomo, MariaDB)
 # sont retéléchargées avec leurs correctifs de sécurité, les tests repassent, puis les conteneurs sont reconstruits.
@@ -37,16 +37,23 @@ jobs:
           install -d -m 700 ~/.ssh
           printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          grep -q . ~/.ssh/known_hosts || ssh-keyscan -t ed25519 "$VPS_HOST" > ~/.ssh/known_hosts 2>/dev/null
           printf 'Host vps\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$VPS_HOST" > ~/.ssh/config
-      - name: Code
+      - name: VPS déjà basculé ?
+        id: prod
         if: steps.vps.outputs.ok
+        # avant la bascule (workflow « Bascule vers le VPS »), le VPS est encore en test : rien n'est envoyé
+        run: |
+          if ssh vps 'grep -qx "DOMAINE=yamsclub.fr" /srv/yams/app/deploy/.env'; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::VPS encore en test : lancer « Bascule vers le VPS »."; fi
+      - name: Code
+        if: steps.prod.outputs.ok
         # deploy/.env (secrets du VPS) et les données ne sont jamais touchés
         run: rsync -az --delete --exclude .git --exclude node_modules --exclude tests --exclude donnees --exclude deploy/.env ./ vps:/srv/yams/app/
       - name: Conteneurs
-        if: steps.vps.outputs.ok
+        if: steps.prod.outputs.ok
         run: ssh vps 'set -e; cd /srv/yams/app/deploy && SEMAINE=$(date +%G-%V) docker compose up -d --build --pull always --remove-orphans && docker image prune -f >/dev/null'
       - name: Vérification
-        if: steps.vps.outputs.ok
+        if: steps.prod.outputs.ok
         run: |
           for i in $(seq 1 30); do
             if curl -fsS https://api.yamsclub.fr/sante && curl -fsS -o /dev/null https://yamsclub.fr/; then echo; ok=1; break; fi; sleep 3

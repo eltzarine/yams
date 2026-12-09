@@ -33,53 +33,48 @@ puis `docker compose up -d --build` (https://localhost, certificat local).
 Lancer seulement le serveur en local : `npm ci && STATIC_DIR=.. ORIGINS=http://127.0.0.1:8080 DEV_ECHO_CODE=1 npm start` puis http://127.0.0.1:8080
 (`DEV_ECHO_CODE` renvoie le code de connexion dans la réponse au lieu de l'envoyer par e-mail : jamais en production).
 
-## Préparer (sans toucher à l'appli actuelle)
+## Où on en est (9 déc. 2026)
 
-1. **Domaine** : acheter `yamsclub.fr` chez OVH, puis zone DNS : `A` (et `AAAA`) pour `yamsclub.fr`, `www`, `api`, `stats` vers l'adresse du VPS.
-2. **Clé de déploiement** (sur ton ordinateur) : `ssh-keygen -t ed25519 -f yams-deploy -N ""`.
-3. **VPS** (une fois, en SSH) :
-   ```
-   git clone https://github.com/eltzarine/yams /tmp/yams
-   sudo bash /tmp/yams/deploy/installer.sh "$(cat yams-deploy.pub)"
-   ```
-   (installe Docker, le pare-feu, l'utilisateur `deploy`, et prépare `/srv/yams/app/deploy/.env`)
-4. **Secrets GitHub** (Settings > Secrets and variables > Actions) : `VPS_HOST`, `VPS_SSH_KEY` (contenu de `yams-deploy`),
-   `VPS_KNOWN_HOSTS` (`ssh-keyscan -t ed25519 <adresse du VPS>`).
-5. **Réglages** : dans `/srv/yams/app/deploy/.env`, pour les e-mails : chez Brevo,
-   authentifier le domaine `yamsclub.fr` (enregistrements DNS donnés par Brevo), puis `BREVO_API_KEY` et `MAIL_FROM=club@yamsclub.fr`.
-6. **Matomo** : mettre `STATS_OUVERT=oui` dans le `.env` (`docker compose up -d`), puis terminer l'installation sur https://stats.yamsclub.fr (serveur de base `mariadb`, utilisateur `matomo`, mot de passe `MATOMO_DB_PASSWORD` du `.env`), site n° 1 « Yam's Club »,
-   anonymisation des IP (2 octets), dimensions de visite n° 1 `mode_appli` et n° 2 `role`.
-7. **Essai** : Actions > « Mise en ligne (VPS) » > Run workflow sur la branche : le site part sur yamsclub.fr avec une base vide,
-   pour essayer sans rien changer à l'appli actuelle.
+- Le VPS du club (`vps-284d68fa.vps.ovh.net`, 51.178.30.6, Gravelines) est installé **en test** : https://test.yamsclub.fr,
+  `api.test`, `stats.test` (Matomo installé). `.env` du VPS : `DOMAINE=test.yamsclub.fr`.
+- Le vrai club tourne encore sur GitHub Pages (yamsclub.fr) + Firebase + Worker Cloudflare.
+- `.github/workflows/vps-test.yml` : chaque push sur la branche de cette pull request réinstalle et met à jour le VPS de test
+  (installer.sh, code, secrets Brevo, conteneurs, Matomo, audit de sécurité 58 contrôles, scan des images). Un commit dont le message
+  contient `[import-test]` répète la migration (comptes D1 + documents Firebase, en lecture seule) dans la base de test.
+  Ce workflow s'arrête de lui-même dès que le VPS est en production.
+- Secrets GitHub utilisés : `VPS_HOST`, `VPS_SSH_KEY` (clé « yamsclub-deploy », utilisateurs `ubuntu` puis `deploy`), `BREVO_API_KEY`,
+  `MAIL_FROM`, `FIREBASE_SERVICE_ACCOUNT`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. L'empreinte SSH du VPS est lue à la connexion.
 
-## Basculer (un soir calme, ~30 min)
+## Basculer (heures creuses, 4 h – 7 h, ~30 min ; éviter 5 h : mises à jour du VPS)
 
-1. Monter `VERSION` dans `sw.js` (les téléphones prennent la nouvelle version).
-2. Settings > Pages > Source : « GitHub Actions » (l'ancienne adresse ne sert plus qu'à rediriger).
-3. Recopier les données (l'appli actuelle continue de tourner pendant ce temps) :
-   ```
-   npx wrangler d1 execute yams-auth --remote --json --command "SELECT uid,email,pseudo,pseudo_norm,created FROM users" > comptes.json
-   scp comptes.json deploy@<vps>:/tmp/
-   ssh deploy@<vps>
-   cd /srv/yams/app/deploy && docker compose stop serveur
-   docker compose run --rm -v /tmp/comptes.json:/tmp/comptes.json:ro -e COMPTES=/tmp/comptes.json -e FIREBASE_SERVICE_ACCOUNT='…' \
-     serveur node --disable-warning=ExperimentalWarning scripts/importer.mjs      # -e ESSAI=1 d'abord pour compter
-   docker compose start serveur && rm /tmp/comptes.json
-   ```
-4. Fusionner la pull request : tests, serveur, site, puis redirection de l'ancienne adresse.
-5. Vérifier : https://yamsclub.fr, connexion par code, une partie classique par QR code, une partie en ligne, le classement de Noël.
+La veille : baisser à 300 s le TTL des enregistrements `yamsclub.fr` (A, AAAA) et `www` (CNAME), pour que le changement passe en 5 min.
+
+1. **DNS** (OVH, zone `yamsclub.fr`) — ne toucher ni à `test`, `api.test`, `stats.test`, `www.test`, ni aux MX, SPF, DKIM, DMARC, Brevo :
+   - `yamsclub.fr` : remplacer les 4 `A` GitHub (185.199.108–111.153) par **un** `A 51.178.30.6`, supprimer les 4 `AAAA` GitHub (2606:50c0:800x::153) ;
+   - `www` : remplacer le `CNAME eltzarine.github.io.` par `A 51.178.30.6` ;
+   - ajouter `api` et `stats` : `A 51.178.30.6` ; TTL 300 partout ; puis rafraîchir la zone.
+2. **Fusionner la pull request** dans `main` : les tests passent, `pages.yml` met l'ancienne adresse en simple redirection.
+   `deploy.yml` ne touche pas au VPS tant qu'il est en test.
+3. **Actions > « Bascule vers le VPS » > Run workflow**, taper `BASCULE`. Le workflow vérifie les DNS, met la base de test de côté
+   (`/srv/yams/sauvegardes/test-avant-bascule-*.db`), passe `DOMAINE=yamsclub.fr`, recopie comptes et documents (Firebase et D1 en lecture seule),
+   reconstruit les conteneurs (certificats Let's Encrypt de yamsclub.fr, www, api, stats), règle Matomo et vérifie que tout répond.
+4. **Vérifier** : https://yamsclub.fr, connexion par code (e-mail de do-not-reply@yamsclub.fr), une partie classique par QR code,
+   une partie en ligne, le classement de Noël, https://stats.yamsclub.fr.
+5. Dans GitHub > Settings > Pages : retirer le domaine `yamsclub.fr` (eltzarine.github.io/yams redirige alors via la page de `pages.yml`).
+
+**Revenir en arrière** (si ça ne marche pas) : remettre les DNS de l'étape 1 comme avant ; l'ancien site tourne toujours sur Firebase.
+Ce qui a été joué sur le VPS entre-temps n'est pas recopié dans Firebase.
 
 Pour les joueurs : les comptes, pseudos, avatars, parties et classements sont repris. Chacun se reconnecte **une fois** par code
-(Face ID est lié à l'ancienne adresse : à réactiver dans le volet Compte). L'appli installée à l'ancienne adresse s'ouvre sur yamsclub.fr d'elle-même ;
-la réinstaller depuis yamsclub.fr pour avoir la nouvelle icône.
+(Face ID est à réactiver dans le volet Compte). Les données restées sur eltzarine.github.io sont rattrapées par `recup.html` (v172).
 
 Après une semaine sans souci : supprimer le Worker Cloudflare et la base D1, passer Firebase en lecture seule puis le supprimer,
-retirer les secrets `CLOUDFLARE_*`, `FIREBASE_SERVICE_ACCOUNT`, `BREVO_API_KEY`, `MAIL_FROM` de GitHub.
+retirer les secrets `CLOUDFLARE_*` et `FIREBASE_SERVICE_ACCOUNT` de GitHub, supprimer `vps-test.yml` et les enregistrements DNS `*.test`.
 
 ## Mises à jour automatiques
 
 - **Système du VPS** (Ubuntu, Docker) : correctifs de sécurité installés chaque nuit, redémarrage à 4 h si besoin (réglé par `installer.sh`).
-- **Images des conteneurs** (Node, Caddy, Matomo, MariaDB) : retéléchargées chaque lundi à 4 h 30 par `deploy.yml`, tests compris.
+- **Images des conteneurs** (Node, Caddy, Matomo, MariaDB) : retéléchargées chaque lundi à 4 h 30 par `deploy.yml`, tests compris (après la bascule).
   Les versions majeures restent fixées (`node:22`, `caddy:2`, `matomo:5`, `mariadb:11`) : on les change à la main, après essai.
 - **Le code du club** : à chaque push sur `main`, après les tests.
 
