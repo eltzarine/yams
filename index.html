@@ -1146,6 +1146,7 @@ body:has(#splash:not(.hide)) .backdrop{z-index:60}body:has(#splash:not(.hide)) .
 /* même espace (14 px) entre tous les blocs de l'accueil ; en-tête fixe en haut, logo plus grand */
 header{position:sticky;top:0;z-index:9;margin-bottom:14px}
 thead th{top:calc(var(--hdrh,env(safe-area-inset-top,0px)) + var(--updh,0px))!important} /* sous l'en-tête fixe */
+.sheet thead th{top:0!important} /* dans un volet : collé au haut du volet, pas sous l’en-tête de l’accueil */
 header h1.brand img{height:clamp(56px,16vw,68px)}
 .sbar,.keep,.noelbox{margin-bottom:14px}
 .storywrap .storybox{margin-top:14px}
@@ -2398,7 +2399,7 @@ function openPastSheet(g){
   const cells=i=>P.map(x=>`<td class="cell ${x.v[i]===0?"zero":""}">${x.v[i]}</td>`).join("");
   openSheet(`<div class="hv">${CLOSE}<button class="back" id="hvBack">← ${ui.rankMode?"Classement":"Saison"}</button>
     <h3 id="sheetTitle">${TROPHY_ICON} ${nm(g.winner)} · ${g.top}</h3><div class="sub">${esc(ui.rankMode?fmtMonth(g.date):fmtDate(g.date))}</div>
-    ${boardHTML(P.map((x,p)=>`<th scope="col" class="${tot[p].total===best?"lead":""}">${nm(x.n)}</th>`).join(""),UPPER.map((_,i)=>cells(i)),LOWER.map((_,i)=>cells(i+6)),tot,t=>t.prime?`<td class="got">+${t.prime}</td>`:`<td>–</td>`,"${PRW()}")}</div>`,
+    ${boardHTML(P.map((x,p)=>`<th scope="col" class="${tot[p].total===best?"lead":""}">${nm(x.n)}</th>`).join(""),UPPER.map((_,i)=>cells(i)),LOWER.map((_,i)=>cells(i+6)),tot,t=>t.prime?`<td class="got">+${t.prime}</td>`:`<td>–</td>`,PRW())}</div>`,
   sh=>{sh.querySelector("#hvBack").onclick=openHist;sh.scrollTop=0});
   ui.sheet="histview";
 }
