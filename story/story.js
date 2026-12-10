@@ -1366,7 +1366,7 @@ const logSys=t=>logPush({sys:t});
 function logPaint(){const h=NET.log.map(e=>e.sys?`<div class="rl sys">${E(e.sys)}</div>`
     :`<div class="rl${e.me?" me":""}">${avSvg(e.av,18,e.ps)}<span><b>${E(e.me?"Toi":e.ps)}</b>${e.c>=0?`<i class="c${e.c}">${REACTS[e.c][0]}</i>`:""}<br>${E(e.t)}</span></div>`).join("");
   document.querySelectorAll(".rlog").forEach(l=>{if(l.offsetParent===null){l.innerHTML=h;delete l.dataset.seen;return}
-    const end=l.scrollHeight-l.scrollTop-l.clientHeight<40;l.innerHTML=h;if(end||!l.dataset.seen){l.scrollTop=l.scrollHeight;l.dataset.seen=1}})}
+    const end=l.scrollHeight-l.scrollTop-l.clientHeight<40;l.innerHTML=h;if(end||!l.dataset.seen){l.scrollTop=l.scrollHeight;l.dataset.seen=1;requestAnimationFrame(()=>{l.scrollTop=l.scrollHeight})}})}
 function logReset(){NET.log=[];document.querySelectorAll(".rlog").forEach(l=>{l.innerHTML="";delete l.dataset.seen})}
 /* la touche n'apparaît que face à au moins un autre vrai joueur encore dans la partie */
 function reactKey(on){const s=NET.s,show=!!(on!==false&&NET.open&&s&&s.p.some((p,i)=>i!==NET.me&&!p.bot&&!p.left)),pn=$("#sRPanel");$("#sRKey").hidden=!show;
