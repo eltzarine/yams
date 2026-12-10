@@ -27,6 +27,14 @@
 	# hors production (test.yamsclub.fr…) : noindex, nofollow (fichier écrit par le Dockerfile selon DOMAINE)
 	import /etc/caddy/robots.caddy
 	file_server
+	# page introuvable : vraie réponse 404 (pas de « soft 404 » pour les moteurs), page non indexée
+	handle_errors {
+		@introuvable expression {err.status_code} == 404
+		rewrite @introuvable /404.html
+		file_server {
+			status {err.status_code}
+		}
+	}
 }
 
 www.{$DOMAINE:yamsclub.fr} {

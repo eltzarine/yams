@@ -170,8 +170,12 @@ if(window.YAMS_WANTED)document.documentElement.classList.add("wanted");
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Yam’s Club : jeu de Yams en ligne, feuille de score, classement et boss">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Yam’s Club","url":"https://yamsclub.fr/","applicationCategory":"GameApplication","inLanguage":"fr","description":"Joue au Yams en ligne avec tes potes : feuille de score, classement du club et boss à affronter."}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://yamsclub.fr/#organisation","name":"Yam’s Club","url":"https://yamsclub.fr/","logo":"https://yamsclub.fr/icons/icon-512.png"},{"@type":"WebSite","@id":"https://yamsclub.fr/#site","url":"https://yamsclub.fr/","name":"Yam’s Club","inLanguage":"fr","publisher":{"@id":"https://yamsclub.fr/#organisation"}},{"@type":"WebApplication","name":"Yam’s Club","url":"https://yamsclub.fr/","applicationCategory":"GameApplication","operatingSystem":"Tous (navigateur web, installable)","browserRequirements":"JavaScript","inLanguage":"fr","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"image":"https://yamsclub.fr/og-club.jpg","description":"Joue au Yams en ligne avec tes potes : feuille de score, classement du club et boss à affronter.","publisher":{"@id":"https://yamsclub.fr/#organisation"}}]}</script>
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Yam’s Club : jeu de Yams en ligne entre potes">
+<meta name="twitter:description" content="Joue au Yams en ligne avec tes potes : feuille de score, classement du club et boss à affronter. Lance les dés et rejoins le Yam’s Club !">
+<meta name="twitter:image" content="https://yamsclub.fr/og-club.jpg">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <script>/* appli installée ouvrant un lien partagé (« J'ai battu Nico », « Bruno m'a mis une raclée »…) : on revient à l'accueil */{const m=location.pathname.match(/\/(nico|bruno)(-gagne)?\/(index\.html)?$/);if(m)location.replace("../?utm_source=partage&utm_medium=social&utm_campaign="+(m[2]?"defaite_":"battu_")+m[1])}</script>
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://api.yamsclub.fr" crossorigin>
@@ -1317,6 +1321,16 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
 </style>
 </head>
 <body>
+<main id="presentation" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">
+  <!-- Contenu lisible par les moteurs de recherche et les lecteurs d'écran : l'appli se dessine ensuite en JavaScript. -->
+  <h2>Le jeu de Yams en ligne du Yam’s Club</h2>
+  <p>Le Yam’s Club est un jeu de Yams gratuit, en français, qui se joue dans le navigateur ou installé sur l’écran d’accueil du téléphone. Lance les cinq dés jusqu’à trois fois, garde ceux qui te plaisent et remplis ta feuille de score : brelan, carré, full, petite et grande suite, Yams et chance.</p>
+  <h2>Jouer seul, à plusieurs ou en ligne</h2>
+  <p>Joue une partie classique à tour de rôle sur le même téléphone, affronte l’ordinateur, ou rejoins tes potes dans une salle en ligne avec un simple code. Crée un compte pour garder ton pseudo, ton avatar et tes statistiques.</p>
+  <h2>Classement du club et saisons</h2>
+  <p>Chaque mois, le classement du club désigne les meilleurs joueurs. Des saisons à thème, avec des boss à battre, des défis et des récompenses, renouvellent le jeu.</p>
+  <nav aria-label="Informations légales"><a href="/mentions-legales/">Mentions légales</a> · <a href="/cgu/">Conditions d’utilisation</a> · <a href="/donnees-personnelles/">Données personnelles</a></nav>
+</main>
 <div class="updbar" id="updateBanner" role="status" aria-live="polite" hidden>
   <div class="updbar-in">
     <span class="updbar-dot" aria-hidden="true"></span>
