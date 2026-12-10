@@ -71,11 +71,12 @@ function body(d, style, c, skin) {
     d.rect(7, 19, 14, 19, dk); d.px(7, 19, g); d.px(14, 19, g);              // col mao, liseré
     d.rect(8, 20, 13, 20, g); d.rect(10, 20, 11, 20, shade(g, 0.7)); d.rect(9, 21, 12, 21, g); // brandebourgs, nœud au milieu
   }
-  if (style === 'blouse') {                                    // blouse blanche en voile, décolleté, ras-de-cou noir et rangs de perles
-    const w = '#f4f1ee', ws = '#d9d4d0';
-    d.rect(2, 19, 21, 19, w); d.rect(1, 20, 20, 20, w); d.rect(0, 21, 21, 21, w);
-    d.rect(7, 19, 14, 19, skin[0]); d.rect(8, 20, 13, 20, skin[0]); d.rect(9, 21, 12, 21, skin[0]);
-    d.px(7, 20, ws); d.px(14, 20, ws); d.px(8, 21, ws); d.px(13, 21, ws); d.px(4, 20, ws); d.px(17, 20, ws);
+  if (style === 'blouse') {                                    // épaules nues, bretelles de voile blanc, ras-de-cou noir et rangs de perles
+    const w = '#f4f1ee', ws = '#d9d4d0', sk = skin[0];
+    d.rect(2, 19, 19, 19, sk); d.rect(1, 20, 20, 20, sk); d.rect(0, 21, 21, 21, sk);
+    d.rect(5, 19, 7, 21, w); d.rect(14, 19, 16, 21, w); d.rect(4, 20, 4, 21, w); d.rect(17, 20, 17, 21, w);   // bretelles larges
+    d.px(5, 19, ws); d.px(16, 19, ws); d.px(7, 21, ws); d.px(14, 21, ws); d.px(4, 21, ws); d.px(17, 21, ws);
+    d.px(1, 20, skin[1]); d.px(2, 21, skin[1]); d.px(3, 20, '#6a6a76'); d.px(2, 20, '#6a6a76'); d.px(1, 21, '#6a6a76'); // tatouage sur l'épaule
     d.rect(7, 18, 14, 18, '#17141a'); d.px(10, 18, '#9a9aa8'); d.px(11, 18, '#9a9aa8');     // ras-de-cou noir, lune
     const p = '#fbf6ee', pk = '#e8c9c4';
     for (const [x, y] of [[8, 19], [9, 19], [10, 19], [11, 19], [12, 19], [13, 19], [8, 20], [9, 20], [11, 20], [12, 20], [10, 21], [11, 21]]) d.px(x, y, (x + y) % 3 ? p : pk);
