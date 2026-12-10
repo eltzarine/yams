@@ -78,9 +78,10 @@ function body(d, style, c, skin) {
     d.px(5, 19, ws); d.px(16, 19, ws); d.px(7, 21, ws); d.px(14, 21, ws); d.px(4, 21, ws); d.px(17, 21, ws);
     d.px(1, 20, skin[1]); d.px(2, 21, skin[1]); d.px(3, 20, '#6a6a76'); d.px(2, 20, '#6a6a76'); d.px(1, 21, '#6a6a76'); // tatouage sur l'épaule
     d.rect(7, 18, 14, 18, '#17141a'); d.px(10, 18, '#9a9aa8'); d.px(11, 18, '#9a9aa8');     // ras-de-cou noir, lune
-    const p = '#fbf6ee', pk = '#e8c9c4';
-    for (const [x, y] of [[8, 19], [9, 19], [10, 19], [11, 19], [12, 19], [13, 19], [8, 20], [9, 20], [11, 20], [12, 20], [10, 21], [11, 21]]) d.px(x, y, (x + y) % 3 ? p : pk);
-    d.px(10, 20, '#9a9aa8');
+    const bk = '#17141a', gr = '#4a4652';                          // collier noir : second rang de perles noires sous le ras-de-cou
+    d.rect(8, 19, 13, 19, bk); for (const x of [9, 11, 13]) d.px(x, 19, gr);
+    const tt = '#3a3640';                                          // tatouage entre les seins : deux cornes qui se rejoignent, pointe rouge
+    d.px(9, 20, tt); d.px(12, 20, tt); d.px(10, 21, tt); d.px(11, 21, tt); d.px(10, 20, '#8a2a2a'); d.px(11, 20, tt);
   }
   if (style === 'debardeur') {
     d.rect(2, 19, 5, 19, skin[0]); d.rect(16, 19, 19, 19, skin[0]); d.rect(1, 20, 4, 21, skin[0]); d.rect(17, 20, 20, 21, skin[0]);
