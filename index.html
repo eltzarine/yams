@@ -1141,6 +1141,8 @@ body:has(#splash:not(.hide)) .backdrop{z-index:60}body:has(#splash:not(.hide)) .
 /* même espace (14 px) entre tous les blocs de l'accueil ; en-tête fixe en haut, logo plus grand */
 header{position:sticky;top:0;z-index:9;margin-bottom:14px}
 thead th{top:calc(var(--hdrh,env(safe-area-inset-top,0px)) + var(--updh,0px))!important} /* sous l'en-tête fixe */
+.sheet thead th{top:-16px!important} /* dans un volet : collé au bord haut du volet (le décalage annule son padding de 16 px, sinon les lignes se voient au-dessus) */
+.sheet:has(.scroller) .x{position:static} /* avec un tableau : la croix défile avec le volet, on remonte pour fermer */
 header h1.brand img{height:clamp(56px,16vw,68px)}
 .sbar,.keep,.noelbox{margin-bottom:14px}
 .storywrap .storybox{margin-top:14px}
@@ -1296,6 +1298,7 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
 .wrap.duo~#turn .tcard{margin:0;min-height:var(--th,0px);box-sizing:border-box}
 /* volets : panneau latéral à droite */
 .sheet{left:auto;right:0;top:0;bottom:0;width:460px;max-width:460px;max-height:none;margin:0;border-radius:0;padding:28px 24px;transform:translateX(105%);box-shadow:-12px 0 28px rgba(0,0,0,.35)}
+.sheet thead th{top:-28px!important}
 .sheet.arc{border-top:0;border-left:2px solid var(--brass)}
 /* « Rejoindre une partie » : le volet se pose sur le bloc du milieu du menu (position posée par openJoin) */
 .sheet.mid{left:var(--ml);right:auto;top:var(--mt);bottom:24px;width:var(--mw);max-width:none;border-radius:var(--r-l);border:1px solid var(--line);padding:18px;transform:none;opacity:0;transition:opacity .15s;box-shadow:none}
@@ -2155,7 +2158,7 @@ window.showRage=showRage;
    « Touche pour le son » relance l'animation avec la musique. */
 const rageMus={buf:{},src:[],
   get(n){if(this.buf[n])return Promise.resolve(this.buf[n]);const a=audioCtx();if(!a)return Promise.reject();
-    return fetch("story/musique/noel-horreur/"+n+".mp3").then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>a.decodeAudioData(b,ok,ko))).then(x=>this.buf[n]=x)},
+    return fetch("story/musique/noel-horreur/"+n+".mp3").then(r=>{if(!r.ok)throw new Error("son "+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,ko)=>{const p=a.decodeAudioData(b,ok,ko);if(p&&p.catch)p.catch(()=>{})})).then(x=>this.buf[n]=x)},
   play(n,vol,loop,fade){const a=audioCtx();if(!a||!this.buf[n])return null;const s=a.createBufferSource(),g=a.createGain(),t=a.currentTime;s.buffer=this.buf[n];
     if(loop){s.loop=true;s.loopStart=1;s.loopEnd=31}g.gain.setValueAtTime(fade?.0001:vol,t);if(fade)g.gain.exponentialRampToValueAtTime(vol,t+fade);
     s.connect(g).connect(a.destination);s.start(t,loop?1:0);const h={s,g};this.src.push(h);return h},
@@ -2393,7 +2396,7 @@ function openPastSheet(g){
   const cells=i=>P.map(x=>`<td class="cell ${x.v[i]===0?"zero":""}">${x.v[i]}</td>`).join("");
   openSheet(`<div class="hv">${CLOSE}<button class="back" id="hvBack">← ${ui.rankMode?"Classement":"Saison"}</button>
     <h3 id="sheetTitle">${TROPHY_ICON} ${nm(g.winner)} · ${g.top}</h3><div class="sub">${esc(ui.rankMode?fmtMonth(g.date):fmtDate(g.date))}</div>
-    ${boardHTML(P.map((x,p)=>`<th scope="col" class="${tot[p].total===best?"lead":""}">${nm(x.n)}</th>`).join(""),UPPER.map((_,i)=>cells(i)),LOWER.map((_,i)=>cells(i+6)),tot,t=>t.prime?`<td class="got">+${t.prime}</td>`:`<td>–</td>`,"${PRW()}")}</div>`,
+    ${boardHTML(P.map((x,p)=>`<th scope="col" class="${tot[p].total===best?"lead":""}">${nm(x.n)}</th>`).join(""),UPPER.map((_,i)=>cells(i)),LOWER.map((_,i)=>cells(i+6)),tot,t=>t.prime?`<td class="got">+${t.prime}</td>`:`<td>–</td>`,PRW())}</div>`,
   sh=>{sh.querySelector("#hvBack").onclick=openHist;sh.scrollTop=0});
   ui.sheet="histview";
 }
@@ -3211,8 +3214,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
      Respecte le mode silencieux de l'iPhone. */
   const SKEY="yamsSon";let actx=null,master=null,lastAny=0;const BUF={felt:[],click:[]};
   const soundOn=()=>{try{return localStorage.getItem(SKEY)!=="0"}catch(e){return true}};
-  const loadSounds=a=>{const get=(list,name,n)=>{for(let i=1;i<=n;i++)fetch(base.pathname+`dice/sounds/${name}${i}.mp3`).then(r=>r.arrayBuffer())
-      .then(b=>new Promise((ok,ko)=>a.decodeAudioData(b,ok,ko))).then(x=>list.push(x)).catch(()=>{})};
+  const loadSounds=a=>{const get=(list,name,n)=>{for(let i=1;i<=n;i++)fetch(base.pathname+`dice/sounds/${name}${i}.mp3`).then(r=>{if(!r.ok)throw new Error("son "+r.status);return r.arrayBuffer()})
+      .then(b=>new Promise((ok,ko)=>{const p=a.decodeAudioData(b,ok,ko);if(p&&p.catch)p.catch(()=>{})})).then(x=>list.push(x)).catch(()=>{})};
     get(BUF.felt,"surface_felt",7);get(BUF.click,"dicehit_plastic",5)};
   const audio=()=>{if(!soundOn())return null;
     if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;

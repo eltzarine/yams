@@ -438,9 +438,9 @@ function ctx(){
     try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}
     actx=new AC();master=actx.createGain();master.gain.value=.85;master.connect(actx.destination);
     const base=new URL(".",location.href).pathname;
-    const get=(list,name,n)=>{for(let i=1;i<=n;i++)fetch(base+`dice/sounds/${name}${i}.mp3`).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>actx.decodeAudioData(b,ok,ko))).then(x=>list.push(x)).catch(()=>{})};
+    const get=(list,name,n)=>{for(let i=1;i<=n;i++)fetch(base+`dice/sounds/${name}${i}.mp3`).then(r=>{if(!r.ok)throw new Error("son "+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,ko)=>{const p=actx.decodeAudioData(b,ok,ko);if(p&&p.catch)p.catch(()=>{})})).then(x=>list.push(x)).catch(()=>{})};
     if(!BUF.felt.length){get(BUF.felt,"surface_felt",7);get(BUF.click,"dicehit_plastic",5)}
-    [["rf","ready-fight"],["yt","your-turn"]].forEach(([n,f])=>{if(!BUF[n].length)fetch(base+`story/voix/${f}.mp3`).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>actx.decodeAudioData(b,ok,ko))).then(x=>BUF[n].push(x)).catch(()=>{})});
+    [["rf","ready-fight"],["yt","your-turn"]].forEach(([n,f])=>{if(!BUF[n].length)fetch(base+`story/voix/${f}.mp3`).then(r=>{if(!r.ok)throw new Error("son "+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,ko)=>{const p=actx.decodeAudioData(b,ok,ko);if(p&&p.catch)p.catch(()=>{})})).then(x=>BUF[n].push(x)).catch(()=>{})});
     mbus=actx.createGain();mbus.connect(actx.destination);
     noiseBuf=actx.createBuffer(1,actx.sampleRate*.6,actx.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   if(actx.state!=="running")actx.resume().catch(()=>{});return actx}
@@ -459,7 +459,7 @@ const mus={cur:null,want:null,pos:0,
   /* saison Wanted (salle Wanted, ou saison/aperçu ouvert sur ce téléphone) : guitare twang et sifflet, dans musique/western/ */
   key(n){if(CH===4&&(NET.s&&NET.s.w||window.Wanted&&Wanted.on()))return"western/"+n;if(CH===3&&rage())return"noel-horreur/"+n; /* colosse : Noël d'horreur */const c=CH===4?({eglise:2,noel:3}[NET.s&&NET.s.stage]||1):CH;return(c===2?"eglise/":c===3?"noel/":"")+n},
   load(){const base=new URL(".",location.href).pathname;["entree","match","victoire","defaite"].forEach(n=>{const k=this.key(n);if(MBUF[k]||MBUF[k]===0)return;MBUF[k]=0;
-    fetch(base+`story/musique/${k}.mp3`).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,ko)=>ctx().decodeAudioData(b,ok,ko))).then(x=>{MBUF[k]=x;if(mus.want===n&&!mus.cur&&mus.key(n)===k)mus.play(n)}).catch(()=>{delete MBUF[k]})})},
+    fetch(base+`story/musique/${k}.mp3`).then(r=>{if(!r.ok)throw new Error("son "+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,ko)=>{const p=ctx().decodeAudioData(b,ok,ko);if(p&&p.catch)p.catch(()=>{})})).then(x=>{MBUF[k]=x;if(mus.want===n&&!mus.cur&&mus.key(n)===k)mus.play(n)}).catch(()=>{delete MBUF[k]})})},
   vol:{entree:.42,match:.2,victoire:.42,defaite:.42},
   play(n,fadeIn){this.want=n;this.stop(.25,true);if(!musicOn()||root.hidden)return;const a=ctx(),b=MBUF[this.key(n)];if(!a||!b)return this.load();
     const s=a.createBufferSource(),g=a.createGain();s.buffer=b;const t=a.currentTime,v=this.vol[n];
