@@ -92,7 +92,7 @@ function body(d, style, c, skin) {
     d.rect(1, 21, 21, 21, bd); d.rect(9, 21, 12, 21, skin[0]); d.px(9, 21, skin[1]); d.px(12, 21, skin[1]);
   }
   if (style === 'veste') {                                     // veste zippée à col montant (couleur de la tenue), zip au milieu
-    d.rect(5, 18, 7, 19, dk); d.rect(14, 18, 16, 19, dk); d.rect(8, 19, 13, 19, skin[1]); d.rect(8, 20, 13, 21, dk);
+    d.rect(5, 18, 7, 19, dk); d.rect(14, 18, 16, 19, dk); d.rect(8, 19, 13, 19, dk); d.rect(8, 20, 13, 21, dk);
     d.rect(10, 20, 11, 21, shade(c, 1.25)); d.rect(10, 19, 11, 19, dk); d.px(10, 20, '#b8b8c0'); d.px(11, 21, '#b8b8c0');
     d.rect(3, 21, 4, 21, dk); d.rect(17, 21, 18, 21, dk);
   }
@@ -190,7 +190,7 @@ function beard(d, style, c) {
     const P = (x, y) => d.px(x, y, c);
     for (let y = 12; y <= 15; y++) { const [a, b] = HEAD_ROWS[y] || [3, 18]; for (let x = a; x <= a + (y >= 14 ? 3 : 2); x++) P(x, y); for (let x = b - (y >= 14 ? 3 : 2); x <= b; x++) P(x, y); }
     d.rect(7, 14, 14, 14, c); d.rect(6, 15, 8, 15, c); d.rect(13, 15, 15, 15, c);                  // moustache, au-dessus de la bouche
-    for (let x = 5; x <= 16; x++) P(x, 16); for (let x = 6; x <= 15; x++) P(x, 17);
+    for (let x = 5; x <= 16; x++) P(x, 16); for (let x = 5; x <= 16; x++) P(x, 17);
     for (let x = 7; x <= 14; x++) P(x, 18); for (let x = 9; x <= 12; x++) P(x, 19); d.rect(10, 20, 11, 20, dk);
     for (let x = 4; x <= 5; x++) P(x, 16); for (let x = 16; x <= 17; x++) P(x, 16);
   }
