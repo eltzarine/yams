@@ -1,5 +1,5 @@
 /* Yam's Club — service worker (installation + hors connexion) */
-const VERSION = "yams-v175";
+const VERSION = "yams-v176";
 const SHELL = [
   "./",
   "./index.html",
@@ -108,6 +108,8 @@ self.addEventListener("fetch", event => {
 
   // Page : toujours la version installée ; la nouvelle n'arrive qu'en touchant « Mettre à jour »
   if (req.mode === "navigate") {
+    // pages légales : vraies pages du site, pas l'appli
+    if (/\/(mentions-legales|donnees-personnelles|cgu)\/?$/.test(url.pathname)) return;
     event.respondWith(
       caches.open(VERSION).then(c => c.match("./index.html")).then(hit => hit || fetch(req))
     );

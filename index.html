@@ -510,6 +510,8 @@ html:has(#splash:not(.hide)),html:has(#splash:not(.hide)) body{overflow:hidden;o
 .splash .play:active{transform:scale(.97)}
 .splash .foot{position:absolute;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:0 16px}
 .splash .foot .credit{position:static;margin:0}
+.splash .foot .legal{flex-basis:100%;text-align:center;margin:0;font-size:12px;opacity:.7}
+.splash .foot .legal a{color:inherit}
 .splash .install{border:1.5px solid rgba(255,255,255,.4);border-radius:var(--r-pill);background:transparent;color:var(--felt-ink);font-weight:600;font-size:14px;height:32px;padding:0 12px;gap:6px;display:inline-flex;align-items:center;gap:8px;animation:fadeup .6s 1.2s both}
 .splash .install svg{width:15px;height:15px;filter:none}
 .splash .install:active{transform:scale(.97)}
@@ -1357,7 +1359,8 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
   <div class="ihelp" id="ihelp" role="dialog" aria-label="Installer l’appli" hidden></div>
   <div class="foot">
     <button class="install" id="btnInstall" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Installer l’appli</button>
-    <p class="credit">by <b>César</b> · XVI 2026</p>
+    <p class="credit">© 2026 Peartree.fr</p>
+    <p class="legal"><a href="mentions-legales/" target="_blank" rel="noopener">Mentions légales</a> · <a href="donnees-personnelles/" target="_blank" rel="noopener">Données personnelles</a> · <a href="cgu/" target="_blank" rel="noopener">CGU</a></p>
   </div>
 </div>
 <div class="wrap" id="app"></div>
@@ -3841,9 +3844,10 @@ function openPrivacy(back){
     <div class="priv">
       <p><b>Ce qu’on garde.</b> Ton adresse e-mail (pour t’envoyer les codes), ton pseudo et, si tu l’actives, la clé publique de ${BIO_T}. Ton visage et ton empreinte ne quittent jamais ton téléphone.</p>
       <p><b>Qui les voit.</b> Ton pseudo est visible des autres joueurs. Ton e-mail reste privé : il n’est ni affiché, ni partagé, ni revendu.</p>
-      <p><b>Où.</b> Les e-mails et clés sont stockés chez Cloudflare, les e-mails partent par Brevo, le pseudo et les parties sont chez Google Firebase. Des statistiques de visite anonymes passent par Google Analytics.</p>
+      <p><b>Où.</b> Sur le serveur du club, hébergé par OVH en France. Les e-mails de code partent par Brevo. Les statistiques de visite sont anonymes, sans cookie, et restent sur notre serveur.</p>
       <p><b>Combien de temps.</b> Tant que ton compte existe. Les codes sont effacés au bout de 15 minutes.</p>
       <p><b>Tes droits.</b> Tu peux supprimer ton compte à tout moment depuis « Mon compte ».${window.YAMS_CONTACT?` Pour toute question : ${esc(window.YAMS_CONTACT)}.`:""}</p>
+      <p><a href="donnees-personnelles/" target="_blank" rel="noopener">Page complète</a> · <a href="mentions-legales/" target="_blank" rel="noopener">Mentions légales</a> · <a href="cgu/" target="_blank" rel="noopener">CGU</a></p>
     </div>
     <button class="primary" id="privOk">Compris</button>`,
   sh=>{sh.querySelector("#privOk").onclick=()=>back?back():closeSheet()});
