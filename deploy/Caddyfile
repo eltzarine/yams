@@ -70,3 +70,20 @@ stats.{$DOMAINE:yamsclub.fr} {
 	respond @ferme "Statistiques fermées" 403
 	reverse_proxy matomo:80
 }
+
+# ---- hors club : l'invitation du réveillon (dépôt privé eltzarine/reveillon-peartree) ----
+# Son conteneur « reveillon » tourne à côté du club (/srv/reveillon/app) et rejoint le réseau interne du Yam's.
+# Tant qu'il n'est pas lancé, cette adresse répond 502 ; le club n'est pas concerné.
+reveillon.peartree.fr {
+	encode zstd gzip
+	header {
+		-Server
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options nosniff
+		Strict-Transport-Security "max-age=31536000"
+	}
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy reveillon:8080
+}

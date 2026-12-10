@@ -1,0 +1,56 @@
+name: Réveillon (installation sur le VPS)
+
+# L'invitation du réveillon (https://reveillon.peartree.fr) vit dans un dépôt privé, eltzarine/reveillon-peartree,
+# et tourne dans son propre conteneur à côté du club. Ce workflow, lancé à la main, l'installe sur le VPS :
+#   1. crée /srv/reveillon et une clé SSH propre au VPS (elle n'en sort jamais) ; sa partie publique s'affiche ici :
+#      il faut l'autoriser en lecture seule sur le dépôt privé (Settings > Deploy keys), puis relancer ce workflow ;
+#   2. copie la branche « production » du dépôt privé et lance son installateur (mise à jour automatique ensuite :
+#      le VPS regarde cette branche toutes les deux minutes, ce workflow n'a plus à tourner).
+# Rien de secret n'est écrit dans ce journal (dépôt public) : seulement la clé publique.
+on:
+  workflow_dispatch:
+
+concurrency: reveillon
+
+jobs:
+  reveillon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: { VPS_HOST: "${{ secrets.VPS_HOST }}" }
+    steps:
+      - name: Clé SSH
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          grep -q . ~/.ssh/known_hosts || ssh-keyscan -t ed25519 "$VPS_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host vps\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\nHost vpsroot\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$VPS_HOST" "$VPS_HOST" > ~/.ssh/config
+      - name: Dossier et git
+        run: ssh vpsroot 'command -v git >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq git >/dev/null; sudo install -d -o deploy -g deploy /srv/reveillon'
+      - name: Clé de lecture du dépôt privé et première copie
+        id: copie
+        run: |
+          ssh vps 'bash -s' <<'S'
+          set -euo pipefail
+          K=~/.ssh/reveillon_ed25519
+          [ -f "$K" ] || ssh-keygen -q -t ed25519 -N "" -C reveillon-vps -f "$K"
+          # empreinte officielle de github.com (docs.github.com, « GitHub's SSH key fingerprints »)
+          grep -q "^github.com ssh-ed25519 " ~/.ssh/known_hosts 2>/dev/null || echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
+          echo "Clé publique du VPS, à autoriser en lecture seule sur eltzarine/reveillon-peartree (Settings > Deploy keys) :"
+          cat "$K.pub"
+          if [ ! -d /srv/reveillon/app/.git ]; then
+            GIT_SSH_COMMAND="ssh -i $K -o IdentitiesOnly=yes" git clone -q -b production git@github.com:eltzarine/reveillon-peartree.git /srv/reveillon/app \
+              || { rm -rf /srv/reveillon/app; echo "PAS-ENCORE"; }
+          fi
+          S
+          if ssh vps 'test -d /srv/reveillon/app/.git'; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::Le VPS ne peut pas encore lire le dépôt privé : autoriser la clé publique affichée ci-dessus, puis relancer ce workflow."; fi
+      - name: Installation (mise à jour automatique) et premier démarrage
+        if: steps.copie.outputs.ok
+        run: ssh vpsroot 'sudo bash /srv/reveillon/app/deploy/installer.sh'
+      - name: Vérification
+        if: steps.copie.outputs.ok
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS https://reveillon.peartree.fr/api/sante; then echo; ok=1; break; fi; sleep 5
+          done
+          [ -n "${ok:-}" ] || { echo "::error::reveillon.peartree.fr ne répond pas"; ssh vps 'cd /srv/reveillon/app && docker compose ps; cd /srv/yams/app/deploy && docker compose ps caddy'; exit 1; }
