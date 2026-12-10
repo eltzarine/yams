@@ -8,7 +8,7 @@ D="${1:-_site}"; rm -rf "$D"; mkdir -p "$D"
 cp -r index.html manifest.json sw.js fb.js qrcode.js jsqr.js webauthn.js sentry.js avatars.js noel.js wanted.js icons dice \
   logo-yams-club.webp logo-noel.webp piste.webp ciel-etoiles.svg neige-fine.svg neige.svg des-chargement.webp story \
   nico og-club.jpg og-nico.jpg nico-gagne og-nico-gagne.jpg bruno og-bruno.jpg bruno-gagne og-bruno-gagne.jpg noel og-noel.jpg \
-  robots.txt "$D"/
+  mentions-legales donnees-personnelles cgu legal.css sitemap.xml robots.txt "$D"/
 # version du service worker gravée dans la page (diagnostic « Version affichée »)
 v=$(sed -n 's/^const VERSION = "yams-\(v[0-9]*\)";.*/\1/p' sw.js)
 [ -n "$v" ] || { echo "VERSION introuvable dans sw.js"; exit 1; }
