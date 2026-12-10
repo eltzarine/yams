@@ -187,7 +187,7 @@ function beard(d, style, c) {
   if (style === 'bouc') { d.rect(9, 16, 12, 17, c); d.rect(8, 14, 13, 14, c); }
   if (style === 'courte') { for (let y = 13; y <= 17; y++) { const [a, b] = HEAD_ROWS[y] || [3, 18]; for (let x = a; x <= b; x++) if (y >= 14 || x < 6 || x > 15) d.px(x, y, (x + y) % 2 ? c : dk); } d.rect(9, 15, 12, 15, OUT); d.rect(9, 14, 12, 14, null); }
   if (style === 'pointue') {                                   // barbe pleine sur les joues et le menton, bouche dégagée, terminée en pointe
-    const P = (x, y) => d.px(x, y, (x * 3 + y) % 4 ? c : dk);
+    const P = (x, y) => d.px(x, y, c);
     for (let y = 12; y <= 15; y++) { const [a, b] = HEAD_ROWS[y] || [3, 18]; for (let x = a; x <= a + (y >= 14 ? 3 : 2); x++) P(x, y); for (let x = b - (y >= 14 ? 3 : 2); x <= b; x++) P(x, y); }
     d.rect(7, 14, 14, 14, c); d.rect(6, 15, 8, 15, c); d.rect(13, 15, 15, 15, c);                  // moustache, au-dessus de la bouche
     for (let x = 5; x <= 16; x++) P(x, 16); for (let x = 6; x <= 15; x++) P(x, 17);
