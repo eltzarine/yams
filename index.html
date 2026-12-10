@@ -1321,8 +1321,9 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
 </style>
 </head>
 <body>
-<main id="presentation" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">
-  <!-- Contenu lisible par les moteurs de recherche et les lecteurs d'écran : l'appli se dessine ensuite en JavaScript. -->
+<noscript><style>#splash{display:none}</style><main id="presentation" style="max-width:640px;margin:0 auto;padding:24px;font:16px/1.5 system-ui,sans-serif">
+  <!-- Affiché quand JavaScript est coupé (l'appli ne peut pas se dessiner) : présentation du jeu, jamais de texte caché. -->
+  <p><b>Le Yam’s Club a besoin de JavaScript pour fonctionner.</b></p>
   <h2>Le jeu de Yams en ligne du Yam’s Club</h2>
   <p>Le Yam’s Club est un jeu de Yams gratuit, en français, qui se joue dans le navigateur ou installé sur l’écran d’accueil du téléphone. Lance les cinq dés jusqu’à trois fois, garde ceux qui te plaisent et remplis ta feuille de score : brelan, carré, full, petite et grande suite, Yams et chance.</p>
   <h2>Jouer seul, à plusieurs ou en ligne</h2>
@@ -1330,7 +1331,7 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
   <h2>Classement du club et saisons</h2>
   <p>Chaque mois, le classement du club désigne les meilleurs joueurs. Des saisons à thème, avec des boss à battre, des défis et des récompenses, renouvellent le jeu.</p>
   <nav aria-label="Informations légales"><a href="/mentions-legales/">Mentions légales</a> · <a href="/cgu/">Conditions d’utilisation</a> · <a href="/donnees-personnelles/">Données personnelles</a></nav>
-</main>
+</main></noscript>
 <div class="updbar" id="updateBanner" role="status" aria-live="polite" hidden>
   <div class="updbar-in">
     <span class="updbar-dot" aria-hidden="true"></span>

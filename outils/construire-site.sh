@@ -18,4 +18,12 @@ for f in $(sed -n '/^const SHELL/,/^];/p' sw.js | grep -o '"\./[^"]*"' | tr -d '
   [ "$f" = "./" ] && continue
   [ -e "$D/${f#./}" ] || { echo "$f est dans sw.js mais n'est pas publié (ajoute-le dans outils/construire-site.sh)"; manque=1; }
 done
+# tout fichier du site cité par une page publiée (icône, image de partage, feuille de style, page liée, sitemap) doit être publié lui aussi
+# (10 déc. 2026 : favicon.ico était cité par toutes les pages mais absent de la liste ci-dessus, donc introuvable en ligne)
+for page in $(find "$D" -name '*.html' -not -path "$D/dice/*") "$D/sitemap.xml" "$D/manifest.json"; do
+  for f in $(grep -oE '(href|src|content)="(https://yamsclub\.fr)?/[^"#?]*|<loc>https://yamsclub\.fr/[^<]*|"src": *"[^"]*' "$page" | sed -E 's#^.*(yamsclub\.fr/|="/|"src": *")##'); do
+    [ -z "$f" ] && continue
+    [ -e "$D/$f" ] || { echo "$f est cité par ${page#$D/} mais n'est pas publié (ajoute-le dans outils/construire-site.sh)"; manque=1; }
+  done
+done
 exit $manque
