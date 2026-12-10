@@ -1,0 +1,119 @@
+name: VPS de test (test.yamsclub.fr)
+
+# Installe le VPS du club (vps-284d68fa) et y met cette branche en ligne en mode test : https://test.yamsclub.fr,
+# api.test.yamsclub.fr et stats.test.yamsclub.fr. Base neuve, aucun joueur : le vrai club reste sur GitHub Pages + Firebase.
+# Secrets : VPS_HOST, VPS_SSH_KEY (clé de déploiement, donnée au VPS à sa réinstallation par OVH pour l'utilisateur ubuntu).
+on:
+  push:
+    branches: [claude/project-thread-iy4rl2]
+  workflow_dispatch:
+
+concurrency: { group: vps-test, cancel-in-progress: false }
+
+jobs:
+  vps-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: { VPS_HOST: "${{ secrets.VPS_HOST }}", DOMAINE: test.yamsclub.fr }
+    steps:
+      - uses: actions/checkout@v4
+      - name: VPS configuré ?
+        id: vps
+        run: |
+          if [ -n "$VPS_HOST" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::VPS_HOST vide, rien n'est envoyé."; fi
+      - name: Clé SSH
+        if: steps.vps.outputs.ok
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -t ed25519 "$VPS_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host vps\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\nHost vpsroot\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "$VPS_HOST" "$VPS_HOST" > ~/.ssh/config
+      - name: Installation (Docker, pare-feu, utilisateur deploy, mises à jour auto) — sans risque à relancer
+        if: steps.vps.outputs.ok
+        run: |
+          scp deploy/installer.sh vpsroot:/tmp/installer.sh
+          ssh vpsroot "sudo DOMAINE=$DOMAINE bash /tmp/installer.sh '$(ssh-keygen -y -f ~/.ssh/id_deploy) yamsclub-deploy'"
+      - name: Code
+        if: steps.vps.outputs.ok
+        run: rsync -az --delete --exclude .git --exclude node_modules --exclude tests --exclude donnees --exclude deploy/.env ./ vps:/srv/yams/app/
+      - name: Réglages secrets (envoi des codes par e-mail)
+        if: steps.vps.outputs.ok
+        env: { BREVO: "${{ secrets.BREVO_API_KEY }}", FROM: "${{ secrets.MAIL_FROM }}" }
+        # passés par l'entrée standard (jamais dans la ligne de commande ni les journaux), écrits dans deploy/.env (600)
+        run: |
+          printf 'BREVO_API_KEY=%s\nMAIL_FROM=%s\n' "$BREVO" "$FROM" | ssh vps 'set -e; cd /srv/yams/app/deploy
+            while IFS= read -r l; do k=${l%%=*}; grep -v "^$k=" .env > .env.n || true; printf "%s\n" "$l" >> .env.n; mv .env.n .env; done; chmod 600 .env'
+      - name: Conteneurs
+        if: steps.vps.outputs.ok
+        # STATS_OUVERT=oui : Matomo ouvert (son installation est faite sur le VPS de test ; une fois installé, l'assistant est verrouillé)
+        run: ssh vps 'set -e; cd /srv/yams/app/deploy && (grep -q "^STATS_OUVERT=" .env && sed -i "s/^STATS_OUVERT=.*/STATS_OUVERT=oui/" .env || echo STATS_OUVERT=oui >> .env) && SEMAINE=$(date +%G-%V) docker compose up -d --build --pull always --remove-orphans && docker image prune -f >/dev/null && docker compose ps'
+      - name: Matomo derrière Caddy (https, vraie adresse des visiteurs, fuseau de Paris)
+        if: steps.vps.outputs.ok
+        run: ssh vps 'bash /srv/yams/app/deploy/matomo-reglages.sh'
+      - name: Vérification
+        if: steps.vps.outputs.ok
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS "https://api.$DOMAINE/sante" && curl -fsS -o /dev/null "https://$DOMAINE/"; then echo; ok=1; break; fi; sleep 5
+          done
+          [ -n "${ok:-}" ] || { echo "::error::le VPS de test ne répond pas"; ssh vps 'cd /srv/yams/app/deploy && docker compose ps && docker compose logs --tail 60 serveur caddy'; exit 1; }
+          curl -fsS "https://$DOMAINE/" | grep -o "https://api.$DOMAINE" | head -1
+      - name: Audit de sécurité (attaques depuis Internet + contrôle de l'intérieur)
+        if: steps.vps.outputs.ok
+        run: |
+          sudo apt-get install -yq nmap >/dev/null
+          bash deploy/audit-securite.sh "$DOMAINE" "$VPS_HOST"
+      - name: Failles connues (images du club construites comme sur le VPS, et dépendances Node)
+        if: steps.vps.outputs.ok && !cancelled()
+        run: |
+          S=$(date +%G-%V)
+          for t in serveur caddy matomo; do docker build -q --target $t --build-arg SEMAINE=$S --build-arg DOMAINE=$DOMAINE -t yams-$t . >/dev/null; done
+          T="docker run --rm -v trivy:/root/.cache -v /var/run/docker.sock:/var/run/docker.sock -v $PWD:/src aquasec/trivy:latest"
+          r=0
+          for i in yams-serveur yams-caddy yams-matomo mariadb:11; do
+            echo "== $i"
+            $T image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed "$i"
+            # bloquant : une faille CRITIQUE corrigée en amont et pas encore reprise chez nous
+            # (MariaDB n'est joignable que par Matomo, à l'intérieur : signalée seulement)
+            case $i in yams-*) $T image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "$i" >/dev/null || { echo "::error::$i : faille critique corrigible"; r=1; };; esac
+          done
+          echo "== dépendances npm (serveur)"; $T fs --quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src/serveur || r=1
+          exit $r
+      # ---- répétition de la migration : seulement si le message du commit contient [import-test] ----
+      # Copie (lecture seule) des comptes (base D1 de Cloudflare) et des documents de Firebase vers la base du VPS de test.
+      # Firebase et Cloudflare ne sont pas modifiés ; coût Firebase : une lecture par document recopié, une fois.
+      - name: VPS encore en test ? (après la bascule, ce workflow ne touche plus au VPS de production)
+        if: steps.vps.outputs.ok
+        run: |
+          if ssh vps 'grep -qx "DOMAINE=yamsclub.fr" /srv/yams/app/deploy/.env'; then echo "::error::le VPS est en production (yamsclub.fr) : VPS de test arrêté"; exit 1; fi
+      - name: Import de test — comptes (D1)
+        id: d1
+        if: steps.vps.outputs.ok && contains(github.event.head_commit.message, '[import-test]')
+        env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}", CLOUDFLARE_ACCOUNT_ID: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" }
+        run: |
+          mkdir -p /tmp/w && cd /tmp/w
+          W="npx -y wrangler@4"
+          ID=$($W d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s||"[]").find(x=>x.name==="yams-auth");process.stdout.write(d?d.uuid:"")})')
+          [ -n "$ID" ] || { echo "::error::base D1 introuvable"; exit 1; }
+          printf 'name = "lecture"\ncompatibility_date = "2025-01-01"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "yams-auth"\ndatabase_id = "%s"\n' "$ID" > wrangler.toml
+          $W d1 execute yams-auth --remote --json --command "SELECT uid,email,pseudo,pseudo_norm,created FROM users" > comptes.json
+          node -e 'const j=require("/tmp/w/comptes.json");console.log((j[0]?.results||j).length+" comptes lus")'
+      - name: Import de test — documents (Firebase) dans la base du VPS
+        if: steps.d1.outcome == 'success'
+        env: { SA: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        run: |
+          ssh vps 'install -d -m 755 /home/deploy/import'
+          scp /tmp/w/comptes.json vps:/home/deploy/import/comptes.json
+          printf 'FIREBASE_SERVICE_ACCOUNT=%s\n' "$(printf '%s' "$SA" | jq -c .)" | ssh vps 'umask 077; cat > /home/deploy/import/sa.env'
+          rm -rf /tmp/w
+          ssh vps 'cd /srv/yams/app/deploy; chmod 644 /home/deploy/import/comptes.json
+            docker compose stop serveur sauvegarde
+            export FIREBASE_SERVICE_ACCOUNT="$(sed -n "s/^FIREBASE_SERVICE_ACCOUNT=//p" /home/deploy/import/sa.env)"
+            docker compose run --rm --no-deps -v /home/deploy/import/comptes.json:/import/comptes.json:ro -e FIREBASE_SERVICE_ACCOUNT \
+              -e COMPTES=/import/comptes.json serveur node --disable-warning=ExperimentalWarning scripts/importer.mjs; r=$?
+            rm -rf /home/deploy/import
+            docker compose start serveur sauvegarde
+            exit $r'
+      - name: Journal — réponses de Brevo (adresses e-mail masquées)
+        if: steps.vps.outputs.ok && !cancelled()
+        run: ssh vps 'cd /srv/yams/app/deploy && docker compose logs --since 3h serveur 2>&1 | grep -i "brevo" | sed -E "s/[^ \"]+@[^ \"]+/<e-mail>/g" | tail -10; grep -c "^BREVO_API_KEY=." .env; grep -c "^MAIL_FROM=." .env' || true

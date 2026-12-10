@@ -1,0 +1,69 @@
+# Le Yam's Club en conteneurs, sur le VPS : cd /srv/yams/app/deploy && docker compose up -d --build
+# Réglages et mots de passe : deploy/.env (modèle : deploy/env.exemple, jamais dans le dépôt).
+# Données gardées dans des volumes Docker (survivent aux mises à jour) ; copies de la base chaque nuit dans /srv/yams/sauvegardes.
+name: yams
+
+services:
+  serveur:
+    build: { context: .., target: serveur, args: { SEMAINE: "${SEMAINE:-}" } }
+    image: yams-serveur
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ORIGINS: https://${DOMAINE:-yamsclub.fr}
+      RP_ID: ${DOMAINE:-yamsclub.fr}
+    volumes: [donnees:/donnees]
+    mem_limit: 1g
+
+  # copie de la base chaque nuit (3 h 30 UTC = 4 h 30 à Paris l'hiver), gardée 14 jours dans /srv/yams/sauvegardes
+  sauvegarde:
+    image: yams-serveur
+    restart: unless-stopped
+    depends_on: [serveur]
+    volumes: [donnees:/donnees, /srv/yams/sauvegardes:/sauvegardes]
+    command: ["node", "--disable-warning=ExperimentalWarning", "scripts/sauvegarde.mjs", "--chaque-nuit"]
+    healthcheck: { disable: true }
+    mem_limit: 256m
+
+  caddy:
+    build: { context: .., target: caddy, args: { DOMAINE: "${DOMAINE:-yamsclub.fr}", SEMAINE: "${SEMAINE:-}" } }
+    image: yams-caddy
+    restart: unless-stopped
+    depends_on: [serveur, matomo]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAINE: ${DOMAINE:-yamsclub.fr}
+      STATS_OUVERT: ${STATS_OUVERT:-non}
+    volumes: [caddy_data:/data, caddy_config:/config]
+    mem_limit: 256m
+
+  matomo:
+    build: { context: .., target: matomo, args: { SEMAINE: "${SEMAINE:-}" } }
+    image: yams-matomo
+    restart: unless-stopped
+    depends_on: [mariadb]
+    environment:
+      MATOMO_DATABASE_HOST: mariadb
+      MATOMO_DATABASE_DBNAME: matomo
+      MATOMO_DATABASE_USERNAME: matomo
+      MATOMO_DATABASE_PASSWORD: ${MATOMO_DB_PASSWORD:?mot de passe de la base Matomo à mettre dans .env}
+    volumes: [matomo:/var/www/html]
+    mem_limit: 512m
+
+  mariadb:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: matomo
+      MARIADB_USER: matomo
+      MARIADB_PASSWORD: ${MATOMO_DB_PASSWORD:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes: [mariadb:/var/lib/mysql]
+    mem_limit: 512m
+
+volumes:
+  donnees:
+  caddy_data:
+  caddy_config:
+  matomo:
+  mariadb:

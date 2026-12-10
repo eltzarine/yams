@@ -12,8 +12,9 @@ const PV=250000;                 // points de vie de départ
 const CAP_JOUEUR=400;            // dégâts max par joueur et par partie (avant bonus) : limite la triche
 const PV2=500000;                // phase 2 : PV du colosse, une fois les 250 000 premiers tombés
 const CAP_SOIN=400;              // phase 2 : un combat gagné par le colosse lui rend ses points (400 max)
-const PROJ="yams-gaillon";
-const AGG=`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents:runAggregationQuery`;
+const PROJ="yams-club";
+const FS=`${String(window.YAMS_API||"").replace(/\/$/,"")}/v1/projects/${PROJ}/databases/(default)/documents`; // API REST du serveur Yam's Club (même format que Firestore)
+const AGG=`${FS}:runAggregationQuery`;
 const K_RAGE="yams_noel_colosse",K_APERCU="yams_noel_colosse_apercu",K_RAGE_VU="yams_noel_colosse_vu",K_MINE="yams_noel_mes_coups",K_Q="yams_noel_file",K_SHARE="yams_noel_partage",K_OPEN="yams_noel_cases",K_BOOST="yams_noel_boost";
 const E=s=>typeof esc==="function"?esc(s):String(s);
 const ga=(n,p)=>{try{if(window.gtag)gtag("event",n,p||{})}catch(e){}};
@@ -133,8 +134,8 @@ function boostX(d){const c=rd(K_BOOST,{});return c.d===d&&c.x?c.x:({20:2,21:3,22
    comptés à part (un invité « Léa » ne prend pas les dégâts du compte Léa). Lecture publique.
    Économie de lectures : le téléphone garde le classement et la date du dernier coup lu (yams_noel_rk) ; il ne lit tous les coups
    qu'une fois, puis seulement les coups arrivés depuis (requête sur « at »). Relu au plus toutes les 5 min, ou à la demande. */
-const DOCS=`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/noel_coups`;
-const QRY=`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents:runQuery`;
+const DOCS=`${FS}/noel_coups`;
+const QRY=`${FS}:runQuery`;
 const K_RK="yams_noel_rk",RK_V=1;
 /* rattachements (administrateur) : les dégâts d'un invité ajoutés à un compte, au moment d'afficher le classement.
    Les coups en base ne sont pas modifiés et le cache des téléphones reste valable (aucune lecture en plus).

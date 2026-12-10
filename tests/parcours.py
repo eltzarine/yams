@@ -1,19 +1,11 @@
-# Parcours complet de l'appli, avec le vrai SDK Firebase (même version que le site) branché sur les émulateurs
-# Firestore + Auth et les vraies règles. Lancé par « npm test » (voir package.json).
-import re,json,os,sys,threading,functools,urllib.request
-from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+# Parcours complet de l'appli, sur le serveur du club (Node, base neuve) avec les vraies règles. Lancé par « npm test » (voir package.json).
+import re,json,os,sys,urllib.request
 from playwright.sync_api import sync_playwright
-ICI=os.path.dirname(os.path.abspath(__file__));RACINE=os.path.dirname(ICI)
-FB=os.path.join(ICI,"node_modules","firebase")+"/";P="demo-yams"
-class Silencieux(SimpleHTTPRequestHandler):
-    def log_message(self,*a):pass
-srv=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Silencieux,directory=RACINE))
-threading.Thread(target=srv.serve_forever,daemon=True).start()
-APP=f"http://127.0.0.1:{srv.server_address[1]}/"
-FS=f"http://127.0.0.1:8085/v1/projects/{P}/databases/(default)/documents/"
-patch='''(function(){const oi=firebase.initializeApp.bind(firebase);firebase.initializeApp=function(c){const a=oi(c);firebase.firestore().useEmulator("127.0.0.1",8085);firebase.auth().useEmulator("http://127.0.0.1:9099",{disableWarnings:true});return a};
-const b=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/,"").replace(/\\+/g,"-").replace(/\\//g,"_");
-window.__login=async(uid,pseudo)=>{const t=Math.floor(Date.now()/1000);const tok=b({alg:"none",typ:"JWT"})+"."+b({iss:"x@x",sub:"x@x",aud:"https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit",iat:t,exp:t+3600,uid,claims:{pseudo}})+".";await firebase.auth().signInWithCustomToken(tok)};})();'''
+from serveur_test import lancer
+APP=lancer()
+FS=APP+"v1/projects/yams-club/databases/(default)/documents/"
+# connexion d'un compte de test sans code par e-mail : le serveur (mode test) signe le jeton de connexion
+patch="window.__login=async(uid,pseudo)=>{const r=await fetch(%s+'test/login',{method:'POST',body:JSON.stringify({uid,pseudo})});await firebase.auth().signInWithCustomToken((await r.json()).token)};"%json.dumps(APP)
 fails=[]
 def ok(c,m):
     print(("✓ " if c else "✗ ")+m)
@@ -43,18 +35,13 @@ with sync_playwright() as p:
         ctx=br.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True,service_workers="block")
         def route(r):
             u=r.request.url
-            m=re.search(r"firebasejs/10\.12\.2/(firebase-[a-z]+-compat\.js)$",u)
-            if m:
-                body=open(FB+m.group(1)).read()
-                if "auth-compat" in u:body+="\n"+patch
-                return r.fulfill(body=body,content_type="application/javascript")
             if u.startswith(APP):
                 if u.split("?")[0] in (APP,APP+"index.html"):
-                    resp=r.fetch();h=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',resp.text()).replace('projectId: "yams-gaillon"','projectId: "%s"'%P)
+                    resp=r.fetch();h=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',resp.text()).replace('window.YAMS_API="https://api.yamsclub.fr"','window.YAMS_API=%s'%json.dumps(APP.rstrip("/")))
                     return r.fulfill(response=resp,body=h)
                 return r.continue_()
             return r.abort()
-        ctx.route(lambda url: not (url.startswith("http://127.0.0.1:8085") or url.startswith("http://127.0.0.1:9099")),route);pg=ctx.new_page();pg.errs=[]
+        ctx.route("**/*",route);ctx.add_init_script(patch);pg=ctx.new_page();pg.errs=[]
         pg.on("pageerror",lambda e:(pg.errs.append(str(e)),print(name,"PAGEERR",e)))
         return pg
     def boot(pg,uid=None,ps=None,extra=""):
@@ -168,5 +155,4 @@ with sync_playwright() as p:
     _,st=rq("PATCH","parties/gfake12345?updateMask.fieldPaths=top",{"fields":{"top":{"integerValue":"2000"}}},owner=False);ok(st==403,f"sonde : créer une fausse partie sans identité → refusé ({st})")
     print("Parcours :",("OK" if not fails else "ÉCHECS "+str(fails)))
     br.close()
-srv.shutdown()
 sys.exit(1 if fails else 0)

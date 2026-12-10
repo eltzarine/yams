@@ -1,8 +1,6 @@
-// Règles Firestore : chaque cas autorisé ou refusé, sur l'émulateur (lancé par « npm test »)
-import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { doc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, collection, serverTimestamp, Timestamp } from "firebase/firestore";
-import fs from "fs";
-const rules = fs.readFileSync(new URL("../auth/firestore.rules", import.meta.url), "utf8");
+// Règles de la base : chaque cas autorisé ou refusé, sur les règles du serveur du club (serveur/src/rules.js, lancé par « npm test »)
+import { initializeTestEnvironment, assertSucceeds, assertFails, doc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, collection, serverTimestamp, Timestamp } from "./regles-serveur.mjs";
+const rules = "";
 let n = 0, f = 0;
 const t = async (m, p) => { n++; try { await p; console.log("✓", m) } catch (e) { f++; console.log("✗", m, e.message) } };
 

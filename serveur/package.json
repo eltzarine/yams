@@ -1,0 +1,17 @@
+{
+  "name": "yams-serveur",
+  "version": "1.0.0",
+  "description": "Serveur Yam's Club sur le VPS : comptes, base de données, jeu en ligne (remplace Cloudflare et Firebase)",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --import ./src/register.js --disable-warning=ExperimentalWarning src/main.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "^13.3.3",
+    "jose": "^6.2.18",
+    "ws": "^8.23.1"
+  }
+}

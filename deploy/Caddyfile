@@ -1,0 +1,64 @@
+# Caddy (conteneur « caddy » de deploy/compose.yml) : https automatique (Let's Encrypt) pour les trois adresses du club.
+#   yamsclub.fr        le site (fichiers publics, copiés dans l'image)
+#   api.yamsclub.fr    le serveur du club (conteneur « serveur ») : comptes, base, jeu en ligne (WebSocket)
+#   stats.yamsclub.fr  Matomo (conteneur « matomo »)
+# DOMAINE (yamsclub.fr par défaut) vient de deploy/.env ; DOMAINE=test.yamsclub.fr pour le VPS de test, DOMAINE=localhost pour un essai sur sa machine.
+# Pas d'adresse e-mail pour Let's Encrypt : elle ne sert plus (Let's Encrypt n'envoie plus d'avertissements d'expiration depuis 2025).
+
+{$DOMAINE:yamsclub.fr} {
+	root * /srv/site
+	encode zstd gzip
+	# la page et le service worker toujours revérifiés (sinon les téléphones restent sur l'ancienne version)
+	@frais path / /index.html /sw.js /manifest.json
+	header @frais Cache-Control "no-cache"
+	@fige path /dice/* /icons/* /*.webp /*.jpg /*.svg /story/*.webp /story/*.png
+	header @fige Cache-Control "public, max-age=604800"
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		# la page ne s'affiche pas dans le cadre d'un autre site (anti « clickjacking »)
+		X-Frame-Options SAMEORIGIN
+		Content-Security-Policy "frame-ancestors 'self'"
+		# caméra seulement pour le QR code ; ni micro, ni position, ni paiement
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
+		-Server
+	}
+	# hors production (test.yamsclub.fr…) : noindex, nofollow (fichier écrit par le Dockerfile selon DOMAINE)
+	import /etc/caddy/robots.caddy
+	file_server
+}
+
+www.{$DOMAINE:yamsclub.fr} {
+	redir https://{$DOMAINE:yamsclub.fr}{uri} permanent
+}
+
+api.{$DOMAINE:yamsclub.fr} {
+	encode zstd gzip
+	header {
+		-Server
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options nosniff
+		Strict-Transport-Security "max-age=31536000"
+	}
+	# envois de plus de 1 Mo refusés dès Caddy (413), comme le serveur
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy serveur:8080
+}
+
+stats.{$DOMAINE:yamsclub.fr} {
+	encode zstd gzip
+	header {
+		-Server
+		-X-Powered-By
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=31536000"
+	}
+	# Matomo fermé tant que son installation n'est pas finie (sinon n'importe qui pourrait la finir à notre place
+	# et devenir administrateur) : mettre STATS_OUVERT=oui dans deploy/.env juste avant de faire l'assistant.
+	@ferme expression `"{$STATS_OUVERT:non}" != "oui"`
+	respond @ferme "Statistiques fermées" 403
+	reverse_proxy matomo:80
+}

@@ -1,0 +1,49 @@
+name: Administration (VPS)
+
+# Petites opérations sur la base du VPS, lancées à la main (Actions > Administration > Run workflow).
+# « essai » (coché par défaut) affiche ce qui serait fait sans rien changer.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Opération"
+        type: choice
+        options: [renommer un compte, changer un avatar, ménage de la base, sauvegarde maintenant]
+      cible:
+        description: "renommer : identifiant du compte (u…) · avatar : pseudo du compte"
+        required: false
+      valeur:
+        description: "renommer : nouveau pseudo · avatar : perso:n° de tenue (ex. pistolero:0)"
+        required: false
+      essai:
+        description: "Essai : montrer sans rien changer"
+        type: boolean
+        default: true
+
+concurrency: admin
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clé SSH
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf 'Host vps\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "${{ secrets.VPS_HOST }}" > ~/.ssh/config
+      - name: Opération
+        env:
+          ACTION: ${{ inputs.action }}
+          CIBLE: ${{ inputs.cible }}
+          VALEUR: ${{ inputs.valeur }}
+          MODE: ${{ inputs.essai && 'essai' || 'ecrire' }}
+        run: |
+          q() { printf '%q' "$1"; }
+          X="cd /srv/yams/app/deploy && docker compose exec -T -e MODE=$MODE -e MENAGE_ESSAI=$([ "$MODE" = essai ] && echo 1 || echo 0) serveur node --disable-warning=ExperimentalWarning"
+          case "$ACTION" in
+            "renommer un compte") ssh vps "$X --import ./src/register.js scripts/admin.mjs renommer $(q "$CIBLE") $(q "$VALEUR")" ;;
+            "changer un avatar")  ssh vps "$X --import ./src/register.js scripts/admin.mjs avatar $(q "$CIBLE") $(q "$VALEUR")" ;;
+            "ménage de la base")  ssh vps "$X scripts/menage.mjs" ;;
+            "sauvegarde maintenant") ssh vps "cd /srv/yams/app/deploy && docker compose exec -T sauvegarde node --disable-warning=ExperimentalWarning scripts/sauvegarde.mjs" ;;
+          esac
