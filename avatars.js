@@ -106,9 +106,9 @@ function hairFront(d, style, h) {
   if (style === 'chauve') { d.px(7, 5, '#ffe2c8'); d.px(8, 5, '#ffe2c8'); d.px(7, 6, '#ffe2c8'); return; }
   if (style === 'rase') { d.rect(5, 4, 16, 4, shade(h, 0.9)); d.rect(4, 5, 17, 5, shade(h, 0.9)); d.rect(3, 7, 3, 8, shade(h, .9)); d.rect(18, 7, 18, 8, shade(h, .9)); return; }
   if (style === 'ondule') {                                    // brun cendré sur le dessus, mèches blondes ondulées qui encadrent le visage
-    const bl = '#ecd9a0', bd = '#cdb67a';
+    const bl = '#f3e3a8', bd = '#c9ad68', rt = '#a88e5e';
     d.rect(5, 3, 16, 3, h); d.rect(4, 4, 17, 5, h); d.rect(3, 5, 18, 6, h); d.rect(3, 7, 4, 8, h); d.rect(17, 7, 18, 8, h);
-    d.rect(7, 4, 10, 4, hl);
+    d.rect(7, 4, 10, 4, hl); d.rect(5, 3, 16, 3, rt); d.rect(7, 4, 14, 4, rt); d.px(7, 4, '#c0a572'); d.px(8, 4, '#c0a572');   // racines un peu plus foncées
     d.rect(3, 9, 4, 14, bl); d.rect(5, 6, 6, 8, bl); d.px(7, 6, bl); d.px(5, 9, bl); d.px(4, 15, bl); d.px(3, 15, bd);   // mèche gauche
     d.rect(17, 9, 18, 13, bl); d.rect(15, 6, 16, 7, bl); d.px(14, 6, bl); d.px(17, 14, bl); d.px(16, 8, bl);               // mèche droite
     d.px(3, 11, bd); d.px(4, 13, bd); d.px(18, 11, bd); d.px(17, 13, bd); d.px(5, 7, bd);
@@ -223,7 +223,7 @@ const HABITUES = [
   { id: 'gege', nom: 'Tonton Gégé', skin: 'moyen', hair: 'chauve', hc: '#4a2e18', body: 'tshirt', mouth: 'dents', blush: true },
   { id: 'carre', nom: 'La Prof de Maths', skin: 'moyen', hair: 'carre', hc: '#b8742a', glasses: 'vue', body: 'cardigan', mouth: 'malin' },
   { id: 'pecheuse', nom: 'La Mareyeuse', skin: 'mate', hair: 'court', hc: '#4a2e18', hat: 'bonnet', body: 'hoodie', mouth: 'dents', blush: true },
-  { id: 'lisa', nom: 'Lisa', skin: 'clair', hair: 'ondule', hc: '#7d6a58', liner: true, lips: '#7a2a3a', piercing: true, body: 'blouse', mouth: 'neutre' },
+  { id: 'lisa', nom: 'Lisa', skin: 'clair', hair: 'ondule', hc: '#e3c97f', liner: true, lips: '#7a2a3a', piercing: true, body: 'blouse', mouth: 'neutre' },
   { id: 'pistolero', nom: 'Le Pistolero', skin: 'dore', hair: 'raie', hc: '#261b15', eyes: 'plisses', body: 'western', mouth: 'dents' },
 ];
 
