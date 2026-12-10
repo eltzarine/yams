@@ -500,6 +500,8 @@ body.locked{position:fixed;left:0;right:0;height:auto}
 .splash .logo img{width:100%;height:auto;filter:drop-shadow(0 0 6px rgba(255,46,170,.75)) drop-shadow(0 0 18px rgba(255,46,170,.45))}
 @keyframes neon{0%{opacity:0}12%{opacity:.85}16%{opacity:.15}24%{opacity:1}30%{opacity:.4}38%,100%{opacity:1}}
 .splash .play{margin-top:0}
+/* phrase de présentation (référencement) : juste sous l'enseigne, dans l'espace avant le tapis */
+.splash>p.tagline{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 112px);margin:0 auto;width:min(86vw,360px);text-align:center;font:600 12.5px/1.3 Barlow,system-ui,sans-serif;color:#d7dcf2;text-shadow:0 1px 3px rgba(0,0,0,.7);z-index:1;pointer-events:none}
 .splash .dice3d{position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 66px + min(90vw,440px)/3 + 6px);bottom:calc(env(safe-area-inset-bottom,0px) + 92px + 58px + 10px);z-index:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .splash .dice3d canvas{width:100%;height:100%;display:block}
 /* écran d'accueil figé : rien ne défile ni ne rebondit derrière (bug de scroll iOS) */
@@ -1259,6 +1261,7 @@ header .iconbtn.acctbtn{max-width:52vw}
 /* accueil : piste centrée, aux proportions du téléphone ; post-it à gauche, entrée à droite */
 html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padding-top:18px}
 .splash .logo{width:400px}
+.splash>p.tagline{top:134px;width:680px;font-size:14px}
 .splash .piste,.splash .feltmsg,.splash .dload{left:calc(50% - var(--pw)/2);right:auto;width:var(--pw);box-sizing:border-box}
 .splash .dice3d{left:calc(50% - var(--pw)/2 - 20px);right:auto;width:calc(var(--pw) + 40px);cursor:pointer}
 .splash .postwrap{left:calc(50% - var(--pw)/2 - 210px);bottom:auto;top:calc(var(--pt) + 36px)}
@@ -1342,6 +1345,7 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
 <div class="splash loading" id="splash"><!-- « loading » : barre de chargement (#dLoad) ; l'ancien loader des 5 dés est gardé en commentaire ci-dessous -->
   <h1 class="logo"><img src="logo-yams-club.webp" alt="Yam’s Club" width="1086" height="362" decoding="async"></h1>
   <script>if(window.YAMS_DECO)document.querySelector("#splash .logo img").src=LOGO</script>
+  <p class="tagline">Le jeu de Yams gratuit, en solo ou en ligne avec tes potes. Lance les dés et grimpe au classement du club.</p>
   <div class="piste" aria-hidden="true"></div>
   <!-- LOADER DÉSACTIVÉ (26 nov. 2026)
   <div class="dload" id="dLoad" aria-hidden="true"><div class="row"><i></i><i></i><i></i><i></i><i></i></div><span>On sort les dés…</span></div>
