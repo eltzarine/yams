@@ -261,7 +261,7 @@ const HABITUES = [
   { id: 'pecheuse', nom: 'La Mareyeuse', skin: 'mate', hair: 'court', hc: '#4a2e18', hat: 'bonnet', body: 'hoodie', mouth: 'dents', blush: true },
   { id: 'lisa', nom: 'Lisa', skin: 'clair', hair: 'ondule', hc: '#e3c97f', liner: true, lips: '#7a2a3a', piercing: true, body: 'blouse', mouth: 'neutre' },
   { id: 'monsieur', nom: 'Monsieur Lunettes', skin: 'clair', hair: 'degarni', hc: '#c9a85c', glasses: 'vue', body: 'beige', mouth: 'malin' },
-  { id: 'barbu', nom: 'Le Barbu', skin: 'clair', hair: 'fondu', hc: '#3a2a1e', beard: 'pointue', bc: '#6e4a30', body: 'veste', mouth: 'neutre' },
+  { id: 'barbu', nom: 'Le Barbu', skin: 'clair', hair: 'fondu', hc: '#4a3324', beard: 'pointue', bc: '#4a3324', body: 'veste', mouth: 'neutre' },
   { id: 'pistolero', nom: 'Le Pistolero', skin: 'dore', hair: 'raie', hc: '#261b15', eyes: 'plisses', body: 'western', mouth: 'dents' },
 ];
 
