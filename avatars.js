@@ -83,6 +83,14 @@ function body(d, style, c, skin) {
     const tt = '#3a3640';                                          // tatouage entre les seins : deux cornes qui se rejoignent, pointe rouge
     d.px(9, 20, tt); d.px(12, 20, tt); d.px(10, 21, tt); d.px(11, 21, tt); d.px(10, 20, '#8a2a2a'); d.px(11, 20, tt);
   }
+  if (style === 'beige') {                                     // chemise beige froissée, col ouvert, torse visible
+    const b = '#d6c9a6', bd = '#b3a57f', bl = '#e8dfc4';
+    d.rect(2, 19, 19, 19, b); d.rect(1, 20, 20, 20, b); d.rect(0, 21, 21, 21, b);
+    d.rect(8, 19, 13, 19, skin[0]); d.rect(9, 20, 12, 21, skin[0]); d.px(9, 21, skin[1]); d.px(12, 21, skin[1]);
+    d.rect(6, 19, 7, 19, bl); d.rect(14, 19, 15, 19, bl); d.px(8, 20, bl); d.px(13, 20, bl); d.px(8, 21, bd); d.px(13, 21, bd);   // col ouvert
+    for (const x of [3, 5, 16, 18]) d.rect(x, 20, x, 21, bd);   // plis
+    d.rect(1, 21, 21, 21, bd); d.rect(9, 21, 12, 21, skin[0]); d.px(9, 21, skin[1]); d.px(12, 21, skin[1]);
+  }
   if (style === 'debardeur') {
     d.rect(2, 19, 5, 19, skin[0]); d.rect(16, 19, 19, 19, skin[0]); d.rect(1, 20, 4, 21, skin[0]); d.rect(17, 20, 20, 21, skin[0]);
     d.rect(0, 21, 0, 21, skin[0]); d.rect(21, 21, 21, 21, skin[0]); d.px(3, 20, skin[1]); d.px(18, 20, skin[1]);
@@ -100,6 +108,7 @@ function hairBack(d, style, h) {
   }
   if (style === 'carre') { d.rect(2, 6, 3, 15, h); d.rect(18, 6, 19, 15, h); }
   if (style === 'ondule') { d.rect(2, 6, 3, 14, h); d.rect(18, 6, 19, 14, h); d.px(1, 12, h); d.px(20, 11, h); d.px(2, 15, h); d.px(19, 15, h); }   // carré ondulé
+  if (style === 'degarni') { d.rect(2, 6, 3, 12, h); d.rect(18, 6, 19, 12, h); }   // couronne courte au-dessus des oreilles
   if (style === 'raie') { d.rect(2, 5, 3, 14, h); d.rect(18, 5, 19, 14, h); d.rect(1, 8, 1, 13, h); d.rect(20, 8, 20, 13, h); }   // s'arrêtent juste sous les oreilles
 }
 function hairFront(d, style, h) {
@@ -113,6 +122,12 @@ function hairFront(d, style, h) {
     d.rect(3, 9, 4, 14, bl); d.rect(5, 6, 6, 8, bl); d.px(7, 6, bl); d.px(5, 9, bl); d.px(4, 15, bl); d.px(3, 15, bd);   // mèche gauche
     d.rect(17, 9, 18, 13, bl); d.rect(15, 6, 16, 7, bl); d.px(14, 6, bl); d.px(17, 14, bl); d.px(16, 8, bl);               // mèche droite
     d.px(3, 11, bd); d.px(4, 13, bd); d.px(18, 11, bd); d.px(17, 13, bd); d.px(5, 7, bd);
+    return;
+  }
+  if (style === 'degarni') {                                   // front dégarni : un peu de cheveux sur le dessus et les tempes
+    const sk = '#f7c9a3';
+    d.rect(7, 3, 14, 3, sk); d.rect(5, 3, 6, 3, h); d.rect(15, 3, 16, 3, h); d.px(7, 2, h); d.px(14, 2, h); d.rect(8, 2, 13, 2, h);
+    d.rect(5, 4, 6, 4, h); d.rect(15, 4, 16, 4, h); d.rect(4, 5, 4, 6, h); d.rect(17, 5, 17, 6, h); d.rect(3, 7, 4, 9, h); d.rect(17, 7, 18, 9, h); d.px(5, 5, hl); d.px(16, 5, hl);
     return;
   }
   if (style === 'raie') {                                      // raie au milieu : deux pans qui s'écartent sur le front
@@ -225,6 +240,7 @@ const HABITUES = [
   { id: 'carre', nom: 'La Prof de Maths', skin: 'moyen', hair: 'carre', hc: '#b8742a', glasses: 'vue', body: 'cardigan', mouth: 'malin' },
   { id: 'pecheuse', nom: 'La Mareyeuse', skin: 'mate', hair: 'court', hc: '#4a2e18', hat: 'bonnet', body: 'hoodie', mouth: 'dents', blush: true },
   { id: 'lisa', nom: 'Lisa', skin: 'clair', hair: 'ondule', hc: '#e3c97f', liner: true, lips: '#7a2a3a', piercing: true, body: 'blouse', mouth: 'neutre' },
+  { id: 'monsieur', nom: 'Monsieur Lunettes', skin: 'clair', hair: 'degarni', hc: '#c9a85c', glasses: 'vue', body: 'beige', mouth: 'malin' },
   { id: 'pistolero', nom: 'Le Pistolero', skin: 'dore', hair: 'raie', hc: '#261b15', eyes: 'plisses', body: 'western', mouth: 'dents' },
 ];
 
