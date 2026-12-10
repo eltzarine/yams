@@ -189,6 +189,7 @@ function beard(d, style, c) {
   if (style === 'pointue') {                                   // barbe pleine sur les joues et le menton, bouche dégagée, terminée en pointe
     const P = (x, y) => d.px(x, y, c);
     for (let y = 12; y <= 15; y++) { const [a, b] = HEAD_ROWS[y] || [3, 18]; for (let x = a; x <= a + (y >= 14 ? 3 : 0); x++) P(x, y); for (let x = b - (y >= 14 ? 3 : 0); x <= b; x++) P(x, y); }
+    d.rect(3, 9, 3, 11, c); d.rect(18, 9, 18, 11, c);                          // pattes : la barbe monte jusqu'aux cheveux
     d.rect(7, 14, 14, 14, c); d.rect(6, 15, 8, 15, c); d.rect(13, 15, 15, 15, c);                  // moustache, au-dessus de la bouche
     for (let x = 5; x <= 16; x++) P(x, 16); for (let x = 5; x <= 16; x++) P(x, 17);
     for (let x = 7; x <= 14; x++) P(x, 18); for (let x = 9; x <= 12; x++) P(x, 19); d.rect(10, 20, 11, 20, dk);
