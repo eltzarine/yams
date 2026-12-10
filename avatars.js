@@ -262,7 +262,7 @@ const HABITUES = [
   { id: 'pecheuse', nom: 'La Mareyeuse', skin: 'mate', hair: 'court', hc: '#4a2e18', hat: 'bonnet', body: 'hoodie', mouth: 'dents', blush: true },
   { id: 'lisa', nom: 'Lisa', skin: 'clair', hair: 'ondule', hc: '#e3c97f', liner: true, lips: '#7a2a3a', piercing: true, body: 'blouse', mouth: 'neutre' },
   { id: 'monsieur', nom: 'Monsieur Lunettes', skin: 'clair', hair: 'degarni', hc: '#c9a85c', glasses: 'vue', body: 'beige', mouth: 'malin' },
-  { id: 'barbu', nom: 'Le Barbu', skin: 'clair', hair: 'fondu', hc: '#4a3324', beard: 'pointue', bc: '#4a3324', body: 'veste', mouth: 'neutre' },
+  { id: 'barbu', nom: 'Le Barbu', skin: 'clair', hair: 'fondu', hc: '#4a3324', beard: 'pointue', bc: '#4a3324', body: 'veste', mouth: 'neutre', mouthc: '#a9685a' },
   { id: 'pistolero', nom: 'Le Pistolero', skin: 'dore', hair: 'raie', hc: '#261b15', eyes: 'plisses', body: 'western', mouth: 'dents' },
 ];
 
@@ -275,6 +275,7 @@ function build(h, tenue, m) {
   hairFront(d, h.hat && h.hair !== 'long' && h.hair !== 'queue' && h.hair !== 'carre' && h.hair !== 'afro' ? 'court' : h.hair, h.hc);
   face(d, { liner: h.liner, lips: h.lips, piercing: h.piercing, mouth: h.mouth, blush: h.blush, eyes: h.eyes, brows: h.hair === 'chauve' ? true : undefined, browc: h.hair === 'chauve' ? shade(h.hc, 0.75) : null }, skin, h.hc);
   if (h.beard) beard(d, h.beard, h.bc);
+  if (h.mouthc) d.rect(9, 15, 12, 15, h.mouthc);                // bouche teintée (au lieu du trait noir)
   glasses(d, h.glasses);
   hat(d, h.hat, h.hatc || tenue);
   extras(d, h.ex);
