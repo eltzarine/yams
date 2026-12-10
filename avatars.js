@@ -91,6 +91,11 @@ function body(d, style, c, skin) {
     for (const x of [3, 5, 16, 18]) d.rect(x, 20, x, 21, bd);   // plis
     d.rect(1, 21, 21, 21, bd); d.rect(9, 21, 12, 21, skin[0]); d.px(9, 21, skin[1]); d.px(12, 21, skin[1]);
   }
+  if (style === 'veste') {                                     // veste zippée à col montant (couleur de la tenue), zip au milieu
+    d.rect(5, 18, 7, 19, dk); d.rect(14, 18, 16, 19, dk); d.rect(8, 19, 13, 19, skin[1]); d.rect(8, 20, 13, 21, dk);
+    d.rect(10, 20, 11, 21, shade(c, 1.25)); d.rect(10, 19, 11, 19, dk); d.px(10, 20, '#b8b8c0'); d.px(11, 21, '#b8b8c0');
+    d.rect(3, 21, 4, 21, dk); d.rect(17, 21, 18, 21, dk);
+  }
   if (style === 'debardeur') {
     d.rect(2, 19, 5, 19, skin[0]); d.rect(16, 19, 19, 19, skin[0]); d.rect(1, 20, 4, 21, skin[0]); d.rect(17, 20, 20, 21, skin[0]);
     d.rect(0, 21, 0, 21, skin[0]); d.rect(21, 21, 21, 21, skin[0]); d.px(3, 20, skin[1]); d.px(18, 20, skin[1]);
@@ -128,6 +133,13 @@ function hairFront(d, style, h) {
     const sk = '#f7c9a3';
     d.rect(7, 3, 14, 3, sk); d.rect(5, 3, 6, 3, h); d.rect(15, 3, 16, 3, h); d.px(7, 2, h); d.px(14, 2, h); d.rect(8, 2, 13, 2, h);
     d.rect(5, 4, 6, 4, h); d.rect(15, 4, 16, 4, h); d.rect(4, 5, 4, 6, h); d.rect(17, 5, 17, 6, h); d.rect(3, 7, 4, 9, h); d.rect(17, 7, 18, 9, h); d.px(5, 5, hl); d.px(16, 5, hl);
+    return;
+  }
+  if (style === 'fondu') {                                     // coupe courte dégradée : dessus court, tempes presque rasées
+    const f = shade(h, 1.6);
+    d.rect(7, 2, 14, 2, h); d.rect(5, 3, 16, 3, h); d.rect(5, 4, 16, 4, h); d.rect(4, 5, 17, 5, h);
+    d.rect(4, 6, 4, 7, f); d.rect(17, 6, 17, 7, f); d.px(3, 7, f); d.px(18, 7, f); d.px(3, 8, f); d.px(18, 8, f);
+    d.rect(8, 3, 11, 3, hl); d.px(6, 5, h); d.px(15, 5, h);
     return;
   }
   if (style === 'raie') {                                      // raie au milieu : deux pans qui s'écartent sur le front
@@ -241,6 +253,7 @@ const HABITUES = [
   { id: 'pecheuse', nom: 'La Mareyeuse', skin: 'mate', hair: 'court', hc: '#4a2e18', hat: 'bonnet', body: 'hoodie', mouth: 'dents', blush: true },
   { id: 'lisa', nom: 'Lisa', skin: 'clair', hair: 'ondule', hc: '#e3c97f', liner: true, lips: '#7a2a3a', piercing: true, body: 'blouse', mouth: 'neutre' },
   { id: 'monsieur', nom: 'Monsieur Lunettes', skin: 'clair', hair: 'degarni', hc: '#c9a85c', glasses: 'vue', body: 'beige', mouth: 'malin' },
+  { id: 'barbu', nom: 'Le Barbu', skin: 'clair', hair: 'fondu', hc: '#3a2a1e', beard: 'longue', bc: '#6e4a30', body: 'veste', mouth: 'neutre' },
   { id: 'pistolero', nom: 'Le Pistolero', skin: 'dore', hair: 'raie', hc: '#261b15', eyes: 'plisses', body: 'western', mouth: 'dents' },
 ];
 
