@@ -83,6 +83,15 @@ function body(d, style, c, skin) {
     const tt = '#3a3640';                                          // tatouage entre les seins : deux cornes qui se rejoignent, pointe rouge
     d.px(9, 20, tt); d.px(12, 20, tt); d.px(10, 21, tt); d.px(11, 21, tt); d.px(10, 20, '#8a2a2a'); d.px(11, 20, tt);
   }
+  if (style === 'epaule') {                                    // chemise ample (couleur de la tenue) glissée d'une épaule : épaule nue, bretelle noire, col relevé
+    const sk = skin[0], col = shade(c, 1.35);
+    d.rect(2, 19, 19, 19, sk); d.rect(1, 20, 20, 20, sk); d.rect(0, 21, 21, 21, sk);
+    d.rect(14, 19, 19, 19, c); d.rect(12, 20, 20, 20, c); d.rect(11, 21, 21, 21, c);   // la chemise retombe côté droit
+    d.rect(0, 20, 1, 21, c); d.px(2, 21, c);                                            // manche à gauche
+    d.px(13, 19, col); d.px(14, 19, col); d.px(12, 20, col); d.px(11, 21, col); d.px(15, 20, dk); d.px(17, 21, dk); d.px(19, 20, dk);
+    d.px(13, 20, '#17141a'); d.px(12, 19, '#17141a'); d.px(12, 18, '#17141a');            // bretelle noire
+    d.px(4, 20, skin[1]); d.px(5, 20, skin[1]); d.px(3, 21, skin[1]);                    // ombre de l'épaule
+  }
   if (style === 'beige') {                                     // chemise beige froissée, col ouvert, torse visible
     const b = '#d6c9a6', bd = '#b3a57f', bl = '#e8dfc4';
     d.rect(2, 19, 19, 19, b); d.rect(1, 20, 20, 20, b); d.rect(0, 21, 21, 21, b);
@@ -114,6 +123,10 @@ function hairBack(d, style, h) {
   if (style === 'carre') { d.rect(2, 6, 3, 15, h); d.rect(18, 6, 19, 15, h); }
   if (style === 'ondule') { d.rect(2, 6, 3, 14, h); d.rect(18, 6, 19, 14, h); d.px(1, 12, h); d.px(20, 11, h); d.px(2, 15, h); d.px(19, 15, h); }   // carré ondulé
   if (style === 'degarni') { d.rect(2, 6, 3, 12, h); d.rect(18, 6, 19, 12, h); }   // couronne courte au-dessus des oreilles
+  if (style === 'laurie') {                                    // longs cheveux : pan épais à gauche qui descend sur l'épaule, côté droit dégagé derrière l'oreille
+    d.rect(2, 5, 3, 21, h); d.rect(1, 8, 1, 21, h); d.rect(0, 12, 0, 20, h); d.px(4, 18, h); d.px(4, 19, h); d.px(5, 19, h);
+    d.rect(18, 5, 19, 12, h); d.px(20, 9, h); d.px(20, 10, h);
+  }
   if (style === 'raie') { d.rect(2, 5, 3, 14, h); d.rect(18, 5, 19, 14, h); d.rect(1, 8, 1, 13, h); d.rect(20, 8, 20, 13, h); }   // s'arrêtent juste sous les oreilles
 }
 function hairFront(d, style, h) {
@@ -140,6 +153,14 @@ function hairFront(d, style, h) {
     d.rect(7, 2, 14, 2, h); d.rect(5, 3, 16, 3, h); d.rect(5, 4, 16, 4, h); d.rect(4, 5, 17, 5, h);
     d.rect(4, 6, 4, 7, f); d.rect(17, 6, 17, 7, f); d.px(3, 7, f); d.px(18, 7, f); d.px(3, 8, f); d.px(18, 8, f);
     d.rect(8, 3, 11, 3, hl); d.px(6, 5, h); d.px(15, 5, h);
+    return;
+  }
+  if (style === 'laurie') {                                    // raie sur le côté, grande mèche qui retombe sur l'œil gauche (à gauche de l'image)
+    const dk = shade(h, 0.75);
+    d.rect(6, 2, 15, 2, h); d.rect(4, 3, 17, 3, h); d.rect(3, 4, 18, 6, h); d.rect(3, 7, 4, 10, h); d.rect(17, 7, 18, 8, h);
+    d.rect(5, 7, 9, 7, h); d.rect(4, 8, 8, 9, h); d.rect(4, 10, 7, 11, h); d.rect(5, 12, 6, 13, h); d.px(4, 14, h);   // mèche sur le visage
+    d.px(9, 8, h); d.px(10, 7, h); d.px(14, 7, h); d.px(15, 7, h); d.px(16, 8, h);
+    d.rect(7, 3, 10, 3, hl); d.px(6, 5, hl); d.px(8, 8, dk); d.px(5, 11, dk); d.px(6, 13, dk);
     return;
   }
   if (style === 'raie') {                                      // raie au milieu : deux pans qui s'écartent sur le front
@@ -211,6 +232,11 @@ function hat(d, style, c) {
   if (style === 'casquette') { d.rect(5, 2, 16, 2, c); d.rect(4, 3, 17, 6, c); d.rect(8, 3, 13, 4, '#efe6cf'); d.rect(3, 7, 18, 7, dk); d.rect(2, 8, 19, 8, dk); }
   if (style === 'beret') { d.rect(6, 2, 18, 2, c); d.rect(4, 3, 19, 4, c); d.rect(3, 5, 17, 5, c); d.px(11, 1, c); d.rect(7, 3, 10, 3, lt); }
   if (style === 'bandana') { d.rect(4, 4, 17, 7, c); d.rect(3, 6, 18, 7, c); d.px(6, 5, '#efe6cf'); d.px(10, 6, '#efe6cf'); d.px(14, 5, '#efe6cf'); d.rect(19, 6, 20, 8, c); d.px(21, 9, c); }
+  if (style === 'lunettes') {                                  // grosses lunettes de soleil relevées sur la tête : monture blanche, verres noirs
+    const w = '#f4f1ee', k = '#17141a';
+    d.rect(4, 0, 17, 0, w); d.rect(4, 1, 4, 2, w); d.rect(10, 1, 11, 2, w); d.rect(17, 1, 17, 2, w); d.rect(5, 2, 9, 2, k); d.rect(12, 2, 16, 2, k);
+    d.rect(5, 1, 9, 1, k); d.rect(12, 1, 16, 1, k);
+  }
   if (style === 'bob') { d.rect(5, 2, 16, 5, c); d.rect(2, 6, 19, 7, dk); d.rect(5, 5, 16, 5, dk); }
   if (style === 'bonnet') { d.rect(5, 1, 16, 2, c); d.rect(4, 3, 17, 5, c); d.rect(3, 6, 18, 7, dk); d.rect(9, 0, 12, 0, '#efe6cf'); }
 }
@@ -218,6 +244,7 @@ function extras(d, ex) {
   if (!ex) return;
   if (ex.includes('creoles')) { d.rect(19, 13, 19, 15, '#ffd21f'); d.rect(2, 13, 2, 15, '#ffd21f'); d.px(20, 14, '#ffd21f'); d.px(1, 14, '#ffd21f'); }
   else if (ex.includes('boucle')) { d.px(19, 13, '#ffd21f'); }
+  if (ex.includes('pendant')) { d.px(19, 13, '#8a6a3a'); d.rect(19, 14, 19, 15, '#c9a05a'); d.px(19, 16, '#8a6a3a'); }
   if (ex.includes('crayon')) { d.px(19, 7, '#e8c25a'); d.px(19, 8, '#e8c25a'); d.px(19, 9, '#e88a8a'); }
   if (ex.includes('taches')) { d.px(6, 13, '#c8845e'); d.px(8, 12, '#c8845e'); d.px(14, 13, '#c8845e'); d.px(13, 12, '#c8845e'); }
   if (ex.includes('cicatrice')) { d.px(15, 12, '#b56a58'); d.px(16, 13, '#b56a58'); d.px(17, 12, '#b56a58'); }
@@ -264,6 +291,7 @@ const HABITUES = [
   { id: 'monsieur', nom: 'Monsieur Lunettes', skin: 'clair', hair: 'degarni', hc: '#c9a85c', glasses: 'vue', body: 'beige', mouth: 'malin' },
   { id: 'barbu', nom: 'Le Barbu', skin: 'clair', hair: 'fondu', hc: '#4a3324', beard: 'pointue', bc: '#4a3324', body: 'veste', mouth: 'neutre', mouthc: '#a9685a' },
   { id: 'pistolero', nom: 'Le Pistolero', skin: 'dore', hair: 'raie', hc: '#261b15', eyes: 'plisses', body: 'western', mouth: 'dents' },
+  { id: 'laurie', nom: 'Laurie', skin: 'clair', hair: 'laurie', hc: '#3d2a22', liner: true, lips: '#c4807a', hat: 'lunettes', body: 'epaule', mouth: 'neutre', ex: 'pendant' },
 ];
 
 function build(h, tenue, m) {
@@ -272,8 +300,9 @@ function build(h, tenue, m) {
   hairBack(d, h.hair, h.hc);
   body(d, h.body, tenue, skin);
   head(d, skin);
-  hairFront(d, h.hat && h.hair !== 'long' && h.hair !== 'queue' && h.hair !== 'carre' && h.hair !== 'afro' ? 'court' : h.hair, h.hc);
+  hairFront(d, h.hat && h.hair !== 'long' && h.hair !== 'queue' && h.hair !== 'carre' && h.hair !== 'afro' && h.hair !== 'laurie' ? 'court' : h.hair, h.hc);
   face(d, { liner: h.liner, lips: h.lips, piercing: h.piercing, mouth: h.mouth, blush: h.blush, eyes: h.eyes, brows: h.hair === 'chauve' ? true : undefined, browc: h.hair === 'chauve' ? shade(h.hc, 0.75) : null }, skin, h.hc);
+  if (h.hair === 'laurie') { const k = shade(h.hc, 0.8); d.rect(4, 8, 8, 11, h.hc); d.rect(5, 12, 6, 13, h.hc); d.px(4, 12, h.hc); d.px(9, 8, h.hc); d.px(9, 9, k); d.px(8, 11, k); d.px(5, 10, k); d.px(7, 9, k); }   // la mèche passe devant l'œil gauche
   if (h.beard) beard(d, h.beard, h.bc);
   if (h.mouthc) d.rect(9, 15, 12, 15, h.mouthc);                // bouche teintée (au lieu du trait noir)
   glasses(d, h.glasses);
