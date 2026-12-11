@@ -5,7 +5,7 @@ name: VPS de test (test.yamsclub.fr)
 # Secrets : VPS_HOST, VPS_SSH_KEY (clé de déploiement, donnée au VPS à sa réinstallation par OVH pour l'utilisateur ubuntu).
 on:
   push:
-    branches: [claude/project-thread-iy4rl2]
+    branches: [project-thread-iy4rl2]
   workflow_dispatch:
 
 concurrency: { group: vps-test, cancel-in-progress: false }
