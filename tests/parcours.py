@@ -47,6 +47,7 @@ with sync_playwright() as p:
     def boot(pg,uid=None,ps=None,extra=""):
         pg.goto(APP);pg.evaluate(SEEN+";"+extra);pg.reload();pg.wait_for_timeout(1500)
         if uid:pg.evaluate(f"__login('{uid}','{ps}')");pg.wait_for_timeout(1200)
+        pg.wait_for_selector("#btnPlay:not(.locked)",state="visible",timeout=20000);pg.wait_for_timeout(600)  # attendre la fin de l'écran d'accueil
         pg.click("#btnPlay");pg.wait_for_timeout(1800)
         if not uid:  # sans compte : « Jouer » propose le code e-mail ou l'invité
             ok(pg.locator("#pcGuest").count()==1,"Jouer sans compte : choix e-mail / invité");pg.click("#pcGuest");pg.wait_for_timeout(1200)
@@ -66,7 +67,10 @@ with sync_playwright() as p:
     i=A.eval_on_selector_all("#plist input","e=>e.map(x=>x.value)").index("Jojo");A.click(f"[data-del='{i}']");A.wait_for_timeout(800)
     A.wait_for_selector("[data-mate='Jojo']",timeout=8000);A.click("[data-mate='Jojo']");A.wait_for_timeout(1500)
     ok("en attente" in A.inner_text("#plist"),"Jojo retirée puis réinvitée : en attente")
-    J.goto(APP);J.wait_for_timeout(1500);J.click("#btnPlay") if J.locator("#btnPlay").count() and J.is_visible("#btnPlay") else None
+    J.goto(APP);J.wait_for_timeout(1500)
+    if J.locator("#btnPlay").count():
+        try:J.wait_for_selector("#btnPlay:not(.locked)",state="visible",timeout=20000);J.wait_for_timeout(600);J.click("#btnPlay")
+        except Exception:pass
     J.wait_for_selector("#invOk",timeout=8000);J.click("#invOk");J.wait_for_url("**partie=*",timeout=10000);J.wait_for_selector(".joined",timeout=10000)
     A.wait_for_timeout(2500)
     ok(A.locator(".prow.ac input[value='Jojo']").count()==1 and "en attente" not in A.inner_text("#plist") and not A.is_disabled("#go"),"réinvitée après retrait : Jojo validée chez l'hôte, plus « en attente »")
