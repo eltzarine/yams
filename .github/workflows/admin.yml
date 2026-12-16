@@ -8,7 +8,7 @@ on:
       action:
         description: "Opération"
         type: choice
-        options: [renommer un compte, changer un avatar, ménage de la base, sauvegarde maintenant]
+        options: [renommer un compte, changer un avatar, ménage de la base, sauvegarde maintenant, mises à jour du système]
       cible:
         description: "renommer : identifiant du compte (u…) · avatar : pseudo du compte"
         required: false
@@ -26,13 +26,15 @@ jobs:
   admin:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        if: inputs.action == 'mises à jour du système'
       - name: Clé SSH
         run: |
           install -d -m 700 ~/.ssh
           printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
           grep -q . ~/.ssh/known_hosts || ssh-keyscan -t ed25519 "${{ secrets.VPS_HOST }}" > ~/.ssh/known_hosts 2>/dev/null
-          printf 'Host vps\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "${{ secrets.VPS_HOST }}" > ~/.ssh/config
+          printf 'Host vps\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\nHost vpsroot\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' "${{ secrets.VPS_HOST }}" "${{ secrets.VPS_HOST }}" > ~/.ssh/config
       - name: Opération
         env:
           ACTION: ${{ inputs.action }}
@@ -46,5 +48,10 @@ jobs:
             "renommer un compte") ssh vps "$X --import ./src/register.js scripts/admin.mjs renommer $(q "$CIBLE") $(q "$VALEUR")" ;;
             "changer un avatar")  ssh vps "$X --import ./src/register.js scripts/admin.mjs avatar $(q "$CIBLE") $(q "$VALEUR")" ;;
             "ménage de la base")  ssh vps "$X scripts/menage.mjs" ;;
+            # Correctifs d'Ubuntu en attente + réglages du système à jour (installer.sh, sans risque à relancer, sans toucher aux clés ni à .env).
+            # Un redémarrage éventuel attend 4 h du matin (redémarrage automatique de la nuit). Puis nouveau relevé envoyé à la sonde « maj-yams ».
+            "mises à jour du système")
+              if [ "$MODE" = essai ]; then ssh vpsroot 'sudo apt-get update -qq && apt list --upgradable 2>/dev/null; [ -f /var/run/reboot-required ] && echo "redémarrage en attente" || true'
+              else scp deploy/installer.sh vpsroot:/tmp/installer.sh && ssh vpsroot 'sudo DOMAINE=yamsclub.fr bash /tmp/installer.sh && rm -f /tmp/installer.sh; apt list --upgradable 2>/dev/null; [ -f /var/run/reboot-required ] && echo "redémarrage en attente (fait cette nuit à 4 h)" || true'; fi ;;
             "sauvegarde maintenant") ssh vps "cd /srv/yams/app/deploy && docker compose exec -T sauvegarde node --disable-warning=ExperimentalWarning scripts/sauvegarde.mjs" ;;
           esac

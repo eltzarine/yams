@@ -33,6 +33,13 @@ Unattended-Upgrade::Automatic-Reboot-Time "04:00";
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
 U
 timedatectl set-timezone Europe/Paris
+# Heures fixes : liste des paquets à 3 h, installation à 3 h 30, redémarrage éventuel à 4 h, vérification (sonde « maj-yams ») à 5 h.
+# Sans cela Ubuntu installe entre 6 h et 7 h, et la vérification de 5 h comptait comme « en attente » les correctifs de la veille.
+for t in apt-daily:03:00 apt-daily-upgrade:03:30; do
+  install -d "/etc/systemd/system/${t%%:*}.timer.d"
+  printf '[Timer]\nOnCalendar=\nOnCalendar=*-*-* %s\nRandomizedDelaySec=0\n' "${t#*:}" > "/etc/systemd/system/${t%%:*}.timer.d/yams.conf"
+done
+systemctl daemon-reload && systemctl restart apt-daily.timer apt-daily-upgrade.timer
 # journaux des conteneurs limités (sinon ils remplissent le disque de 40 Go)
 [ -f /etc/docker/daemon.json ] || { echo '{"log-driver":"local","log-opts":{"max-size":"20m","max-file":"5"}}' > /etc/docker/daemon.json; systemctl restart docker; }
 

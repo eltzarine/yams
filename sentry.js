@@ -9,6 +9,9 @@
   var m = DSN.match(/^https:\/\/([^@]+)@([^/]+)\/(\d+)$/);
   var URL_ENV = "https://" + m[2] + "/api/" + m[3] + "/envelope/?sentry_key=" + m[1] + "&sentry_version=7";
   var vus = {}, envoyes = 0;
+  /* Bruits du navigateur, sans effet pour le joueur : boucle de ResizeObserver (avertissement de Chrome/Safari),
+     contexte WebGL des dés perdu quand iOS met l'appli en veille (le moteur des dés le rétablit seul au retour). */
+  var BRUITS = /ResizeObserver loop|Unable to create (vertex|index) buffer|WebGL context (was )?lost/i;
   function id() { var s = ""; for (var i = 0; i < 32; i++) s += "0123456789abcdef"[Math.random() * 16 | 0]; return s; }
   function pile(err) {
     var st = err && err.stack ? String(err.stack).split("\n") : [];
@@ -20,6 +23,7 @@
     return frames.reverse(); /* Sentry veut l'appel le plus récent en dernier */
   }
   function envoyer(type, valeur, err) {
+    if (BRUITS.test(String(valeur))) return;
     var cle = type + "|" + valeur;
     if (vus[cle] || envoyes >= 10) return;
     vus[cle] = 1; envoyes++;
