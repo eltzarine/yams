@@ -1,5 +1,5 @@
 /* Yam's Club — service worker (installation + hors connexion) */
-const VERSION = "yams-v183";
+const VERSION = "yams-v184";
 const SHELL = [
   "./",
   "./index.html",
@@ -33,6 +33,8 @@ const SHELL = [
   "./story/western_stage.png",
   "./story/noel_colosse.png",
   "./story/noel_colosse_head.png",
+  "./story/noel_vrai_head.png",
+  "./story/fin_traineau.png",
   "./story/intro_vrai.png",
   "./story/intro_voleur.png",
   "./story/intro_ko.png",

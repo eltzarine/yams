@@ -981,6 +981,47 @@ thead th .gtag{display:block;font-size:12px;line-height:1.1;margin:1px 0 0}
 .sov.xmas.rage .go{background:#3f9a2e}
 @media (prefers-reduced-motion:reduce){.xs-vrai,.xs-vol,.xs-pan,.xs-cost,.xs-puff,.xs-bonk,.xs-stars,.rg-bar,.rg-faux,.rg-ko,.rg-stars,.rg-needle,.rg-pic,.rg-flash{display:none}.xscene .rg-big,.rg-grr{opacity:1;animation:none}.xs-ko{opacity:1;transform:rotate(90deg)}.xs-faux,.xs-ho{opacity:1}}
 
+/* victoire du club : le colosse tombe, le voleur est démasqué, le vrai Père Noël récupère son costume et s'envole en traîneau
+   dans le ciel étoilé (≈ 7,5 s), puis le texte et le bonnet de Noël du n°1 des dégâts */
+.sov.xmas.win{background:radial-gradient(ellipse 90% 40% at 50% 0%,rgba(120,150,255,.22),transparent 70%),url(ciel-etoiles.svg) 0 0/320px 320px,linear-gradient(180deg,#070b24 0%,#0d1640 55%,#1a2456 100%)}
+.sov.xmas.win::before{content:"";position:fixed;left:0;right:-30px;top:-240px;bottom:0;pointer-events:none;background:url(neige-fine.svg) 0 0/240px 240px;animation:neigeTombe 11s linear infinite;opacity:.7}
+.sov.xmas.win .xscene{zoom:.9;height:236px;overflow:visible}
+.xscene.wn::after{content:"";position:absolute;left:-40px;right:-40px;bottom:-4px;height:14px;border-radius:50%;background:#eef3ff;box-shadow:0 0 18px rgba(200,220,255,.5);z-index:-1}
+.wn-moon{position:absolute;right:9%;top:0;width:64px;height:64px;border-radius:50%;background:#fdf6d8;box-shadow:0 0 30px 8px rgba(253,246,216,.35),inset -10px -6px 0 #e9dfb4}
+.xscene .wn-big{left:calc(50% - 20px);height:170px;transform-origin:50% 100%;animation:rgBreath .7s steps(2) 2,rgShake .09s 1.2s linear 8,wnShrink .3s 1.95s ease-in forwards}
+@keyframes wnShrink{to{transform:scale(.55);filter:brightness(4);opacity:0}}
+.wn-ko{position:absolute;left:0;right:0;top:36px;text-align:center;font:400 44px/1 "Bungee","Barlow Condensed",sans-serif;color:var(--gold);text-shadow:3px 3px 0 var(--red),0 0 12px rgba(0,0,0,.5);opacity:0;animation:xBonk .9s 1.15s cubic-bezier(.2,1.6,.4,1) forwards}
+.wn-flash{position:fixed;inset:0;z-index:3;pointer-events:none;background:#fff;opacity:0;animation:rgFlash .5s 1.9s ease-out}
+.xscene .wn-vol{left:calc(50% + 14px);opacity:0;animation:xFaux .4s 2.15s cubic-bezier(.2,1.6,.4,1) forwards,wnFlee .9s 3.3s steps(7) forwards}
+@keyframes wnFlee{to{transform:translateX(120vw)}}
+.wn-oups{position:absolute;left:calc(50% + 70px);top:60px;padding:5px 9px;border-radius:var(--r-m);background:#f4f1e8;color:#3a2a1a;font:700 15px/1 "Barlow Condensed",sans-serif;opacity:0;animation:xHo .3s 2.5s ease-out forwards,xOut .2s 3.25s forwards}
+.xscene .wn-nu{left:6%;transform:translateX(-260px);animation:xIn .8s 1.4s steps(5) forwards,xOut .01s 3.3s forwards}
+.wn-cost{position:absolute;left:calc(50% + 30px);bottom:84px;height:44px;width:auto;image-rendering:pixelated;opacity:0;animation:wnCost .8s 2.45s ease-in-out forwards}
+@keyframes wnCost{0%{opacity:1;left:calc(50% + 30px);bottom:84px;transform:rotate(0)}50%{bottom:170px}99%{opacity:1}100%{opacity:0;left:calc(6% + 16px);bottom:60px;transform:rotate(-360deg)}}
+.xs-puff.wn-puff{left:calc(6% - 14px);animation:xPuff .7s 3.12s ease-out forwards}
+.xscene .wn-vrai{left:6%;opacity:0;animation:xFaux .5s 3.3s cubic-bezier(.2,1.6,.4,1) forwards,xWob .5s 3.8s steps(2) 2,wnJump .45s 4.85s cubic-bezier(.5,0,.9,.4) forwards}
+@keyframes wnJump{0%{opacity:1;transform:none}99%{opacity:1}100%{opacity:0;transform:translateY(-70vh)}}
+.wn-ho{position:absolute;left:calc(6% + 96px);top:44px;padding:6px 10px;border-radius:var(--r-m);background:#f4f1e8;color:#3a2a1a;font:700 16px/1 "Barlow Condensed",sans-serif;opacity:0;animation:xHo .35s 3.7s ease-out forwards,xOut .2s 4.8s forwards}
+.wn-ho::after{content:"";position:absolute;left:-6px;bottom:8px;border:7px solid transparent;border-left:0;border-right-color:#f4f1e8}
+.wn-sl{position:absolute;left:-80%;top:78%;width:280px;height:auto;image-rendering:pixelated;opacity:0;filter:drop-shadow(0 0 10px rgba(255,236,170,.55));animation:wnFly 2.7s 5.2s cubic-bezier(.35,.1,.7,.9) forwards}
+@keyframes wnFly{0%{opacity:1;left:-80%;top:78%;transform:rotate(-16deg) scale(1.15)}45%{left:14%;top:26%;transform:rotate(-12deg) scale(1)}99%{opacity:1}100%{opacity:0;left:112%;top:-34%;transform:rotate(-20deg) scale(.45)}}
+.wn-far{position:absolute;top:14px;right:-30%;width:76px;height:auto;image-rendering:pixelated;opacity:0;transform:scaleX(-1);animation:wnFar 16s 8.6s linear infinite}
+@keyframes wnFar{0%{opacity:1;right:-30%;top:22px}50%{opacity:1;right:130%;top:4px}50.1%,100%{opacity:0;right:130%}}
+.wn-jn{position:absolute;left:0;right:0;top:92px;text-align:center;font:400 34px/1 "Bungee","Barlow Condensed",sans-serif;color:var(--gold);text-shadow:3px 3px 0 var(--red),0 0 18px rgba(255,220,120,.45);opacity:0;animation:s-pop .5s 7.3s both}
+.wn-tw{position:absolute;color:#fff3c4;font-size:18px;opacity:0;animation:wnTw 1.6s 6.4s ease-in-out infinite}
+.wn-tw:nth-of-type(1){left:18%;top:40px}.wn-tw:nth-of-type(2){left:46%;top:6px;animation-delay:6.8s}.wn-tw:nth-of-type(3){left:70%;top:150px;animation-delay:7.3s}
+@keyframes wnTw{0%,100%{opacity:0;transform:scale(.5)}50%{opacity:1;transform:scale(1.1)}}
+.w-u1{animation:s-up .5s 6.3s both}.w-u2{animation:s-up .5s 6.5s both}.w-u3{animation:s-up .5s 6.8s both}.w-u4{animation:s-up .5s 7.1s both}
+.sov.xmas.win .go{background:var(--gold);color:#1B2620}
+.wn-top{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;margin-top:12px;padding:8px 12px;border:2px solid var(--gold);border-radius:var(--r-s);background:rgba(0,0,0,.35);text-align:left}
+.wn-top .avi{flex:none;width:56px;height:56px;display:grid;place-items:center}.wn-top .avi svg{display:block;image-rendering:pixelated}
+.wn-top .wn-emo{font-size:40px;line-height:1}
+.wn-top small{display:block;font:600 12px/1.2 "Barlow",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.wn-top b{display:block;font:400 20px/1.15 "Bungee","Barlow Condensed",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wn-top div{min-width:0}.wn-top div>span{font:600 15px/1.2 "Barlow Condensed",sans-serif;color:#e8ecf8}
+.noelbox.won .nmsg.nbonnet{color:var(--gold)}.noelbox.won .nmsg.nlutins{margin-top:2px}
+@media (prefers-reduced-motion:reduce){.sov.xmas.win::before{animation:none}.xscene.wn .rg-bar,.wn-big,.wn-ko,.wn-flash,.wn-vol,.wn-oups,.wn-nu,.wn-cost,.wn-puff,.wn-vrai,.wn-ho,.wn-far,.wn-tw{display:none}.wn-sl{opacity:1;left:16%;top:30%;animation:none;transform:rotate(-12deg)}.wn-jn{opacity:1;animation:none;top:170px}}
+
 /* entrée : ciel de nuit étoilé de Noël avec neige fine qui tombe, sous le tapis */
 html.noeldeco .splash{background:
   radial-gradient(ellipse 90% 40% at 50% 0%,rgba(120,150,255,.22),transparent 70%),
@@ -1314,6 +1355,8 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
 .sheet.mid{left:var(--ml);right:auto;top:var(--mt);bottom:24px;width:var(--mw);max-width:none;border-radius:var(--r-l);border:1px solid var(--line);padding:18px;transform:none;opacity:0;transition:opacity .15s;box-shadow:none}
 .sheet.mid.open{opacity:1}.sheet.mid:not(.open){pointer-events:none}
 .backdrop.mid{background:transparent}
+/* victoire de Noël : la scène plus grande, le texte suit en dessous */
+.sov.xmas.win .xscene{zoom:1.15}
 }
 /* tous les écrans : le classement des dégâts garde le fond de la carte du Faux Père Noël */
 .sheet:has(#noelRankAll){background:linear-gradient(180deg,rgba(12,16,40,.94),rgba(12,16,40,.8)),url(story/noel_stage.png) 20% 70%/cover;image-rendering:pixelated;color:#fff}
@@ -1371,7 +1414,7 @@ html .splash{--pt:158px;--pb:58px;--pw:min(calc((100dvh - 216px)*.68),44vw);padd
       p.innerHTML=on?"<small>Saison western</small><b>Aperçu fermé</b>":"<small>Saison western</small><b>Débloquée !</b> 🤠";setTimeout(function(){location.reload()},900)})})()</script>
   <script>/* saison western (Wanted, ou son aperçu) : étiquette de cuir épinglée sur le post-it */
   if(window.YAMS_WANTED){var pw=document.createElement("span");pw.className="postwest";pw.setAttribute("aria-hidden","true");pw.textContent="Saison western";document.getElementById("postit").before(pw)}</script>
-  <script>if(window.YAMS_NOEL&&!window.YAMS_WANTED){var pn=document.createElement("img");pn.className="postnoel";var rg=0;try{rg=localStorage.getItem("yams_noel_colosse")||localStorage.getItem("yams_noel_colosse_apercu")==="1"}catch(e){}pn.src=rg?"story/noel_colosse_head.png":"story/noel_head_sprite.png";pn.alt="";pn.setAttribute("aria-hidden","true");document.getElementById("postit").after(pn)}</script>
+  <script>if(window.YAMS_NOEL&&!window.YAMS_WANTED){var pn=document.createElement("img");pn.className="postnoel";var rg=0;try{rg=localStorage.getItem("yams_noel_colosse")||localStorage.getItem("yams_noel_colosse_apercu")==="1"}catch(e){}var ko=0;try{ko=localStorage.getItem("yams_noel_ko")}catch(e){}pn.src=ko?"story/noel_vrai_head.png":rg?"story/noel_colosse_head.png":"story/noel_head_sprite.png";pn.alt="";pn.setAttribute("aria-hidden","true");document.getElementById("postit").after(pn)}</script>
   <button class="dsound" id="dSound" type="button" aria-label="Couper le son des dés" aria-pressed="false"><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><svg class="mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/></svg></button>
   </div>
   <button class="play enter locked" id="btnPlay">Entrer au Yam’s Club<span class="arr" aria-hidden="true">→</span></button>
@@ -2174,13 +2217,51 @@ function showRage(){return new Promise(done=>{
   if(window.gtag)gtag("event","noel_colosse_presentation");
 })}
 window.showRage=showRage;
+/* victoire du club : les 750 000 PV sont tombés. Le vrai Père Noël retrouve son costume et repart en traîneau ; le n°1 des dégâts
+   gagne le bonnet de Noël sur son avatar (posé sur son compte par l'action « bonnet de Noël » de l'administration) */
+function showWin(){return new Promise(done=>{
+  const N=window.Noel,top=N&&N.top?N.top():null,mine=N&&N.myDmg?N.myDmg():0,F=n=>Math.round(n).toLocaleString("fr-FR"),TOT=N?F(N.PV+N.PV2):"750 000";
+  const av=()=>{const c=top&&top.m&&typeof avOf==="function"?avOf(top.n):null;
+    return c&&window.YamsAvatar?YamsAvatar.svg(String(c).replace(/\+noel$/,"")+"+noel",56):`<span class="wn-emo" aria-hidden="true">🎅</span>`};
+  const o=overlay(`<div class="in"><p class="kick s-u0">Saison de Noël · victoire du club</p>
+    <div class="xscene wn" aria-hidden="true">
+      <span class="wn-moon"></span><span class="wn-tw">✦</span><span class="wn-tw">✧</span><span class="wn-tw">✦</span>
+      <div class="rg-bar"><i></i></div>
+      <img class="xs wn-big" src="story/noel_colosse.png" alt=""><b class="wn-ko">K.O. !</b><span class="wn-flash"></span>
+      <img class="xs wn-vol" src="story/intro_voleur.png" alt=""><span class="wn-oups">Oups…</span>
+      <img class="xs wn-nu" src="story/intro_ko.png" alt=""><img class="wn-cost" src="story/intro_costume.png" alt=""><span class="xs-puff wn-puff"><i></i><i></i><i></i></span>
+      <img class="xs wn-vrai" src="story/intro_vrai.png" alt=""><span class="wn-ho">Ho ho ho ! Merci le club !</span>
+      <img class="wn-sl" src="story/fin_traineau.png" alt=""><img class="wn-far" src="story/fin_traineau.png" alt="">
+      <b class="wn-jn">Joyeux Noël !</b>
+    </div><button class="rg-snd" id="winSnd" type="button" hidden>🔊 Touche pour le son</button>
+    <h1 class="w-u1">Noël est sauvé&nbsp;!</h1>
+    <p class="lead w-u2">Les <b>${TOT}&nbsp;PV</b> sont tombés&nbsp;: le voleur est démasqué, le vrai Père Noël a retrouvé son costume et file faire sa tournée.${mine?` Tu lui as mis <b>${F(mine)}</b> dégâts.`:""}</p>
+    ${top?`<div class="wn-top w-u3"><span class="avi" id="winAv">${av()}</span><div><small>Bonnet de Noël du club</small><b>${esc(String(top.n).replace(/#.*$/,""))}</b><span>N°1 des dégâts · ${F(top.d)} PV</span></div></div>`:""}
+    <div class="tip w-u3"><span class="emo" aria-hidden="true">🧝</span><span>En attendant, l'<b>Association des lutins, travailleurs non rémunérés du Père Noël</b> réclame ses étrennes&nbsp;: va les défendre aux dés.</span></div>
+    <div class="grow"></div>
+    <button class="go w-u4" id="winGo">Joyeux Noël&nbsp;!</button>
+    <button class="again w-u4" id="winAgain">Revoir l’animation</button></div>`);
+  o.classList.add("xmas","win");
+  if(top&&top.m&&typeof avNeed==="function")avNeed([top.n],()=>{const e=o.querySelector("#winAv");if(e)e.innerHTML=av()});
+  /* musique de victoire de Noël (story/musique/noel/victoire.mp3), si le son est déjà autorisé ; sinon « Touche pour le son » relance l'animation avec */
+  let mus=true;try{mus=localStorage.getItem("yamsMusique")!=="0"}catch(e){}
+  if(mus&&soundOn()){const go=()=>rageMus.get("noel/victoire").then(()=>{if(!o.isConnected||o.classList.contains("hide"))return;
+      o.getAnimations({subtree:true}).forEach(x=>{try{x.currentTime=0}catch(e){}});rageMus.play("noel/victoire",.8)}).catch(()=>{});
+    const a=audioCtx();if(a&&a.state==="running")go();
+    else{const b=o.querySelector("#winSnd");b.hidden=false;b.onclick=()=>{b.hidden=true;const c=audioCtx();if(!c)return;(c.state==="running"?Promise.resolve():c.resume()).then(go).catch(()=>{})}}}
+  o.querySelector("#winGo").onclick=()=>{rageMus.stop();closeOverlay(o);done()};
+  o.querySelector("#winAgain").onclick=()=>{rageMus.stop();o.remove();unlockPage();showWin().then(done)};
+  o.querySelector("#winGo").focus({preventScroll:true});
+  if(window.gtag)gtag("event","noel_victoire_presentation");
+})}
+window.showWin=showWin;
 /* musique de la transformation (story/musique/noel-horreur/rage.mp3, calée sur l'animation : 8-bit joyeux, la bande ralentit au K.O.,
    piqûre, cœur qui s'emballe, impact à 4,3 s, Jingle Bells en mineur), puis la boucle du Noël d'horreur jusqu'à la fermeture.
    Son coupé ou musique coupée dans les réglages : rien. Pas encore de son autorisé (ouverture de l'appli sans toucher l'écran) :
    « Touche pour le son » relance l'animation avec la musique. */
 const rageMus={buf:{},src:[],
   get(n){if(this.buf[n])return Promise.resolve(this.buf[n]);const a=audioCtx();if(!a)return Promise.reject();
-    return fetch("story/musique/noel-horreur/"+n+".mp3").then(r=>{if(!r.ok)throw new Error("son "+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,ko)=>{const p=a.decodeAudioData(b,ok,ko);if(p&&p.catch)p.catch(()=>{})})).then(x=>this.buf[n]=x)},
+    return fetch("story/musique/"+(n.indexOf("/")>0?n:"noel-horreur/"+n)+".mp3").then(r=>{if(!r.ok)throw new Error("son "+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,ko)=>{const p=a.decodeAudioData(b,ok,ko);if(p&&p.catch)p.catch(()=>{})})).then(x=>this.buf[n]=x)},
   play(n,vol,loop,fade){const a=audioCtx();if(!a||!this.buf[n])return null;const s=a.createBufferSource(),g=a.createGain(),t=a.currentTime;s.buffer=this.buf[n];
     if(loop){s.loop=true;s.loopStart=1;s.loopEnd=31}g.gain.setValueAtTime(fade?.0001:vol,t);if(fade)g.gain.exponentialRampToValueAtTime(vol,t+fade);
     s.connect(g).connect(a.destination);s.start(t,loop?1:0);const h={s,g};this.src.push(h);return h},
@@ -3818,21 +3899,21 @@ function accSignedIn(){
 /* choix de l'avatar : un des habitués du club + la couleur de sa tenue */
 function accAvatar(){
   if(!window.YamsAvatar){toast("Les avatars ne sont pas encore chargés, réessaie.");return}
-  const A=YamsAvatar,cur=A.parse(Acc.avatar);let id=cur?cur.h.id:A.HABITUES[0].id,n=cur?cur.n:0;
+  const A=YamsAvatar,cur=A.parse(Acc.avatar);let id=cur?cur.h.id:A.HABITUES[0].id,n=cur?cur.n:0;const deco=cur&&cur.deco?"+"+cur.deco:""; /* le bonnet de Noël gagné reste, quel que soit l'habitué choisi */
   openSheet(`${CLOSE}<h3 id="sheetTitle">Choisis ton habitué</h3>
     <div class="avpick"><span class="avi" id="avBig"></span><span class="who" id="avWho"></span></div>
     <div class="avlbl" id="avL1">Personnage</div><div class="avgrid" id="avGrid" role="group" aria-labelledby="avL1"></div>
     <div class="avlbl" id="avL2">Couleur de la tenue</div><div class="avsw" id="avSw" role="group" aria-labelledby="avL2"></div>
     <div class="acc"><button class="primary" id="avSave">Enregistrer</button><button class="secondary" id="avBack">Annuler</button></div>`,
   sh=>{const paint=()=>{
-      sh.querySelector("#avBig").innerHTML=A.of(id,n,120);sh.querySelector("#avWho").textContent=A.HABITUES.find(h=>h.id===id).nom;
+      sh.querySelector("#avBig").innerHTML=A.svg(id+":"+n+deco,120);sh.querySelector("#avWho").textContent=A.HABITUES.find(h=>h.id===id).nom;
       sh.querySelector("#avGrid").innerHTML=A.HABITUES.map(h=>`<button type="button" data-av="${h.id}" aria-pressed="${h.id===id}" aria-label="${esc(h.nom)}">${A.of(h.id,n,52)}</button>`).join("");
       sh.querySelector("#avSw").innerHTML=A.TENUES.map(([nm,c],i)=>`<button type="button" data-sw="${i}" aria-pressed="${i===n}" aria-label="Tenue ${esc(nm.toLowerCase())}" style="background:${c}"></button>`).join("")};
     paint();
     sh.querySelector("#avGrid").onclick=e=>{const b=e.target.closest("[data-av]");if(!b)return;id=b.dataset.av;paint();sh.querySelector(`[data-av="${id}"]`).focus()};
     sh.querySelector("#avSw").onclick=e=>{const b=e.target.closest("[data-sw]");if(!b)return;n=+b.dataset.sw;paint();sh.querySelector(`[data-sw="${n}"]`).focus()};
     sh.querySelector("#avBack").onclick=accSignedIn;
-    sh.querySelector("#avSave").onclick=()=>{setAvatar(id+":"+n);ev("avatar_choisi",{perso:id});toast("Avatar enregistré");accSignedIn()};
+    sh.querySelector("#avSave").onclick=()=>{setAvatar(id+":"+n+deco);ev("avatar_choisi",{perso:id});toast("Avatar enregistré");accSignedIn()};
   });
 }
 

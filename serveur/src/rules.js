@@ -121,7 +121,9 @@ export function canWrite(a, op, path, before, after, now) {
     case "joueurs":
       if (op === "delete") return !!a && a.uid === id;
       return !!a && a.uid === id && keysOnly(after, ["pseudo", "updatedAt", "avatar", "version", "appli"])
-        && (!has(after, "avatar") || (typeof after.avatar === "string" && /^[a-z]{2,12}:[0-5]$/.test(after.avatar)))
+        && (!has(after, "avatar") || (typeof after.avatar === "string" && /^[a-z]{2,12}:[0-5](\+noel)?$/.test(after.avatar)
+          // le bonnet de Noël (« +noel ») est donné par le club (scripts/admin.mjs) : le joueur peut le garder en changeant d'habitué, pas se le donner
+          && (!after.avatar.endsWith("+noel") || (!!before && typeof before.avatar === "string" && before.avatar.endsWith("+noel")))))
         // version de l'appli sur le téléphone (« v168 ») et appli installée ou non : pour l'audit
         && (!has(after, "version") || (typeof after.version === "string" && /^v[0-9]{1,4}$/.test(after.version)))
         && (!has(after, "appli") || typeof after.appli === "boolean")

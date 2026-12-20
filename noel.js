@@ -15,7 +15,7 @@ const CAP_SOIN=400;              // phase 2 : un combat gagné par le colosse lu
 const PROJ="yams-club";
 const FS=`${String(window.YAMS_API||"").replace(/\/$/,"")}/v1/projects/${PROJ}/databases/(default)/documents`; // API REST du serveur Yam's Club (même format que Firestore)
 const AGG=`${FS}:runAggregationQuery`;
-const K_RAGE="yams_noel_colosse",K_APERCU="yams_noel_colosse_apercu",K_RAGE_VU="yams_noel_colosse_vu",K_MINE="yams_noel_mes_coups",K_Q="yams_noel_file",K_SHARE="yams_noel_partage",K_OPEN="yams_noel_cases",K_BOOST="yams_noel_boost";
+const K_RAGE="yams_noel_colosse",K_APERCU="yams_noel_colosse_apercu",K_RAGE_VU="yams_noel_colosse_vu",K_MINE="yams_noel_mes_coups",K_Q="yams_noel_file",K_SHARE="yams_noel_partage",K_OPEN="yams_noel_cases",K_BOOST="yams_noel_boost",K_DEAD="yams_noel_ko",K_WIN_VU="yams_noel_victoire_vue";
 const E=s=>typeof esc==="function"?esc(s):String(s);
 const ga=(n,p)=>{try{if(window.gtag)gtag("event",n,p||{})}catch(e){}};
 const rd=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
@@ -109,7 +109,12 @@ const real2=()=>{if(net()>=PV&&TOTAL!=null){if(!rd(K_RAGE,0))wr(K_RAGE,1);return
 const preview=()=>!real2()&&!!rd(K_APERCU,0);
 const phase=()=>real2()||rd(K_APERCU,0)?2:1;
 const pvMax=()=>phase()===2?PV2:PV;
-const pvLeft=()=>phase()===2?(preview()?PV2:Math.max(0,Math.min(PV2,PV+PV2-net()))):Math.max(0,PV-net());
+/* K.O. final : les 250 000 + 500 000 PV sont tombés. Retenu sur ce téléphone : plus aucun coup ni soin n'est envoyé ensuite.
+   WINP : aperçu de la victoire (bouton du bloc pendant l'aperçu du colosse), en mémoire seulement */
+let WINP=false;
+const dead=()=>{if(TOTAL!=null&&real2()&&net()>=PV+PV2){if(!rd(K_DEAD,0))wr(K_DEAD,1);return true}return!!rd(K_DEAD,0)};
+const won=()=>dead()||(WINP&&preview());
+const pvLeft=()=>won()?0:phase()===2?(preview()?PV2:Math.max(0,Math.min(PV2,PV+PV2-net()))):Math.max(0,PV-net());
 async function agg(filters){
   const where=filters.length?{compositeFilter:{op:"AND",filters:filters.map(([f,op,v])=>({fieldFilter:{field:{fieldPath:f},op,value:{integerValue:String(v)}}}))}}:undefined;
   const sq={from:[{collectionId:"noel_coups"}]};if(where)sq.where=filters.length===1?where.compositeFilter.filters[0]:where;
@@ -119,7 +124,7 @@ async function agg(filters){
 async function load(force){
   if(!visible()||LOADING||(!force&&Date.now()-LAST<300000))return;LOADING=true;
   loadRank(force);
-  try{TOTAL=await agg([]);LAST=Date.now();const d=day();if(d>=20&&d<=24)await prepBoost(d);paint();rageCheck()}catch(e){}finally{LOADING=false}}
+  try{TOTAL=await agg([]);LAST=Date.now();const d=day();if(d>=20&&d<=24)await prepBoost(d);paint();if(dead())wr(K_RAGE_VU,1);else rageCheck();winCheck()}catch(e){}finally{LOADING=false}}
 /* Boost du 20 au 24 : calculé une fois par jour d'après ce qui reste et le rythme des 7 derniers jours,
    pour que le boss tombe au plus tard le 24 (entre x2 et x10). Même calcul sur tous les téléphones (données d'avant aujourd'hui). */
 async function prepBoost(d){const c=rd(K_BOOST,{});if(c.d===d&&c.x)return;
@@ -220,7 +225,7 @@ async function flush(){if(!active()||TEST()||typeof DB==="undefined"||!DB||navig
   load(true)}
 function done(id){wr(K_Q,queue().filter(x=>x.id!==id))}
 /* phase 2 : le colosse a gagné un combat, il récupère les points qu'il a marqués (coup négatif, sans détail par joueur) */
-function heal(id,pts){const v=Math.max(0,Math.min(CAP_SOIN,pts|0));if(!active()||!real2()||!v||TEST())return 0;
+function heal(id,pts){const v=Math.max(0,Math.min(CAP_SOIN,pts|0));if(!active()||!real2()||dead()||!v||TEST())return 0;
   const q=queue();if(q.some(x=>x.id===id))return 0;q.push({id,type:"soin",jour:day(),degats:-v,j:[]});wr(K_Q,q.slice(-50));
   paint();flush();ga("noel_soin",{pv:v,jour:day()});return v}
 /* animation de la transformation : une fois par téléphone (rejouable depuis le bloc), sur l'accueil (pas pendant une partie ou un combat) */
@@ -228,7 +233,12 @@ function rageCheck(){if(!real2()||rd(K_RAGE_VU,0)||typeof window.showRage!=="fun
   const st=document.getElementById("story"),sh=document.getElementById("sheet");
   if(!document.getElementById("noelBox")||(st&&!st.hidden)||(sh&&!sh.inert)||document.querySelector(".sov"))return;
   window.showRage().then(()=>wr(K_RAGE_VU,1))} /* vue = refermée : si l'appli est quittée pendant l'animation, elle revient à la prochaine ouverture */
-function hit(id,type,h){if(!active()||!h.degats)return null;
+/* écran de victoire : une fois par téléphone (rejouable depuis le bloc), sur l'accueil, comme la transformation */
+function winCheck(){if(!dead()||rd(K_WIN_VU,0)||typeof window.showWin!=="function")return;
+  const st=document.getElementById("story"),sh=document.getElementById("sheet");
+  if(!document.getElementById("noelBox")||(st&&!st.hidden)||(sh&&!sh.inert)||document.querySelector(".sov"))return;
+  window.showWin().then(()=>wr(K_WIN_VU,1))}
+function hit(id,type,h){if(!active()||!h.degats||dead())return null;
   if(TEST())return h; /* aperçu : on montre le coup, rien n'est enregistré */
   if(!addMine(id,h.degats))return null;
   const q=queue();q.push({id,type,jour:day(),degats:Math.min(type==="combat"?8000:type==="enligne"?CAP_JOUEUR:100000,h.degats),j:h.j||[]});wr(K_Q,q.slice(-50));
@@ -254,39 +264,49 @@ window.Noel={
   /* fin d'un combat gagné par le colosse (phase 2) : ses points lui reviennent en PV */
   fightHeal(pts){const uid=((typeof Acc!=="undefined"&&Acc.user&&Acc.user.uid)||"x").replace(/[^A-Za-z0-9]/g,"").slice(0,20)||"x";return heal("s_"+uid+Date.now().toString(36),pts)},
   hoursLeft:()=>hoursLeft(),
+  /* K.O. final : won = le boss est tombé (le combat devient celui des lutins contre le vrai Père Noël), myDmg = mes dégâts de la saison */
+  won:()=>won(),myDmg:()=>myRow()>=0?RK[myRow()].d:mine().t,
   html:()=>boxHTML(),bind:()=>bindBox(),load,share:(btn,ctx)=>shareApp(btn,ctx),shareLabel:()=>shareLabel(true),openRank:()=>{ga("noel_classement_ouvert");openRank();loadRank(true)}};
 
 /* ---------- bloc sur l'accueil ---------- */
-const HEAD="story/noel_head_sprite.png",SPRITE="story/noel_sprite.png",SPRITE2="story/noel_colosse.png";
+const HEAD="story/noel_head_sprite.png",SPRITE="story/noel_sprite.png",SPRITE2="story/noel_colosse.png",SPRITE3="story/intro_vrai.png";
 function boxHTML(){if(!visible())return"";load();
-  const d=day(),b=today(),ph=phase(),MX=pvMax(),left=pvLeft(),pct=Math.max(0,Math.min(100,left/MX*100)),dead=left<=0,m=mine();
-  const st=dead?`<p class="nmsg win">🎄 <b>Noël est sauvé !</b> ${ph===2?"Même en colosse, le Faux Père Noël est K.O.":"Le Faux Père Noël est K.O."} Merci à tout le club.</p>`
+  const d=day(),b=today(),ph=phase(),MX=pvMax(),left=pvLeft(),pct=Math.max(0,Math.min(100,left/MX*100)),dead=left<=0,m=mine(),w=won(),top=w&&RK&&RK.length?RK[0]:null;
+  const st=w?`<p class="nmsg win">🎄 <b>Noël est sauvé !</b> Le colosse est K.O. : le vrai Père Noël a retrouvé son costume et il est reparti en traîneau. Merci à tout le club.</p>
+      ${top?`<p class="nmsg nbonnet">🎅 Le <b>bonnet de Noël</b> est pour <b>${E(cleanN(top.n))}</b>, n°1 des dégâts : il le porte sur son avatar.</p>`:""}`
+    :dead?`<p class="nmsg win">🎄 <b>Noël est sauvé !</b> ${ph===2?"Même en colosse, le Faux Père Noël est K.O.":"Le Faux Père Noël est K.O."} Merci à tout le club.</p>`
     :!active()?`<p class="nmsg">Il a tenu jusqu'au bout… il reste ${fmt(left)} PV. Les cadeaux sont dans sa hotte. Rendez-vous l'an prochain !</p>`
     :ph===2?`<p class="nmsg">Mis au tapis, il s'est fait piquer par une aiguille du sapin : le voilà <b>colosse</b> ! Chaque combat qu'il gagne lui rend ses points. Achevez-le avant le <b>24 au soir</b>.</p>`
     :`<p class="nmsg">Un imposteur a volé le costume. Faites-lui perdre tous ses PV avant le <b>24 au soir</b> pour sauver Noël !</p>`;
   const hl=hoursLeft(),j=Math.floor(hl/24);
   const pre=TEST()?`<p class="npre">Aperçu avant l'ouverture : tes coups compteront pour de vrai à partir du 1er décembre.</p>`:"";
-  return`<div class="noelbox${dead?" dead":""}${ph===2?" rage":""}" id="noelBox">${pre}
-    <img class="nsprite" src="${ph===2?SPRITE2:SPRITE}" alt="" aria-hidden="true">
-    <small>Saison de Noël · ${ph===2?(preview()?"aperçu de la phase 2":"phase 2"):"boss du club"}</small><h2>${ph===2?"Le Père Noël colosse":"Le Faux Père Noël"}</h2>${st}
-    <div class="nhp" id="noelHp" role="img" aria-label="Points de vie : ${fmt(left)} sur ${fmt(MX)}"><i style="width:${pct.toFixed(2)}%"></i><b>${fmt(left)} <small>/ ${fmt(MX)} PV</small></b></div>
-    <div class="nmeta">${active()?`<span>${j?`J-${j}`:`Plus que ${Math.ceil(hl)} h`}</span>`:""}<span>Tes dégâts : <b>${fmt(myRow()>=0?RK[myRow()].d:m.t)}</b></span>${shareOn()?`<span class="nsh">Partage x${shareX()} actif</span>`:""}</div>
-    ${active()&&b?`<button class="ncal" id="noelCal" type="button"><span class="nd">${d}</span><span><small>Calendrier de l'Avent</small><b>${E(b.titre)}${b.t==="boost"?` x${b.x}`:""}</b></span><span class="arr" aria-hidden="true">→</span></button>`:""}
+  return`<div class="noelbox${w?" won":dead?" dead":""}${ph===2&&!w?" rage":""}" id="noelBox">${pre}
+    <img class="nsprite" src="${w?SPRITE3:ph===2?SPRITE2:SPRITE}" alt="" aria-hidden="true">
+    <small>Saison de Noël · ${w?(preview()?"aperçu de la victoire":"victoire du club"):ph===2?(preview()?"aperçu de la phase 2":"phase 2"):"boss du club"}</small><h2>${w?"Le Père Noël est de retour":ph===2?"Le Père Noël colosse":"Le Faux Père Noël"}</h2>${st}
+    ${w?"":`<div class="nhp" id="noelHp" role="img" aria-label="Points de vie : ${fmt(left)} sur ${fmt(MX)}"><i style="width:${pct.toFixed(2)}%"></i><b>${fmt(left)} <small>/ ${fmt(MX)} PV</small></b></div>`}
+    <div class="nmeta">${active()&&!w?`<span>${j?`J-${j}`:`Plus que ${Math.ceil(hl)} h`}</span>`:""}<span>Tes dégâts : <b>${fmt(myRow()>=0?RK[myRow()].d:m.t)}</b></span>${shareOn()?`<span class="nsh">Partage x${shareX()} actif</span>`:""}</div>
+    ${active()&&b&&!w?`<button class="ncal" id="noelCal" type="button"><span class="nd">${d}</span><span><small>Calendrier de l'Avent</small><b>${E(b.titre)}${b.t==="boost"?` x${b.x}`:""}</b></span><span class="arr" aria-hidden="true">→</span></button>`:""}
     ${active()&&!dead?`<div class="nbtns"><button class="nfight" id="noelFight" type="button">L'affronter</button><button class="nshare" id="noelShare" type="button">${shareLabel()}</button></div>
     <p class="nhint">Chaque partie compte : vos vraies parties entre potes (les points de chaque joueur, ${CAP_JOUEUR} max) et les combats contre lui ici.</p>`:""}
-    ${ph===2?`<button class="nreplay" id="noelRage" type="button">Revoir sa transformation</button>`:""}
+    ${w?`<p class="nmsg nlutins">En attendant, l'<b>Association des lutins, travailleurs non rémunérés du Père Noël</b> a besoin de toi : va lui réclamer leurs étrennes aux dés.</p>
+    <div class="nbtns"><button class="nfight" id="noelFight" type="button">Défendre les lutins</button></div>
+    <button class="nreplay" id="noelWin" type="button">Revoir la victoire</button>`
+    :ph===2?`<button class="nreplay" id="noelRage" type="button">Revoir sa transformation</button>${preview()?`<button class="nreplay" id="noelWinP" type="button">Aperçu de la victoire</button>`:""}`:""}
     ${rankBox()}
   </div>`}
 /* 5 taps sur le Père Noël : aperçu du colosse sur ce téléphone (5 taps de plus pour revenir) */
-let taps=[];
+let taps=[],WCHK=false;
 function tapSanta(){const t=Date.now();taps=taps.filter(x=>t-x<2500);taps.push(t);if(taps.length<5||real2())return;taps=[];
-  const on=!rd(K_APERCU,0);wr(K_APERCU,on?1:0);paint();ga("noel_colosse_apercu",{on:on?"oui":"non"});
+  const on=!rd(K_APERCU,0);wr(K_APERCU,on?1:0);WINP=false;paint();ga("noel_colosse_apercu",{on:on?"oui":"non"});
   if(on){if(window.showRage)window.showRage()}else if(typeof toast==="function")toast("Aperçu du colosse terminé")}
 function paint(){const el=document.getElementById("noelBox");if(!el)return;el.outerHTML=boxHTML();bindBox()}
 function bindBox(){const f=document.getElementById("noelFight");if(f)f.onclick=()=>{ga("noel_combat_ouvert");if(window.storyGo)storyGo(3)};
   const s=document.getElementById("noelShare");if(s)s.onclick=()=>shareApp(s);
   const c=document.getElementById("noelCal");if(c)c.onclick=openCal;
   const rg=document.getElementById("noelRage");if(rg)rg.onclick=()=>{if(window.showRage)window.showRage()};
+  const wn=document.getElementById("noelWin");if(wn)wn.onclick=()=>{if(window.showWin)window.showWin()};
+  const wp=document.getElementById("noelWinP");if(wp)wp.onclick=()=>{WINP=true;paint();ga("noel_victoire_apercu");if(window.showWin)window.showWin()};
+  if(!WCHK){WCHK=true;setTimeout(()=>{WCHK=false;winCheck()},600)} /* retour sur l'accueil après le coup de grâce */
   const sp=document.querySelector("#noelBox .nsprite");if(sp)sp.onclick=tapSanta;
   const r=document.getElementById("noelRank");if(r){r.onclick=()=>{ga("noel_classement_ouvert");openRank();loadRank(true)};r.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();r.click()}}}
   marks()}
