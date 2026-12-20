@@ -8,12 +8,12 @@ on:
       action:
         description: "Opération"
         type: choice
-        options: [renommer un compte, changer un avatar, ménage de la base, sauvegarde maintenant, mises à jour du système]
+        options: [renommer un compte, changer un avatar, bonnet de Noël, ménage de la base, sauvegarde maintenant, mises à jour du système]
       cible:
-        description: "renommer : identifiant du compte (u…) · avatar : pseudo du compte"
+        description: "renommer : identifiant du compte (u…) · avatar et bonnet : pseudo du compte"
         required: false
       valeur:
-        description: "renommer : nouveau pseudo · avatar : perso:n° de tenue (ex. pistolero:0)"
+        description: "renommer : nouveau pseudo · avatar : perso:n° de tenue (ex. pistolero:0) · bonnet : oui (ou vide) pour le donner, non pour le retirer"
         required: false
       essai:
         description: "Essai : montrer sans rien changer"
@@ -47,6 +47,7 @@ jobs:
           case "$ACTION" in
             "renommer un compte") ssh vps "$X --import ./src/register.js scripts/admin.mjs renommer $(q "$CIBLE") $(q "$VALEUR")" ;;
             "changer un avatar")  ssh vps "$X --import ./src/register.js scripts/admin.mjs avatar $(q "$CIBLE") $(q "$VALEUR")" ;;
+            "bonnet de Noël")     ssh vps "$X --import ./src/register.js scripts/admin.mjs bonnet $(q "$CIBLE") $(q "${VALEUR:-oui}")" ;;
             "ménage de la base")  ssh vps "$X scripts/menage.mjs" ;;
             # Correctifs d'Ubuntu en attente + réglages du système à jour (installer.sh, sans risque à relancer, sans toucher aux clés ni à .env).
             # Un redémarrage éventuel attend 4 h du matin (redémarrage automatique de la nuit). Puis nouveau relevé envoyé à la sonde « maj-yams ».

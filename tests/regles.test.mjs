@@ -149,6 +149,7 @@ await t("classement en ligne : un compte ne peut pas écrire sa ligne",assertFai
 await t("profil : pseudo + avatar",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"routier:2",updatedAt:serverTimestamp()})));
 await t("profil : sans avatar",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",updatedAt:serverTimestamp()})));
 await t("profil : avatar invalide refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"<svg>",updatedAt:serverTimestamp()})));
+await t("profil : se donner le bonnet de Noël refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"routier:2+noel",updatedAt:serverTimestamp()})));
 await t("profil : n° de tenue hors liste refusé",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",avatar:"routier:9",updatedAt:serverTimestamp()})));
 await t("profil : version de l'appli",assertSucceeds(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",version:"v168",appli:true,updatedAt:serverTimestamp()})));
 await t("profil : version invalide refusée",assertFails(setDoc(doc(tom,"joueurs/uT"),{pseudo:"Tom",version:"<b>",updatedAt:serverTimestamp()})));

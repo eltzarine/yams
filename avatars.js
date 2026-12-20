@@ -238,6 +238,11 @@ function hat(d, style, c) {
     d.rect(5, 1, 9, 1, k); d.rect(12, 1, 16, 1, k);
   }
   if (style === 'bob') { d.rect(5, 2, 16, 5, c); d.rect(2, 6, 19, 7, dk); d.rect(5, 5, 16, 5, dk); }
+  if (style === 'noel') {                                      // bonnet de Noël du vainqueur du boss : rouge, bord blanc, pompon qui retombe
+    const r = '#c2362f', rk = '#8e241f', w = '#f4f1e8';
+    d.rect(7, 0, 13, 0, r); d.rect(5, 1, 16, 2, r); d.rect(4, 3, 17, 5, r); d.rect(14, 1, 15, 4, rk); d.rect(17, 2, 19, 3, r); d.rect(19, 3, 20, 6, r);
+    d.rect(3, 6, 18, 7, w); d.rect(19, 7, 21, 9, w); d.px(21, 9, '#d6d0c2');
+  }
   if (style === 'bonnet') { d.rect(5, 1, 16, 2, c); d.rect(4, 3, 17, 5, c); d.rect(3, 6, 18, 7, dk); d.rect(9, 0, 12, 0, '#efe6cf'); }
 }
 function extras(d, ex) {
@@ -294,7 +299,8 @@ const HABITUES = [
   { id: 'laurie', nom: 'Laurie', skin: 'clair', hair: 'laurie', hc: '#3d2a22', liner: true, lips: '#c4807a', hat: 'lunettes', body: 'epaule', mouth: 'neutre', ex: 'pendant' },
 ];
 
-function build(h, tenue, m) {
+function build(h, tenue, m, deco) {
+  if (deco === 'noel') h = { ...h, hat: 'noel' };               // le bonnet de Noël remplace le couvre-chef habituel
   const skin = SKIN[h.skin];
   const g = grid(), d = mk(g);
   hairBack(d, h.hair, h.hc);
@@ -319,8 +325,9 @@ function toSVG(g, size, bg) {
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
 }
-const parse = (code) => { const m = /^([a-z]{2,12}):([0-5])$/.exec(String(code || '')); if (!m) return null; const h = HABITUES.find((x) => x.id === m[1]); return h ? { h, n: +m[2] } : null; };
-const svg = (code, size, m) => { const p = parse(code); return p ? toSVG(build(p.h, TENUES[p.n][1], m), size || 64) : ''; };
+// code d'un avatar : « perso:n° de tenue », suivi de « +noel » pour le bonnet de Noël (donné par le club, pas choisi par le joueur)
+const parse = (code) => { const m = /^([a-z]{2,12}):([0-5])(?:\+(noel))?$/.exec(String(code || '')); if (!m) return null; const h = HABITUES.find((x) => x.id === m[1]); return h ? { h, n: +m[2], deco: m[3] || '' } : null; };
+const svg = (code, size, m) => { const p = parse(code); return p ? toSVG(build(p.h, TENUES[p.n][1], m, p.deco), size || 64) : ''; };
 const api = { HABITUES, TENUES, parse, svg, of: (id, n, size) => toSVG(build(HABITUES.find((x) => x.id === id), TENUES[n][1]), size || 64) };
 if (typeof window !== 'undefined') window.YamsAvatar = api;
 if (typeof module !== 'undefined') module.exports = api;

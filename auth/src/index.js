@@ -310,7 +310,7 @@ const ROUTES = {
 
 /* ---------- jeu en ligne : WebSocket vers le salon (lobby) ou une partie (room) ----------
    Le jeton de session passe dans l'en-tête Sec-WebSocket-Protocol (« yams, <jeton> ») : jamais dans l'adresse. */
-const AV_RE = /^[a-z]{2,12}:[0-5]$/;
+const AV_RE = /^[a-z]{2,12}:[0-5](\+noel)?$/;
 async function wsRoute(env, req, url) {
   const origin = req.headers.get("origin");
   if (origin && !cfg(env).origins.includes(origin)) return new Response("origine", { status: 403 });
