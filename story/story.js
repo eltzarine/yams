@@ -3,6 +3,9 @@
    Combat en 13 tours contre un bot, avec les dés 3D de l'accueil (dice-box).
    Utilise les règles de la feuille (compute, counts, hasRun, UPPER, LOWER, ALL, DEFAULTS) avec les réglages par défaut. */
 (()=>{
+/* page chargée en partie (réseau coupé pendant le chargement) : le script principal d'index.html n'a pas tourné,
+   rien de ce fichier ne peut marcher ; on s'arrête sans erreur (YAMS-CLUB-9). */
+if(typeof DEFAULTS==="undefined")return;
 const PKEY="yams_histoire";
 const TKEY="yams_histoire_conseils";
 const BOSSES=[{id:"nico",nom:"Nico",court:"Nico",titre:"Le patron",lieu:"Le Parvis · bar de bikers",sprite:"story/nico_sprite.png",head:"story/nico_head_sprite.png"},

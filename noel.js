@@ -8,6 +8,9 @@
    Calendrier de l'Avent : un bonus par jour (24 h), et l'endroit concerné est entouré en rouge avec un petit « x2 ».
    Du 20 au 24 : « Boost de Noël », multiplicateur calculé chaque matin pour qu'il tombe au plus tard le 24. */
 (()=>{
+/* page chargée en partie (réseau coupé pendant le chargement) : le script principal d'index.html n'a pas tourné,
+   rien de ce fichier ne peut marcher ; on s'arrête sans erreur (YAMS-CLUB-9). */
+if(typeof DEFAULTS==="undefined")return;
 const PV=250000;                 // points de vie de départ
 const CAP_JOUEUR=400;            // dégâts max par joueur et par partie (avant bonus) : limite la triche
 const PV2=500000;                // phase 2 : PV du colosse, une fois les 250 000 premiers tombés

@@ -8,6 +8,9 @@
    Affichage : prime dans le bouton compte (étoile de shérif), carte de saison sur l'accueil (avis WANTED du n°1),
    volet « Les plus recherchés », ligne du volet Compte, présentation de la saison, passage des primes en fin de partie. */
 (()=>{
+/* page chargée en partie (réseau coupé pendant le chargement) : le script principal d'index.html n'a pas tourné,
+   rien de ce fichier ne peut marcher ; on s'arrête sans erreur (YAMS-CLUB-9). */
+if(typeof DEFAULTS==="undefined")return;
 const AK="yams_wanted_apercu",IK="yams_wanted_intro";
 const day=()=>{try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}catch(e){return new Date().toISOString().slice(0,10)}};
 const live=()=>day().slice(0,7)==="2027-01";
