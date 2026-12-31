@@ -19,8 +19,16 @@ const NOEL1={...BOSSES[2]},NOEL2={...BOSSES[2],nom:"Père Noël colosse",court:"
 const NOEL3={...BOSSES[2],nom:"Père Noël",court:"Père Noël",titre:"Le patron des lutins",lieu:"La nuit de Noël · piquet de grève des lutins",sprite:"story/intro_vrai.png",head:"story/noel_vrai_head.png"};
 const lutins=()=>!!(window.Noel&&Noel.won&&Noel.won());
 const rage=()=>!lutins()&&!!(window.Noel&&Noel.phase&&Noel.phase()===2);
+/* saison western (janvier) : combat à trois, le joueur contre le Pistolero et le Gringo (IA), chacun pour soi (CH 5).
+   Les 6 combinaisons du bas sont des contrats : le premier qui en inscrit une avec des points la prend, les deux autres
+   « prennent une balle » et cette case leur est barrée (0). Les cases 1 à 6 et la chance restent à chacun. Le plus de points gagne.
+   Le Pistolero joue avec l'IA optimale du Père Noël, le Gringo comme Nico (sans ses erreurs). Rien n'est lu ni écrit en base.
+   Sprites tirés du duel de présentation : outils/duel/png.py. */
+const COW=[{id:"pistolero",nom:"Le Pistolero",court:"Pistolero",titre:"Le plus rapide du comté",lieu:"Le Far West · la grand-rue",sprite:"story/pistolero_sprite.png",head:"story/pistolero_head.png",stage:"story/western_stage.png"},
+  {id:"gringo",nom:"Le Gringo",court:"Gringo",titre:"Le mauvais perdant",lieu:"Le Far West · la grand-rue",sprite:"story/gringo_sprite.png",head:"story/gringo_head.png",stage:"story/western_stage.png"}];
+const CONTRATS=["brelan","carre","full","petite","grande","yams"];
 /* chapitre en cours : 1 = Nico (tuto), 2 = Père Bruno (débloqué quand on a battu Nico) */
-let CH=1;let NB={id:"net",nom:"",court:"",titre:"",lieu:"",sprite:"",head:""};const B=()=>CH===4?NB:BOSSES[CH-1]; /* CH 4 = jeu en ligne */
+let CH=1;let NB={id:"net",nom:"",court:"",titre:"",lieu:"",sprite:"",head:""};const B=()=>CH===4?NB:CH===5?COW[G.bi||0]:BOSSES[CH-1]; /* CH 4 = jeu en ligne, CH 5 = les deux cowboys */
 const C2KEY="yams_chapitre2";
 /* chapitre 2 ouvert quand Nico est battu (ou déjà ouvert pendant la phase de test) */
 const ch2On=()=>{try{if(view().battu)return true}catch(e){}try{return localStorage.getItem(C2KEY)==="1"}catch(e){return false}};
@@ -212,19 +220,21 @@ function build(){
 function open(ch){
   if(!root)build();
   if(NET.open)netClose();root.classList.remove("net","multi");$("#sVs").className="svs off";$("#sdice").style.visibility="";
-  if(ch)CH=ch;if(CH===3)Object.assign(BOSSES[2],lutins()?NOEL3:rage()?NOEL2:NOEL1);const b=B();
+  if(ch)CH=ch;if(CH===3)Object.assign(BOSSES[2],lutins()?NOEL3:rage()?NOEL2:NOEL1);G.bi=0;const b=B();
+  root.classList.toggle("multi",CH===5);root.classList.toggle("west3",CH===5);$("#sChips").hidden=CH!==5;
   if(b.stage)root.style.setProperty("--stage",`url("${new URL(b.stage,location.href).href}")`);else root.style.removeProperty("--stage");
   $("#sNmB").textContent=b.court;$("#sPfB").innerHTML=`<img src="${b.head}" alt="${b.nom}">`; /* tête du boss reposée à chaque combat : une partie en ligne à 2 l'avait remplacée par l'avatar de l'adversaire */
   $("#sPowMe").hidden=$("#sPowB").hidden=CH!==2;fxOff();
   names();
   root.hidden=false;document.documentElement.classList.add("story-on");
   G.gen=(G.gen||0)+1;Object.assign(G,{phase:"vs",turn:1,throws:0,me:{},bot:{},busy:false,vals:[],tut:0,warned:false,warnK:null,pending:null,botLast:null,t0:Date.now(),rollMs:[],nBroken:0,
-    pw:{me:{gel:0,rel:0,qua:0,dbl:0},bot:{gel:0,rel:0,qua:0,dbl:0}},frozen:new Set(),extra:false,dbl:false,arm:null,react:false,hold:false,atk:false});G.locked.clear();G.broken.clear();paintPow();
+    pw:{me:{gel:0,rel:0,qua:0,dbl:0},bot:{gel:0,rel:0,qua:0,dbl:0}},frozen:new Set(),extra:false,dbl:false,arm:null,react:false,hold:false,atk:false,
+    bots:[{},{}],bi:0,shot:[new Set(),new Set(),new Set()],own:{},first:0,nia:null});if(CH===5){G.bot=G.bots[0];G.first=Math.floor(Math.random()*3)}G.locked.clear();G.broken.clear();paintPow();
   paintHud();grid();say("");hint("");hud();
   mus.pos=0;mus.load();mus.play("entree");
   /* tapis vide à chaque combat : on attend un éventuel lancer encore en cours (combat quitté en plein lancer), puis on vide */
   inflight=inflight.then(()=>{if(box)try{box.clear()}catch(e){}});
-  vs();const gen=G.gen;Promise.resolve(initDice()).then(bx=>{if(bx&&G.gen===gen&&G.phase!=="off")skinOn(b.id)});ga("histoire_debut",{boss:b.id});busy();
+  if(CH===5)draw5();else vs();const gen=G.gen;Promise.resolve(initDice()).then(bx=>{if(bx&&G.gen===gen&&G.phase!=="off")skinOn(b.id)});ga("histoire_debut",{boss:b.id});busy();
 }
 /* avatar « habitué » du joueur s'il en a choisi un, sinon son initiale */
 const myAv=s=>typeof window.myAvatarSVG==="function"?window.myAvatarSVG(s):"";
@@ -242,7 +252,7 @@ document.documentElement.classList.remove("story-on");$("#sModal").hidden=true;
 
 /* ---------- écran VS (calé sur le riff d'entrée de 5,2 s : VS à 3,35 s, fin à 4,9 s), puis « Ready ? Fight ! », puis « À toi ! » ---------- */
 let vsT=0;
-function vs(){const b=B(),n=me(),v=$("#sVs");
+function vs(){const b=B(),n=me(),v=$("#sVs");if(CH===5)return vs5();
   v.innerHTML=`<div class="f"><div class="big">${myAv(150)?`<div class="av">${myAv(150)}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`}</div><b class="sark">${E(n)}</b><small>Le bleu</small></div>
   <b class="sark">VS</b>
   <div class="f"><small>${b.lieu}</small><img class="sprite" src="${b.sprite}" alt="${b.nom}"><b class="sark">${b.nom}</b><small>${b.titre}</small></div>`;
@@ -250,8 +260,8 @@ function vs(){const b=B(),n=me(),v=$("#sVs");
 function skipVs(){if(G.phase!=="vs")return;clearTimeout(vsT);$("#sVs").classList.add("off");G.phase="ready";
   voice("rf"); /* un seul fichier : « Ready ? » à 0,1 s, « Fight ! » à 1,8 s */
   vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko("Round 1","Ready ?");
-  vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko(CH===4?NP().length+" joueurs":B().court+" vs "+me(),"Fight !");sfx.bell1();
-    vsT=setTimeout(()=>{if(G.phase==="ready")CH===4?netGo():startMyTurn()},1000)},1700)},100)}
+  vsT=setTimeout(()=>{if(G.phase!=="ready")return;ko(CH===4?NP().length+" joueurs":CH===5?"Chacun pour soi":B().court+" vs "+me(),"Fight !");sfx.bell1();
+    vsT=setTimeout(()=>{if(G.phase==="ready")CH===4?netGo():CH===5?play5(G.first):startMyTurn()},1000)},1700)},100)}
 /* le texte est retiré dès la fin de son animation : sinon Safari (iPhone) le rejoue quand l'écran tremble */
 let koT=0;function ko(small,big){const k=$("#sKo");if(big==="À toi !")voice("yt"); /* « your turn » : en ligne et en mode histoire, coupé avec les autres sons */
 clearTimeout(koT);k.innerHTML=`<div><small>${small}</small><b class="sark">${big}</b></div>`;k.classList.remove("go");void k.offsetWidth;k.classList.add("go");
@@ -276,18 +286,19 @@ const gaugeCss=v=>`width:${Math.min(100,v/2.6)}%;--n:${String(v).length}`;
 function paintHud(){const a=total(G.me),b=total(G.bot);
   $("#sScMe").textContent=a;$("#sScB").textContent=b;$("#sBarMe").style.cssText=gaugeCss(a);$("#sBarB").style.cssText=gaugeCss(b);
   const msOn=CH===4&&NET.s&&NET.s.ms;$("#sTour").textContent=msOn?"":Math.min(13,G.turn);$("#sTour").previousElementSibling.textContent=msOn?"Mort subite":"Tour";root.classList.toggle("ms",!!msOn);
-  $("#sPfMe").classList.toggle("on",G.phase==="me");$("#sPfB").classList.toggle("on",G.phase==="bot")}
+  $("#sPfMe").classList.toggle("on",G.phase==="me");$("#sPfB").classList.toggle("on",G.phase==="bot");if(CH===5)chips5()}
 function best(sc,v){let k=null,p=0;ALL.forEach(c=>{if(sc[c]!=null)return;const x=pts(c,v);if(x>p){p=x;k=c}});return k?{k,p}:null}
 const upper=sc=>UPPER.reduce((a,u)=>a+(sc[u[0]]||0),0);
 /* appui long sur la tête d'un joueur : sa grille remplace la grille affichée tant qu'on reste appuyé (lecture seule, rien n'est lu en base).
    PEEK = "me" (ma tête), "b" (le boss ou l'adversaire à 2) ou le numéro du joueur dans la partie en ligne (têtes à 3 ou 4). */
 let PEEK=null,peekT=0;
 function peekOf(){if(PEEK==null)return null;const s=NET.s,net=CH===4&&s&&s.p;
+  if(CH===5&&typeof PEEK==="number")return PEEK?{sc:G.bots[PEEK-1],lbl:"Grille de "+COW[PEEK-1].court,bot:true,i:PEEK}:{sc:G.me,lbl:"Ta grille",bot:false,i:0};
   if(PEEK==="me"||net&&PEEK===NET.me)return{sc:G.me,lbl:"Ta grille",bot:false};
   if(PEEK==="b")return{sc:G.bot,lbl:"Grille de "+(CH===4&&opp()?opp().ps:B().court),bot:true};
   const p=net&&s.p[PEEK];return p?{sc:p.sc||{},lbl:"Grille de "+p.ps,bot:true}:null}
 /* la tête montre-t-elle déjà la grille affichée ? (ma grille hors du tour adverse, ou la grille de celui qui joue) */
-function peekSame(k){const s=NET.s,bot=G.phase==="bot";
+function peekSame(k){const s=NET.s,bot=G.phase==="bot";if(CH===5)return k===0?!bot:bot&&G.bi===k-1;
   if(k==="me"||CH===4&&s&&k===NET.me)return!bot;if(k==="b")return bot;return bot&&s&&s.cur===k}
 /* toute la carte se presse, pas seulement la tête : tête + jauge + pseudo (le rectangle du cadre or) */
 function cardPf(t){if(!t||!t.closest||!root.contains(t))return null;const su=t.closest(".su");if(su)return su.querySelector(".spf");
@@ -307,7 +318,7 @@ function peekCard(){root.querySelectorAll(".pkon").forEach(x=>x.classList.remove
     l=Math.min(...rs.map(r=>r.left))-d,t=Math.min(...rs.map(r=>r.top))-d,r=Math.max(...rs.map(r=>r.right))+d,b=Math.max(...rs.map(r=>r.bottom))+d;
   Object.assign(c.style,{left:(l-R.left)+"px",top:(t-R.top)+"px",width:(r-l)+"px",height:(b-t)+"px"})}
 const peekHead=()=>{const pf=peekPf(),h=pf&&pf.querySelector("img,svg,.av,.ini,.nav");return h?`<i class="pkh" aria-hidden="true">${h.outerHTML}</i>`:""};
-function grid(){const pk=peekOf(),isBot=pk?pk.bot:G.phase==="bot",sc=pk?pk.sc:isBot?G.bot:G.me,v=G.vals,can=!pk&&!isBot&&G.phase==="me"&&G.throws>0&&!G.pending&&v.length===5,hot=can?best(G.me,v):null;
+function grid(){const pk=peekOf(),isBot=pk?pk.bot:G.phase==="bot",sc=pk?pk.sc:isBot?G.bot:G.me,who=pk&&pk.i!=null?pk.i:isBot?G.bi+1:0,v=G.vals,can=!pk&&!isBot&&G.phase==="me"&&G.throws>0&&!G.pending&&v.length===5,hot=can?best(G.me,v):null;
   const h=upper(sc),left=Math.max(0,+ST.seuil-h),upDone=UPPER.every(u=>sc[u[0]]!=null);
   $("#sGrid").classList.toggle("peek",!!pk);$("#sInfo").classList.toggle("peek",!!pk);peekCard();
   /* appui long : bandeau sur une ligne (tête, « Grille de X » coupé par « … » si trop long, prime en court) */
@@ -317,7 +328,9 @@ function grid(){const pk=peekOf(),isBot=pk?pk.bot:G.phase==="bot",sc=pk?pk.sc:is
   $("#sGrid").innerHTML=ROWS.map(r=>`<div class="srow" style="grid-template-columns:repeat(${r.length},minmax(0,1fr))">${r.map(k=>{
     const done=sc[k]!=null,val=done?sc[k]:can?pts(k,v):"·";
     const cl=pk?(done?"done":"wait"):isBot&&G.botLast===k?"hot":done?"done":hot&&hot.k===k?"hot":!can?"wait":val===0?"z":"";
-    return`<button type="button" class="sc ${cl}" data-k="${k}" aria-label="${SAY[k]} : ${val}"><span>${SHORT[k]}</span><b>${val}</b></button>`}).join("")}</div>`).join("")}
+    const sh=CH===5&&G.shot[who]&&G.shot[who].has(k)?G.own[k]:null,ct=CH===5&&!done&&CONTRATS.includes(k); /* combat à trois : case barrée par une balle, contrat encore à prendre */
+    if(sh!=null)return`<button type="button" class="sc done shot" data-k="${k}" aria-label="${SAY[k]} : pris par ${sh?COW[sh-1].court:"toi"}"><span>${SHORT[k]}</span><b>${sh?`<img src="${COW[sh-1].head}" alt="">`:"✕"}</b></button>`;
+    return`<button type="button" class="sc ${cl}${ct?" ct":""}" data-k="${k}" aria-label="${SAY[k]} : ${val}"><span>${SHORT[k]}</span><b>${val}</b></button>`}).join("")}</div>`).join("")}
 
 /* ---------- dés 3D (même moteur et mêmes réglages que l'accueil) ---------- */
 /* le monde 3D du tapis du combat (l'accueil a le sien) : on le retrouve par son canvas */
@@ -464,7 +477,7 @@ let mbus=null,roomIn=null;const MBUF={};
 const mus={cur:null,want:null,pos:0,
   /* chaque chapitre a sa musique (chapitre 2 : orgue d'église façon arcade, dans musique/eglise/ ; Noël : grelots 8-bit, dans musique/noel/) */
   /* saison Wanted (salle Wanted, ou saison/aperçu ouvert sur ce téléphone) : guitare twang et sifflet, dans musique/western/ */
-  key(n){if(CH===4&&(NET.s&&NET.s.w||window.Wanted&&Wanted.on()))return"western/"+n;if(CH===3&&rage())return"noel-horreur/"+n; /* colosse : Noël d'horreur */const c=CH===4?({eglise:2,noel:3}[NET.s&&NET.s.stage]||1):CH;return(c===2?"eglise/":c===3?"noel/":"")+n},
+  key(n){if(CH===5)return"western/"+n;if(CH===4&&(NET.s&&NET.s.w||window.Wanted&&Wanted.on()))return"western/"+n;if(CH===3&&rage())return"noel-horreur/"+n; /* colosse : Noël d'horreur */const c=CH===4?({eglise:2,noel:3}[NET.s&&NET.s.stage]||1):CH;return(c===2?"eglise/":c===3?"noel/":"")+n},
   load(){const base=new URL(".",location.href).pathname;["entree","match","victoire","defaite"].forEach(n=>{const k=this.key(n);if(MBUF[k]||MBUF[k]===0)return;MBUF[k]=0;
     fetch(base+`story/musique/${k}.mp3`).then(r=>{if(!r.ok)throw new Error("son "+r.status);return r.arrayBuffer()}).then(b=>new Promise((ok,ko)=>{const p=ctx().decodeAudioData(b,ok,ko);if(p&&p.catch)p.catch(()=>{})})).then(x=>{MBUF[k]=x;if(mus.want===n&&!mus.cur&&mus.key(n)===k)mus.play(n)}).catch(()=>{delete MBUF[k]})})},
   vol:{entree:.42,match:.2,victoire:.42,defaite:.42},
@@ -553,6 +566,9 @@ function startMyTurn(msIntro){G.phase="me";G.throws=0;G.vals=[];G.locked.clear()
   if(CH===2){hint("Tape 2 fois pour lancer");ko("Round "+G.turn,"À toi !");
     if(G.turn===1)setTimeout(()=>newDice(()=>say("Bienvenue dans la maison du Seigneur ! Ici on joue au <b>Yam's des dieux</b> : un full, une suite ou un Yam's te donnent un <b>pouvoir</b>.",4200,true)),900);return}
   hint("Tape 2 fois pour lancer");
+  if(CH===5){ko("Round "+G.turn,"À toi !");
+    if(!G.told5){G.told5=true;setTimeout(()=>say("Ici, les <b>combinaisons du bas</b> sont des contrats : le premier qui en réussit une la prend, les autres prennent une <b>balle</b> et la case leur est barrée.",5200,true),900)}
+    else say("");return}
   if(CH===3){ko("Round "+G.turn,"À toi !");
     if(G.turn===1)setTimeout(()=>say(lutins()?"Ho ho ho ! Les lutins veulent être <b>payés</b> ? Ils ont déjà le gîte, le couvert et les grelots !":rage()?"GRRR ! Une aiguille du sapin… et me voilà <b>colosse</b> ! Si je gagne, tes points, je les <b>mange</b> !":"Ho ho ho ! Cette année, les cadeaux c'est pour <b>moi</b>. Chaque point que tu marques me fait mal… enfin, un peu.",4200,true),900);
     else if(G.turn===7)say(lutins()?"Un treizième mois… et puis quoi encore, des RTT ?":rage()?"Mon costume a déjà craqué de partout, alors fais attention à toi !":"Arrête, mon costume craque déjà assez comme ça !",3000,true);
@@ -616,6 +632,7 @@ function choose(k){if(G.phase!=="me"||G.busy||G.hold||!G.throws||G.pending||G.me
   const hadPrime=upper(G.me)>=+ST.seuil;G.me[k]=p;pop(p?`+${p} ${SAY[k]}`:`${SAY[k]} rayé`);hit(k,p,true); /* le coup part quand on inscrit sa case */
   if(!hadPrime&&upper(G.me)>=+ST.seuil)setTimeout(()=>{ko("Cases 1 à 6",(window.Wanted?Wanted.word():"Prime")+" +"+ST.prime);sfx.heavy()},500);ga("histoire_case",{tour:G.turn,case:k,points:p});
   G.phase="wait";G.extra=false;G.dbl=false;unfreeze();grid();paintHud();hud();
+  if(CH===5){const hitN=p&&CONTRATS.includes(k)?shoot(0,k):0;say(p?"":"Case rayée : elle reste libre pour les autres.",p?0:2200);setTimeout(()=>next5(0),hitN?2000:1100);return}
   if(CH===2)say(p?"":"Le Seigneur pardonne… pas les cases rayées.",p?0:2200);
   else say(p?(G.turn===1?"Pas mal ! À moi maintenant, regarde et apprends…":""):"Rayer une case, ça arrive. Choisis bien laquelle !",p?0:2200);
   setTimeout(botTurn,1100)}
@@ -662,7 +679,7 @@ const NIA=(()=>{let R=null;
 /* ---------- tour de Nico (bot, niveau tuto) ---------- */
 const SACRIFICE=["un","yams","deux","grande","trois","petite","carre","full","quatre","brelan","cinq","six","chance"];
 function botKeep(v,sc,n){const c=counts(v),rs=rolls(),open=k=>sc[k]==null;
-  if(CH===3&&G.nia){const k=G.nia.keep(v,n+1);if(k===null)return null;const keep=[];k.forEach(x=>{const r=rs.find(r=>r.value===x&&!keep.includes(r.rollId));if(r)keep.push(r.rollId)});return keep} /* Faux Père Noël : stratégie optimale */
+  if(G.nia){const k=G.nia.keep(v,n+1);if(k===null)return null;const keep=[];k.forEach(x=>{const r=rs.find(r=>r.value===x&&!keep.includes(r.rollId));if(r)keep.push(r.rollId)});return keep} /* Faux Père Noël : stratégie optimale */
   if(open("yams")&&Math.max(...c)===5)return null;
   if(open("grande")&&hasRun(c,5))return null;
   if(open("full")&&pts("full",v)>0)return null;
@@ -671,10 +688,10 @@ function botKeep(v,sc,n){const c=counts(v),rs=rolls(),open=k=>sc[k]==null;
   if(CH===1){if(Math.random()<.35&&n<2)return[];if(n===1&&Math.random()<.3)return null} /* niveau tuto : Nico se trompe parfois */
   let val=0,cnt=0;for(let f=6;f>=1;f--){const w=c[f]+(open(UPPER[f-1][0])?.3:0);if(w>cnt){cnt=w;val=f}}
   return rs.filter(r=>r.value===val).map(r=>r.rollId)}
-function botPick(sc,v){if(CH===3&&G.nia)return G.nia.pick(v);let bk=null,bv=-1;ALL.forEach(k=>{if(sc[k]!=null)return;let p=pts(k,v);if(p<=0)return;
+function botPick(sc,v){if(G.nia)return G.nia.pick(v);let bk=null,bv=-1;ALL.forEach(k=>{if(sc[k]!=null)return;let p=pts(k,v);if(p<=0)return;
     const u=UPPER.find(x=>x[0]===k);let s=p;if(u)s=p+(counts(v)[u[2]]>=3?8:0)-u[2];if(k==="chance")s=p-14;if(s>bv){bv=s;bk=k}});
   return bk||SACRIFICE.find(k=>sc[k]==null)}
-async function botTurn(){if(G.phase==="off")return;G.phase="bot";G.throws=0;G.nia=CH===3?NIA.turn(G.bot):null;G.locked.clear();unfreeze();G.botLast=null;paintHud();grid();hint("");paintPow();
+async function botTurn(){if(G.phase==="off")return;G.phase="bot";G.throws=0;G.nia=CH===3||CH===5&&G.bi===0?NIA.turn(G.bot):null;G.locked.clear();unfreeze();G.botLast=null;paintHud();grid();hint("");paintPow();
   ko("Round "+G.turn,"À "+B().court+" !");await wait(1200);if(G.phase!=="bot")return;
   if(CH===1&&G.turn===1)say("Je regarde ce qui sort, je garde le meilleur et je relance le reste.",3000);
   let bdbl=false;if(CH===2&&G.pw.bot.dbl&&G.turn>2&&Math.random()<.6){G.pw.bot.dbl--;bdbl=true;paintPow();ko("Père Bruno","Double garanti");sfx.heavy();await wait(1100);if(G.phase!=="bot")return}
@@ -697,14 +714,65 @@ async function botTurn(){if(G.phase==="off")return;G.phase="bot";G.throws=0;G.ni
   const k=botPick(G.bot,G.vals),p=pts(k,G.vals);G.bot[k]=p;G.botLast=k;grid();if(p)hit(k,p,false);const w=new Set();if(p)winIds(k,w);G.locked.clear();unfreeze();paintDice(w);
   pop(p?`${B().court} +${p} ${SAY[k]}`:`${B().court} raye ${SAY[k]}`);paintHud();
   if(CH===1&&G.turn===1)say(`J'ai pris <b>${SAY[k]}</b> pour ${p}. Chaque case ne sert qu'une fois : 13 tours, 13 cases.`,3200);
-  await wait(1700);if(G.phase!=="bot")return;
+  const hitN=CH===5&&p&&CONTRATS.includes(k)?shoot(G.bi+1,k):0;
+  await wait(hitN?2300:1700);if(G.phase!=="bot")return;
+  if(CH===5){G.botLast=null;return next5(G.bi+1)}
   if(G.turn>=13)return end();
   G.botLast=null;G.turn++;startMyTurn()}
+
+/* ---------- combat à trois contre les cowboys (saison western) ---------- */
+const sheet5=i=>i?G.bots[i-1]:G.me;
+const open5=i=>ALL.some(k=>sheet5(i)[k]==null);
+/* tirage « Qui commence ? » (le même qu'en ligne), puis l'écran VS */
+function draw5(){const gen=G.gen,nm=[me(),COW[0].court,COW[1].court],img=c=>`<img src="${c.head}" alt="" style="width:100%;height:100%;image-rendering:pixelated">`;
+  if(!window.openArcadeDraw)return vs5();G.phase="draw";
+  openArcadeDraw(nm,{winner:G.first,bare:true,heads:[myAv(72)||`<span>${E((nm[0][0]||"?").toUpperCase())}</span>`,img(COW[0]),img(COW[1])]}).then(()=>{if(G.gen===gen&&G.phase==="draw")vs5()})}
+function vs5(){const n=me(),v=$("#sVs");
+  const f=(h,nm,sub,i,cl)=>`<div class="f${cl||""}" style="--i:${i}">${h}<b class="sark">${E(nm)}</b><small>${sub}</small></div>`;
+  v.className="svs nv n3 west3";
+  v.innerHTML=f(`<div class="big">${myAv(150)?`<div class="av">${myAv(150)}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`}</div>`,n,"L'étranger",0," me")
+    +COW.map((c,i)=>f(`<img class="sprite" src="${c.sprite}" alt="${c.nom}">`,c.nom,c.titre,i+1)).join("")+`<b class="sark vsx">VS</b>`;
+  v.classList.remove("off");G.phase="vs";clearTimeout(vsT);vsT=setTimeout(skipVs,4900)}
+/* têtes des trois joueurs (même en-tête qu'en ligne à 3) : moi à gauche, les deux cowboys à droite */
+function chips5(){const el=$("#sChips");if(!el)return;el.hidden=false;const n=me(),cur=G.phase==="me"?0:G.phase==="bot"?G.bi+1:-1;
+  const P=[{nm:n,pf:myAv(34)?`<div class="av">${myAv(34)}</div>`:`<div class="ini">${E((n[0]||"?").toUpperCase())}</div>`},...COW.map(c=>({nm:c.court,pf:`<img src="${c.head}" alt="${c.nom}">`}))];
+  const unit=(i,r)=>{const t=total(sheet5(i)),side=`<div class="sside${r?" r":""}"><div class="shp"><i style="${gaugeCss(t)}"></i><b>${t}</b></div><div class="snm sark">${E(P[i].nm)}</div></div>`,
+      pf=`<div class="spf${i===cur?" on":""}" data-i="${i}">${P[i].pf}</div>`;return`<div class="su${i?"":" me"}">${r?side+pf:pf+side}</div>`};
+  el.innerHTML=`<div class="sgrp">${unit(0)}</div><div class="stimer"><small>Tour</small><b class="sark">${Math.min(13,G.turn)}</b></div><div class="sgrp s">${unit(1,1)}${unit(2,1)}</div>`;
+  if(PEEK!=null)peekCard()}
+/* contrat réussi : les autres prennent une balle, la case leur est barrée (seulement s'ils ne l'ont pas déjà remplie) */
+function shoot(who,k){const hit=[];[0,1,2].forEach(i=>{if(i===who)return;const sc=sheet5(i);if(sc[k]!=null)return;sc[k]=0;G.shot[i].add(k);hit.push(i)});
+  G.own[k]=who;if(!hit.length)return 0;
+  const nm=i=>i?COW[i-1].court:"toi";
+  setTimeout(()=>{if(G.phase==="off"||G.phase==="end")return;bang();ko(`${SAY[k]} : ${hit.length>1?"double balle":"balle pour "+nm(hit[0])}`,"Pan !");root.classList.remove("pan");void root.offsetWidth;root.classList.add("pan");paintHud();grid()},650);
+  if(hit.includes(0)&&who)setTimeout(()=>{if(G.phase==="bot")say(`${COW[who-1].court} t'a pris le <b>${SAY[k]}</b> : la case est barrée.`,2400,true)},700);
+  return hit.length}
+function bang(){if(!audio())return;nz(0,{type:"highpass",f:700,v:.6,att:.001,dec:.16});nz(0,{type:"lowpass",f:400,v:.5,att:.002,dec:.35});tn(0,{f:120,f2:45,v:.25,att:.002,dec:.3});nz(.25,{type:"bandpass",f:1800,f2:600,q:3,v:.08,att:.01,dec:.5})}
+/* à qui le tour : dans l'ordre (toi, Pistolero, Gringo) en partant de celui qui a commencé ; celui qui n'a plus de case passe ; fini quand plus personne n'en a */
+function play5(i){if(G.phase==="off")return;if(i===0)return startMyTurn();G.bi=i-1;G.bot=G.bots[G.bi];botTurn()}
+function next5(from){if(G.phase==="off"||G.phase==="end")return;const rel=i=>(i-G.first+3)%3;
+  for(let d=1;d<=3;d++){const i=(from+d)%3;if(!open5(i))continue;if(rel(i)<=rel(from))G.turn++;return play5(i)}
+  end()}
+function end5(){const P=[me(),...COW.map(c=>c.court)],T=[0,1,2].map(i=>total(sheet5(i))),top=Math.max(...T),ord=[0,1,2].sort((x,y)=>T[y]-T[x]||x-y);
+  const won=T[0]===top&&T.filter(t=>t===top).length===1,tie=T[0]===top&&!won,place=1+T.filter(t=>t>T[0]).length;
+  const nC=i=>CONTRATS.filter(k=>G.own[k]===i).length,w=ord[0];G.botLast=null;peekOff();grid(); /* à la fin, ma grille (pas celle du dernier cowboy qui a joué) */
+  ga("western_combat_fin",{gagne:won?"oui":"non",place,score:T[0],pistolero:T[1],gringo:T[2],contrats:nC(0),balles:G.shot[0].size});
+  ko(won?"Le comté est à toi":"Fin du duel",won?"K.O. !":tie?"Égalité":"Perdu");if(won)sfx.ko();else sfx.heavy();
+  mus.stop(.8);setTimeout(()=>{if(G.phase==="end")mus.play(won?"victoire":"defaite")},700);
+  const q=won?[COW[0],"« Joli tir, l'étranger. La prochaine fois, c'est moi qui dégaine le premier. »"]
+    :w===2?[COW[1],"« Ha ! Même le Pistolero mord la poussière ! Et toi avec, l'étranger ! »"]:[COW[0],"« Trop lent, l'ami. Dans ce comté, c'est moi qui fais la loi. »"];
+  setTimeout(()=>{modal(`<h3 class="sark">${won?"Victoire !":tie?"Égalité":"Perdu…"}</h3>
+    <p>${won?"Les deux cowboys ont mordu la poussière. Tu es le plus rapide du comté.":tie?"Personne ne tombe : vous finissez à égalité.":`Tu finis <b>${place}<sup>e</sup></b>. ${E(P[w])} remporte le duel.`}</p>
+    <div class="sres s3">${ord.map(i=>`<div${i?"":' class="me"'}><small>${E(P[i])}</small>${T[i]}<em>${nC(i)} contrat${nC(i)>1?"s":""}</em></div>`).join("")}</div>
+    <div class="snico"><img src="${q[0].head}" alt=""><p>${q[1]}</p></div>
+    <button class="sbtn gold" id="sAgain" type="button">${won?"Rejouer":"Revanche"}</button><button class="sbtn" id="sBack" type="button">Retour au club</button>`,
+    m=>{m.querySelector("#sAgain").onclick=()=>{ga("western_revanche");$("#sModal").hidden=true;open(5)};m.querySelector("#sBack").onclick=()=>close()})},1800)}
 
 /* ---------- fin du combat ---------- */
 function end(){G.phase="end";fxOff();paintHud();hud();hint("");say("");paintPow();const a=total(G.me),b=total(G.bot),won=a>b,p=prog();
   if(CH===2)return end2(a,b,won);
   if(CH===3)return end3(a,b,won);
+  if(CH===5)return end5();
   if(uid())record(a,b,"nico");else if(won){p.nico="win";p.best=Math.max(p.best||0,a);saveProg(p)}
   ga("histoire_fin",{boss:"nico",gagne:won?"oui":"non",resultat:issue(a,b),score:a,boss_score:b,ecart:a-b,...stats()});
   ko(won?"Nico est battu":"Fin du combat",won?"K.O. !":a===b?"Égalité":"Perdu");if(won)sfx.ko();else sfx.heavy();

@@ -65,8 +65,10 @@ function html(){if(!on())return"";load();const L=list(),t=L&&L[0],m=me(),l=left(
     <p class="nmsg">${t?`<b>${E(t.p)}</b> est le plus recherché du comté. Bats-le en ligne pour encaisser sa prime&nbsp;!`:"Tout le monde part avec une prime de 5. Chaque victoire en ligne te fait encaisser la prime de tes adversaires."}</p>
     <div class="nmeta"><span>${l.d?`J-${l.d}`:`Plus que ${l.h} h`}</span>${m&&m.p!=null?`<span>Ta prime : <b>✶ ${m.p}</b>${m.rank?` · ${m.rank}<sup>${m.rank>1?"e":"er"}</sup>`:""}</span>`:`<span>Connecte-toi pour avoir ta prime</span>`}</div>
     <div class="nbtns"><button class="nfight" id="westGo" type="button">Partir en chasse</button><button class="nshare" id="westRank" type="button">Les plus recherchés</button></div>
+    <div class="nbtns wduel"><button class="nshare" id="westDuel" type="button">Défier les deux cowboys</button></div>
   </div>`}
 function bind(){const g=document.getElementById("westGo");if(g)g.onclick=()=>{ga("wanted_chasse");if(window.netQuick)netQuick()};
+  const d=document.getElementById("westDuel");if(d)d.onclick=()=>{ga("western_combat_ouvert");if(window.storyGo)storyGo(5)}; /* combat à trois contre le Pistolero et le Gringo (story.js, CH 5) */
   const r=document.getElementById("westRank");if(r)r.onclick=()=>{ga("wanted_classement");openRank();load(true)}}
 function refresh(){const b=document.getElementById("westBox");if(b){b.outerHTML=html();bind()}
   const sb=document.getElementById("seasonBar");if(sb&&sb.classList.contains("west")){const x=document.createElement("div");x.innerHTML=bar();sb.replaceWith(x.firstChild)}
