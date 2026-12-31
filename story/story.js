@@ -139,7 +139,12 @@ window.storyHTML=()=>{const v=view(),won=v.battu,b=BOSSES[0],c2=BOSSES[1],w2=vie
   ${ch2On()?`<div class="storybox ch2"><img class="sb-sprite" src="${c2.sprite}" alt="" aria-hidden="true">
   <small>Mode histoire · Chapitre 2</small><h2>${c2.nom}</h2>
   <p>À l'église, le Père Bruno a trouvé par le Saint-Esprit <b>le Yam's des dieux</b> : on y joue avec des pouvoirs.</p>
-  <button id="storyGo2" type="button">${w2.battu?"Revanche":"Jouer le chapitre 2"}</button>${w2.battu?`<span class="sb-done">✓ Battu${w2.record?" · record "+w2.record:""}</span>`:w2.record?`<span class="sb-done">Record ${w2.record}</span>`:""}${rankBox("bruno")}</div>`:""}${netHTML()}</div>`};
+  <button id="storyGo2" type="button">${w2.battu?"Revanche":"Jouer le chapitre 2"}</button>${w2.battu?`<span class="sb-done">✓ Battu${w2.record?" · record "+w2.record:""}</span>`:w2.record?`<span class="sb-done">Record ${w2.record}</span>`:""}${rankBox("bruno")}</div>`:""}${westHTML()}${netHTML()}</div>`};
+/* saison western (janvier, ou aperçu des 5 taps) : le combat à trois contre les deux cowboys, sous le Père Bruno */
+const westHTML=()=>window.Wanted&&Wanted.on()?`<div class="storybox west3b"><img class="sb-sprite" src="${COW[1].sprite}" alt="" aria-hidden="true"><img class="sb-sprite b2" src="${COW[0].sprite}" alt="" aria-hidden="true">
+  <small>Saison western</small><h2>Les deux cowboys</h2>
+  <p>Chacun pour soi : le premier qui réussit une combinaison la prend, les autres prennent une <b>balle</b>.</p>
+  <button id="storyGo5" type="button">Les défier</button></div>`:"";
 /* l'histoire se joue avec un compte : sans connexion, même parcours que « Me connecter », puis le combat s'ouvre */
 const needLogin=()=>{try{return ACC_ON&&typeof meName==="function"&&!meName()}catch(e){return false}};
 const go=ch=>{
@@ -148,6 +153,7 @@ const go=ch=>{
 window.storyGo=ch=>go(ch);
 window.bindStory=()=>{if(window.netBind)netBind();const b=document.getElementById("storyGo");if(b)b.onclick=e=>{e.stopPropagation();go(1)};
   const b2=document.getElementById("storyGo2");if(b2)b2.onclick=()=>go(2);
+  const b5=document.getElementById("storyGo5");if(b5)b5.onclick=()=>{ga("western_combat_ouvert",{depuis:"arcade"});go(5)};
   [["storyRank","nico"],["storyRank2","bruno"]].forEach(([id,bs])=>{const rk=document.getElementById(id);if(!rk)return;
     rk.onclick=e=>{e.stopPropagation();openRank(bs);loadRank(true,bs)};
     rk.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();rk.click()}}});
