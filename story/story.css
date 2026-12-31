@@ -200,6 +200,11 @@ html.story-on .backdrop{z-index:70}html.story-on .sheet{z-index:71}html.story-on
 .storybox.ch2{margin-top:0;border-color:#1b1240;box-shadow:0 0 0 1.5px #9b8cff,0 8px 18px rgba(0,0,0,.25);
   background:linear-gradient(90deg,rgba(20,10,5,.92),rgba(20,10,5,.5)),url(eglise.webp) center 35%/cover}
 .storybox.ch2 small{color:#cfc7ff}
+/* saison western : les deux cowboys, sous le Père Bruno */
+.storybox.west3b{margin-top:0;border-color:#2B1238;box-shadow:0 0 0 1.5px #C98A12,0 8px 18px rgba(0,0,0,.25);
+  background:linear-gradient(90deg,rgba(30,12,40,.95),rgba(30,12,40,.72)),url(western_stage.png) center 60%/cover}
+.storybox.west3b small{color:#F2C27A}
+.storybox.west3b .sb-sprite{height:100px;left:0}.storybox.west3b .sb-sprite.b2{left:34px;height:106px}
 .storybox .sb-test{position:absolute;top:10px;right:10px;font:700 12px/1 "Barlow",sans-serif;letter-spacing:.1em;padding:4px 7px;border-radius:var(--r-s);background:var(--gold);color:#2a1608;image-rendering:auto}
 .story .scr{background-position:30% center}
 /* touches de pouvoir, dans le rebord en cuir : rouge = attaques, vert = coups pour soi */
